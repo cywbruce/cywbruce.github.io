@@ -10,6 +10,7 @@ import { usePosts } from '../content/PostsContext';
 import { LEVELS, TRACKS, type Level, type Track } from '../content/tracks';
 import { useLocale } from '../i18n/LocaleContext';
 import type { MessageKey } from '../i18n/zh';
+import { categoryLabel } from '../content/categoryMeta';
 
 const ALL = 'all';
 const UNGRADED = 'ungraded';
@@ -17,10 +18,6 @@ type LevelBucket = Level | typeof UNGRADED;
 
 function catOf(q: InterviewQuestion): string {
   return q.category?.trim() || UNCATEGORIZED_ID;
-}
-
-function categoryLabel(id: string, t: (key: MessageKey) => string): string {
-  return id === UNCATEGORIZED_ID ? t('list.uncategorized') : id;
 }
 
 function bucketOf(q: InterviewQuestion): LevelBucket {
@@ -58,7 +55,7 @@ function Chip({ active, label, count, onClick }: ChipProps) {
 
 export function InterviewPage() {
   const posts = usePosts();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [params, setParams] = useSearchParams();
   const track = (params.get('track') ?? ALL) as Track | typeof ALL;
   const level = (params.get('level') ?? ALL) as Level | typeof ALL;
@@ -167,7 +164,7 @@ export function InterviewPage() {
             <Chip
               key={id}
               active={activeCategory === id}
-              label={categoryLabel(id, t)}
+              label={categoryLabel(id, locale)}
               count={inTrack.filter((q) => catOf(q) === id).length}
               onClick={() => setActiveCategory(id)}
             />
@@ -195,7 +192,7 @@ export function InterviewPage() {
                           {levelText(l)}
                         </span>
                       ))}
-                      <span className="interview-meta-cat">{categoryLabel(catOf(q), t)}</span>
+                      <span className="interview-meta-cat">{categoryLabel(catOf(q), locale)}</span>
                       <span className="interview-meta-sep" aria-hidden="true">·</span>
                       <span className="interview-meta-heading">{q.heading}</span>
                       <span className="interview-answer-hint">{t('interview.toAnswer')}</span>

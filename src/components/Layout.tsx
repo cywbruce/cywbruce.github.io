@@ -1,6 +1,14 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { site } from '../config/site';
 import { useLocale } from '../i18n/LocaleContext';
+import type { MessageKey } from '../i18n/zh';
+
+const NAV: { to: string; label: MessageKey; match: (p: string) => boolean }[] = [
+  { to: '/', label: 'nav.home', match: (p) => p === '/' },
+  { to: '/interview', label: 'nav.interview', match: (p) => p.startsWith('/interview') },
+  { to: '/topics/interview-prep', label: 'nav.prep', match: (p) => p.includes('interview-prep') },
+  { to: '/posts/interview-lab/overview/', label: 'nav.lab', match: (p) => p.includes('interview-lab') },
+];
 
 export function Layout() {
   const { t } = useLocale();
@@ -22,10 +30,14 @@ export function Layout() {
           </Link>
         )}
         <nav className="site-nav" aria-label="main">
-          {!isHome ? <Link to="/">{t('nav.home')}</Link> : null}
-          {pathname !== '/interview' ? (
-            <Link to="/interview">{t('nav.interview')}</Link>
-          ) : null}
+          {NAV.map((item) => {
+            const active = item.match(pathname);
+            return (
+              <Link key={item.to} to={item.to} className={active ? 'is-active' : undefined} aria-current={active ? 'page' : undefined}>
+                {t(item.label)}
+              </Link>
+            );
+          })}
         </nav>
       </header>
       <main className="site-main">

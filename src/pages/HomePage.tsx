@@ -1,34 +1,32 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  groupPostsByCategory,
-  UNCATEGORIZED_ID,
-} from '../content/groupPosts';
+import { groupPostsByCategory } from '../content/groupPosts';
 import { usePosts } from '../content/PostsContext';
+import { extractInterviewQuestions } from '../content/extractQuestions';
 import { LEVELS, TRACKS } from '../content/tracks';
+import { categoryLabel, groupByArea } from '../content/categoryMeta';
 import { useLocale } from '../i18n/LocaleContext';
 import type { MessageKey } from '../i18n/zh';
-import { POST_KINDS } from '../content/types';
 
-function categoryLabel(id: string, t: (key: MessageKey) => string): string {
-  if (id === UNCATEGORIZED_ID) {
-    return t('list.uncategorized');
-  }
-  if (id === 'interview-lab') {
-    return t('category.interview-lab');
-  }
-  if (id === 'interview-prep') {
-    return t('category.interview-prep');
-  }
-  if (id === 'huawei-od') {
-    return t('category.huawei-od');
-  }
-  return id;
-}
+type Feature = { to: string; category: string; desc: MessageKey; isNew?: boolean };
+
+const FEATURES: Feature[] = [
+  { to: '/topics/interview-prep', category: 'interview-prep', desc: 'home.feature.prep.desc', isNew: true },
+  { to: '/posts/interview-lab/overview/', category: 'interview-lab', desc: 'home.feature.lab.desc' },
+  { to: '/topics/system-design', category: 'system-design', desc: 'home.feature.sd.desc' },
+];
 
 export function HomePage() {
   const posts = usePosts();
-  const { t } = useLocale();
-  const groups = groupPostsByCategory(posts);
+  const { t, locale } = useLocale();
+  const groups = useMemo(() => groupPostsByCategory(posts), [posts]);
+  const areas = useMemo(() => groupByArea(groups), [groups]);
+  const questionCount = useMemo(() => extractInterviewQuestions(posts).length, [posts]);
+  const latest = useMemo(
+    () => [...posts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6),
+    [posts],
+  );
+  const countOf = (id: string) => groups.find((g) => g.id === id)?.posts.length ?? 0;
 
   if (posts.length === 0) {
     return (
@@ -40,32 +38,44 @@ export function HomePage() {
 
   return (
     <section className="home">
-      <section className="kindle-notice" aria-label="阅读指南">
-        <p className="kindle-notice-text">
-          📖 本站针对 Kindle 浏览器优化。
-          <Link to="/posts/guides/kindle-reading-guide/" className="kindle-notice-link">
-            查看阅读指南 →
-          </Link>
-        </p>
+      {/* 1. 简介 + 统计 + 主按钮 */}
+      <section className="home-hero">
+        <p className="home-lead">{t('home.lead')}</p>
+        <ul className="home-stats">
+          <li><strong>{posts.length}</strong>{t('home.stat.posts')}</li>
+          <li><strong>{questionCount}</strong>{t('home.stat.questions')}</li>
+          <li><strong>{groups.length}</strong>{t('home.stat.topics')}</li>
+        </ul>
+        <div className="home-cta">
+          <Link to="/interview" className="btn btn-primary">{t('home.cta.practice')}</Link>
+          <Link to="/posts/guides/interview-roadmap/" className="btn btn-ghost">{t('home.cta.roadmap')}</Link>
+        </div>
       </section>
-      <Link to="/posts/interview-lab/overview/" className="lab-entry">
-        <span className="lab-entry-new">{t('entry.lab.new')}</span>
-        <span className="lab-entry-title">{t('entry.lab.title')}</span>
-        <span className="lab-entry-desc">{t('entry.lab.desc')}</span>
-        <span className="lab-entry-go" aria-hidden="true">→</span>
-      </Link>
-      <Link to="/topics/interview-prep" className="lab-entry lab-entry--prep">
-        <span className="lab-entry-new">{t('entry.prep.new')}</span>
-        <span className="lab-entry-title">{t('entry.prep.title')}</span>
-        <span className="lab-entry-desc">{t('entry.prep.desc')}</span>
-        <span className="lab-entry-go" aria-hidden="true">→</span>
-      </Link>
-      <section className="roadmap-hero" aria-label={t('roadmap.title')}>
-        <header className="roadmap-hero-head">
-          <h2 className="roadmap-hero-title">{t('roadmap.title')}</h2>
-          <Link to="/posts/guides/interview-roadmap/" className="roadmap-hero-more">
-            {t('roadmap.more')}
-          </Link>
+
+      {/* 2. 重点入口 */}
+      <section className="home-section" aria-label={t('home.start')}>
+        <header className="home-section-head">
+          <h2 className="home-section-title">{t('home.start')}</h2>
+        </header>
+        <div className="feature-grid">
+          {FEATURES.filter((f) => countOf(f.category) > 0).map((f) => (
+            <Link key={f.category} to={f.to} className="feature-card">
+              <span className="feature-card-head">
+                <span className="feature-card-title">{categoryLabel(f.category, locale)}</span>
+                {f.isNew ? <span className="feature-card-new">{t('home.badge.new')}</span> : null}
+                <span className="feature-card-count">{countOf(f.category)}</span>
+              </span>
+              <span className="feature-card-desc">{t(f.desc)}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. 按方向 × 级别刷题 */}
+      <section className="home-section" aria-label={t('home.byTrack')}>
+        <header className="home-section-head">
+          <h2 className="home-section-title">{t('home.byTrack')}</h2>
+          <Link to="/interview" className="home-section-more">{t('module.toQuestions')}</Link>
         </header>
         <div className="roadmap-grid">
           {TRACKS.map((track) => (
@@ -88,59 +98,50 @@ export function HomePage() {
           ))}
         </div>
       </section>
-      <section className="module-section" aria-label={t('module.title')}>
-        <h2 className="module-section-title">{t('module.title')}</h2>
-        <div className="module-grid">
-          {POST_KINDS.map((kind) => {
-            const list = posts
-              .filter((p) => p.kind === kind)
-              .sort((a, b) => {
-                if (a.order !== undefined && b.order !== undefined && a.order !== b.order) {
-                  return a.order - b.order;
-                }
-                return a.slug.localeCompare(b.slug);
-              });
-            if (list.length === 0) return null;
-            return (
-              <details key={kind} className={`module-card module-${kind}`}>
-                <summary className="module-card-head">
-                  <span className="module-card-name">{t(`module.${kind}` as MessageKey)}</span>
-                  <span className="module-card-count">{list.length}</span>
-                  <span className="module-card-desc">{t(`module.${kind}.desc` as MessageKey)}</span>
-                </summary>
-                {kind === 'qa' && (
-                  <Link to="/interview" className="module-card-cta">{t('module.toQuestions')}</Link>
-                )}
-                <ul className="module-card-list">
-                  {list.map((p) => (
-                    <li key={p.slug}>
-                      <Link to={`/posts/${p.slug}/`}>{p.title}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            );
-          })}
+
+      {/* 4. 全部栏目（按大区分组） */}
+      <section className="home-section" aria-label={t('home.allTopics')}>
+        <header className="home-section-head">
+          <h2 className="home-section-title">{t('home.allTopics')}</h2>
+        </header>
+        <div className="area-grid">
+          {areas.map(({ area, groups: list }) => (
+            <section key={area} className="area-card">
+              <h3 className="area-title">{t(`area.${area}` as MessageKey)}</h3>
+              <ul className="area-links">
+                {list.map((g) => (
+                  <li key={g.id}>
+                    <Link to={`/topics/${g.id}`}>
+                      <span>{categoryLabel(g.id, locale)}</span>
+                      <span className="area-count">{g.posts.length}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
       </section>
-      <nav className="topic-portal" aria-label={t('topic.nav')}>
-        <Link className="topic-portal-item topic-portal-interview" to="/interview">
-          <span className="topic-portal-name">{t('interview.title')}</span>
-          <span className="topic-portal-count">{t('interview.portalHint')}</span>
-        </Link>
-        {groups.map((group) => (
-          <Link
-            key={group.id}
-            className="topic-portal-item"
-            to={`/topics/${group.id}`}
-          >
-            <span className="topic-portal-name">
-              {categoryLabel(group.id, t)}
-            </span>
-            <span className="topic-portal-count">{group.posts.length}</span>
-          </Link>
-        ))}
-      </nav>
+
+      {/* 5. 最近更新 */}
+      <section className="home-section" aria-label={t('home.latest')}>
+        <header className="home-section-head">
+          <h2 className="home-section-title">{t('home.latest')}</h2>
+        </header>
+        <ul className="latest-list">
+          {latest.map((p) => (
+            <li key={p.slug}>
+              <time className="latest-date" dateTime={p.date}>{p.date}</time>
+              <Link to={`/posts/${p.slug}/`}>{p.title}</Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="home-tip">
+        {t('home.kindle')}
+        <Link to="/posts/guides/kindle-reading-guide/">{t('home.kindle.link')}</Link>
+      </p>
     </section>
   );
 }

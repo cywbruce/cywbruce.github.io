@@ -2,28 +2,11 @@ import { useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   groupPostsByCategory,
-  UNCATEGORIZED_ID,
 } from '../content/groupPosts';
 import { extractToc } from '../content/toc';
 import { usePosts } from '../content/PostsContext';
 import { useLocale } from '../i18n/LocaleContext';
-import type { MessageKey } from '../i18n/zh';
-
-function categoryLabel(id: string, t: (key: MessageKey) => string): string {
-  if (id === UNCATEGORIZED_ID) {
-    return t('list.uncategorized');
-  }
-  if (id === 'interview-lab') {
-    return t('category.interview-lab');
-  }
-  if (id === 'interview-prep') {
-    return t('category.interview-prep');
-  }
-  if (id === 'huawei-od') {
-    return t('category.huawei-od');
-  }
-  return id;
-}
+import { categoryLabel, sortGroups } from '../content/categoryMeta';
 
 type NavDrawerProps = {
   open: boolean;
@@ -44,10 +27,10 @@ export function NavDrawer({
   activeCategoryId,
 }: NavDrawerProps) {
   const posts = usePosts();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const groups = groupPostsByCategory(posts);
+  const groups = sortGroups(groupPostsByCategory(posts));
   const toc = activeHtml ? extractToc(activeHtml) : [];
 
   useEffect(() => {
@@ -146,7 +129,7 @@ export function NavDrawer({
                     open={openByDefault}
                   >
                     <summary className="nav-drawer-topic-summary">
-                      <span>{categoryLabel(group.id, t)}</span>
+                      <span>{categoryLabel(group.id, locale)}</span>
                       <span className="nav-drawer-topic-count">
                         {group.posts.length}
                       </span>

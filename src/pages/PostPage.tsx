@@ -3,6 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { usePosts } from '../content/PostsContext';
 import { useLocale } from '../i18n/LocaleContext';
 import { NotFoundPage } from './NotFoundPage';
+import { categoryLabel } from '../content/categoryMeta';
 
 function normalizePostSlug(splat: string | undefined): string {
   if (!splat) {
@@ -17,7 +18,7 @@ export function PostPage() {
   const [searchParams] = useSearchParams();
   const slug = normalizePostSlug(params['*']);
   const posts = usePosts();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const post = posts.find((p) => p.slug === slug);
   const fromInterview = searchParams.get('from') === 'interview';
 
@@ -52,7 +53,7 @@ export function PostPage() {
       {post.category ? (
         <p>
           <Link to={`/topics/${post.category}`} className="post-category">
-            {post.category}
+            {categoryLabel(post.category, locale)}
           </Link>
         </p>
       ) : null}
