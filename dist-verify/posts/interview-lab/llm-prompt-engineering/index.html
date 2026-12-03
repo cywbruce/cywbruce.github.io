@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>LLM 基础与提示工程面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>LLM 的模型层本质与提示层原理</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>每道题最终都落到&quot;LLM 是基于 Transformer 的自回归概率模型——输入 token 序列、逐 token 采样生成；一切提示工程都是&#39;在上下文窗口与概率采样约束下，引导模型稳定产出目标分布&#39;&quot;这条主线</strong>。只会调 API 写 prompt、却讲不清 tokenization / 上下文 / 采样参数 / 结构化输出原理的人，基本停留在 API 记忆层。配套：与 TypeScript、Java 并发等技术栈套题共同构成&quot;全栈工程师面试定级体系&quot;（面向 AI Agent 开发的模型层与提示层基础），可独立使用，按 L1–L5 统一标尺定级。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（自注意力、上下文与采样）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（提示范式与结构化输出，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（示例、温度与稳定性工程）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势（长上下文、推理模型与 context engineering）</a></li>
+<li><a href="#part-6">Part 6：能否用 LLM 基础与提示工程定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 LLM 与提示工程的理解。</strong>（标准答法 30 秒，五个得分点）</p>
+<blockquote>
+<p>LLM 本质是<strong>基于 Transformer 的自回归概率模型</strong>：训练目标是&quot;给定前文预测下一个 token&quot;，生成时从左到右<strong>逐 token 采样</strong>，输出是词表上的概率分布而非确定答案。
+它处理的基本单位是 <strong>token 而非字符或单词</strong>（主流用 BPE 等子词分词），计费、上下文窗口、KV Cache 都以 token 计。
+模型一次能看的信息受<strong>上下文窗口</strong>约束，且注意力存在&quot;中间会丢失&quot;、长上下文更贵等现象。
+输出由 <strong>temperature / top_p / top_k</strong> 等采样参数调控分布形态：<code>temperature</code> 缩放 softmax 的 logits，越低越确定、越高越多样。
+因此 <strong>提示工程 = 不改权重，只通过组织输入（指令 / 上下文 / 示例 / 输出格式）在上下文与概率约束下引导模型稳定产出目标分布</strong>；真正的分水岭是&quot;会调 API 写 prompt&quot;与&quot;懂 tokenization、上下文、采样参数、结构化输出原理&quot;的区别。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 自回归概率模型 / 逐 token 采样 / token 而非字符 / 上下文窗口约束 / 采样参数调控分布 + 提示工程定义五点。能自然说出&quot;概率分布&quot;&quot;token 而非字符&quot;的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-什么是大语言模型-llm-为什么说它是-自回归概率模型-提示工程是什么-为何需要">Q1. 什么是大语言模型（LLM）？为什么说它是&quot;自回归概率模型&quot;？提示工程是什么、为何需要？</h3>
+<p><strong>标准答案：</strong> LLM 是大规模参数化的语言模型，基于 Transformer，训练目标是<strong>下一个 token 预测（next-token prediction）</strong>。&quot;自回归（autoregressive）&quot;指生成时从左到右：每一步以上文为条件输出一个<strong>概率分布</strong>，采样出一个 token 拼回输入，再重复——即&quot;逐 token 生成&quot;。它是<strong>概率模型</strong>：没有独立的&quot;答案库&quot;，输出是概率最高的续写。提示工程（prompt engineering）是在<strong>不更新模型权重</strong>的前提下，设计并组织输入（指令、上下文、示例、输出格式），引导模型稳定产出目标分布。为何需要：同一模型换种问法效果天差地别；模型本质是&quot;概率续写机&quot;，需要明确任务边界、上下文依据与格式约束才能可靠工作。</p>
+<p><strong>追问 1：既然是&quot;续写&quot;，为什么说 LLM 不是在&quot;检索答案&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 它按概率生成最可能的 token 序列，知识被压缩在权重里而非可查询的数据库，因此会出现<strong>幻觉（hallucination）</strong>——&quot;读起来正确&quot;不等于&quot;事实正确&quot;，这是所有提示工程的出发点。</p>
+</blockquote>
+<p><strong>追问 2：预训练与推理阶段是什么关系？为什么提示工程能起作用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 预训练学到语言与知识的概率建模；推理（inference）时<strong>权重冻结</strong>，只能靠&quot;输入上下文 + 采样参数&quot;影响输出。正因权重不变、输入可变，提示工程才有空间——它本质是&quot;用上下文对模型做临时条件化&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q2-什么是-token-与分词-bpe-为什么-strawberries-有几个-r-这类题会错-计费与上下文窗口为何按-token-算">Q2. 什么是 token 与分词（BPE）？为什么&quot;strawberries 有几个 r&quot;这类题会错？计费与上下文窗口为何按 token 算？</h3>
+<p><strong>标准答案：</strong> token 是模型处理文本的<strong>最小单位</strong>，既不等于字符也不等于单词。主流用 <strong>BPE（Byte-Pair Encoding）</strong> 等子词（subword）分词：高频词整体成一个 token，低频词拆成子串。例如 <code>strawberry</code> 常被切成类似 <code>[&quot;str&quot;, &quot;aw&quot;, &quot;berry&quot;]</code> 的片段（具体因模型 tokenizer 而异）。模型&quot;看到&quot;的是 token id 序列而非字母序列，数 r 这类<strong>字符级操作</strong>对它不直观——两个 r 分散在不同 token 里，所以常答错。计费与上下文窗口都按 token：因为计算量、KV Cache、位置索引都基于 token 序列长度。经验换算：英文约 1 token ≈ 4 字符，中文常约 1 字 ≈ 1–2 token（以具体 tokenizer 为准）。</p>
+<pre><code class="language-text">&quot;strawberry&quot; → [&quot;str&quot;, &quot;aw&quot;, &quot;berry&quot;]   # 模型看不到单字母
+&quot; strawberries 有几个 r&quot; → 字符级数数对 token 模型是&quot;反直觉&quot;任务
+</code></pre>
+<p><strong>追问 1：为什么分词会让模型在字符/数字任务上偏弱？有哪些缓解手段？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 字符被合并进 token 后，模型难以逐字符访问。缓解：让模型&quot;逐 token 输出再统计&quot;（把中间过程外显）、用<strong>工具/代码执行</strong>做精确计数，或专门做字符级微调——这也说明&quot;原理认知&quot;直接影响解法选择。</p>
+</blockquote>
+<p><strong>追问 2：如何估算 token 成本、避免超出上下文窗口？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用官方 tokenizer（如 <code>tiktoken</code>）计数；input/output token 分别计价、output 通常更贵；预留 <code>max_tokens</code> 空间，避免&quot;输入 + 期望输出&quot;撑爆窗口；重复前缀可用缓存降本（见 Part 3/5）。</p>
+</blockquote>
+<hr>
+<h3 id="q3-messages-里有哪些角色-chat-模板是什么-为什么重要">Q3. messages 里有哪些角色？chat 模板是什么、为什么重要？</h3>
+<p><strong>标准答案：</strong> 常见角色：<code>system</code>（设定角色、规则、输出格式，权重最高）、<code>user</code>（用户指令）、<code>assistant</code>（模型历史回复，构成多轮）、<code>tool</code>（工具调用结果回填；部分 API 还有 <code>developer</code>）。<strong>chat 模板（chat template）</strong> 是把结构化的 messages 按模型约定拼成它训练时见过的格式，插入特殊标记（如类 <code>&lt;|im_start|&gt;</code> / <code>&lt;|im_end|&gt;</code> 的分隔符）。重要性：用错模板，模型就&quot;读不懂&quot;角色与轮次边界，效果骤降。</p>
+<pre><code class="language-json">[
+  {&quot;role&quot;: &quot;system&quot;,    &quot;content&quot;: &quot;你是严谨的数据抽取助手，仅输出 JSON。&quot;},
+  {&quot;role&quot;: &quot;user&quot;,      &quot;content&quot;: &quot;抽取：张三，30 岁，北京&quot;},
+  {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: &quot;{\&quot;name\&quot;:\&quot;张三\&quot;,\&quot;age\&quot;:30,\&quot;city\&quot;:\&quot;北京\&quot;}&quot;},
+  {&quot;role&quot;: &quot;tool&quot;,      &quot;content&quot;: &quot;工具返回结果...&quot;}
+]
+</code></pre>
+<p><strong>追问 1：为什么不能把多轮对话只用换行拼成一个字符串？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 模型依赖训练时的特殊标记来区分角色和轮次；纯文本拼接丢失结构信号，且用户内容可伪造&quot;看起来像 system/assistant&quot;的文本，埋下<strong>提示注入</strong>隐患（Part 3/4 展开）。</p>
+</blockquote>
+<p><strong>追问 2：<code>tool</code> 角色和 function calling / Agent 循环是什么关系？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 工具调用闭环是&quot;模型产出结构化调用请求 → 外部执行 → 结果以 <code>tool</code> 消息回填 → 模型继续生成&quot;。这个循环是 Agent 的基础，理解 messages 角色是理解 Agent 消息流的前提。</p>
+</blockquote>
+<hr>
+<h3 id="q4-常见采样参数有哪些-各起什么作用">Q4. 常见采样参数有哪些、各起什么作用？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>参数</th>
+<th>作用</th>
+<th>关键直觉</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>temperature</code></td>
+<td>缩放 softmax 前的 logits</td>
+<td>越低越确定（趋近 argmax），越高越随机多样</td>
+</tr>
+<tr>
+<td><code>top_p</code></td>
+<td>nucleus 采样：只从累计概率达 p 的最小 token 集合采样</td>
+<td>候选数动态，自适应分布形状</td>
+</tr>
+<tr>
+<td><code>top_k</code></td>
+<td>只从概率最高的 k 个 token 中采样</td>
+<td>候选数固定</td>
+</tr>
+<tr>
+<td><code>max_tokens</code></td>
+<td>限制生成长度</td>
+<td>单位是 token 不是字；要预留输出空间</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td>固定随机种子，追求可复现</td>
+<td>&quot;尽力复现&quot;，不保证跨版本/跨模型完全一致</td>
+</tr>
+</tbody></table></div>
+<p>这些参数不改模型知识，只改&quot;从同一个概率分布里怎么抽样&quot;。</p>
+<p><strong>追问 1：<code>temperature=0</code> 是否就&quot;完全确定、毫无随机&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 近似贪心、大多数时候确定，但底层浮点精度、批处理实现的差异可能造成微小不确定性；而且&quot;确定&quot;不等于&quot;正确&quot;——这是常见认知陷阱（Part 2/4 深挖）。</p>
+</blockquote>
+<p><strong>追问 2：<code>top_p</code> 与 <code>top_k</code> 如何配合使用？调参顺序怎么把握？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 通常先调 <code>temperature</code>，<code>top_p</code>/<code>top_k</code> 做精细控制；两者可同时设（一般先 <code>top_k</code> 再 <code>top_p</code> 截断），但不建议同时大幅改动多个参数，否则难归因。各 API 的默认值与约定以官方文档为准。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（自注意力、上下文与采样）</h2>
+<blockquote>
+<p>&quot;会调参数&quot;和&quot;懂为什么&quot;的分水岭，L2→L3 的关键。主线：<strong>并行训练靠因果掩码，逐 token 生成靠自回归；上下文贵在 KV Cache 与 O(n²)，采样调的是 softmax 分布</strong>。</p>
+</blockquote>
+<h3 id="q5-transformer-自注意力与因果掩码-为什么能-并行训练-却只能-逐-token-生成">Q5. Transformer 自注意力与因果掩码：为什么能&quot;并行训练&quot;却只能&quot;逐 token 生成&quot;？</h3>
+<p><strong>标准答案：</strong> 自注意力（self-attention）通过 Q/K/V 让每个位置对所有位置计算注意力权重。训练时真值序列完整已知，可<strong>一次性并行</strong>算出所有位置的表示与损失；<strong>因果掩码（causal mask）</strong> 把未来位置的注意力分数置为 -∞（softmax 后为 0），保证位置 i 只能看到 ≤ i 的 token，符合自回归约束。推理时却没有&quot;未来的真值&quot;可用——必须先生成第 i 个 token，才能把它作为输入算第 i+1 个，所以<strong>生成天然串行</strong>。一句话：<strong>掩码让训练可并行且不偷看未来，自回归让生成必须逐步。</strong></p>
+<p><strong>追问 1：为什么需要位置编码（positional encoding）？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 自注意力本身对顺序不敏感（置换等变），不注入位置就无法区分 token 先后。绝对/相对位置编码（如 <strong>RoPE</strong>）提供顺序信息，RoPE 等相对编码还支撑长上下文外推。</p>
+</blockquote>
+<p><strong>追问 2：注意力复杂度为什么限制上下文长度？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 标准自注意力在序列长度 n 上是 <strong>O(n²)</strong> 的算力与显存，n 翻倍开销约四倍。这是长上下文昂贵、以及需要 KV Cache / 稀疏注意力等优化的根源。</p>
+</blockquote>
+<hr>
+<h3 id="q6-上下文窗口的本质是什么-为什么长上下文贵-且-中间会丢失">Q6. 上下文窗口的本质是什么？为什么长上下文贵、且&quot;中间会丢失&quot;？</h3>
+<p><strong>标准答案：</strong> 上下文窗口是模型一次能处理的 token 上限（含输入与输出）。本质约束有三：① <strong>位置编码</strong>有训练长度范围，超出后外推质量下降；② <strong>KV Cache</strong> 随长度线性增长占显存，注意力计算随长度近 O(n²) 增长；③ 经验上的 <strong>&quot;lost in the middle&quot;</strong> 现象——模型对上下文开头和结尾更敏感，中段信息容易被忽略。所以长上下文&quot;既贵又不可靠地均匀&quot;。</p>
+<p><strong>追问 1：KV Cache 是什么？为什么既加速又吃显存？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 推理时缓存已生成 token 的 Key/Value，避免每一步重算全部历史，把单步计算从 O(n²) 降到 O(n)，显著加速；代价是缓存随序列长度与并发数<strong>线性占用显存</strong>——这是长上下文与高并发的主要成本来源。</p>
+</blockquote>
+<p><strong>追问 2：如何应对&quot;中间丢失&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 把关键信息放在<strong>开头或结尾</strong>、重复要点、用清晰的结构化标记分块，或采用&quot;分块 + 检索（RAG）&quot;按需取用，而不是把海量信息一次性塞满窗口。</p>
+</blockquote>
+<hr>
+<h3 id="q7-temperature-如何改变-softmax-分布-top-p-nucleus-与-top-k-有何区别-何时该设为-0-关闭随机">Q7. temperature 如何改变 softmax 分布？top_p（nucleus）与 top_k 有何区别？何时该设为 0 / 关闭随机？</h3>
+<p><strong>标准答案：</strong> logits 经 softmax 得概率，temperature 作用于 logits：<code>p_i ∝ exp(logit_i / T)</code>。<code>T&lt;1</code> 放大差异、分布更尖锐（更确定）；<code>T&gt;1</code> 更平滑均匀（更多样）；<code>T→0</code> 退化为 argmax。<strong>top_k</strong> 按固定数量截断（保留概率最高的 k 个）；<strong>top_p</strong> 按累计概率质量截断（保留累积概率刚达到 p 的最小集合，即 nucleus），候选数动态、更自适应。信息抽取/分类/代码宜低温甚至 0；创意生成宜较高温度。</p>
+<pre><code class="language-python"># temperature 缩放
+probs = softmax(logits / T)          # T 小 → 尖锐；T 大 → 平坦
+
+# top_p（nucleus）采样伪代码
+ordered = sort_desc(probs)           # 概率降序
+cumsum  = cumsum(ordered)
+cut     = first_index_where(cumsum &gt;= p)
+mask    = (probs &gt;= ordered[cut])    # 只保留 nucleus 内的 token
+sample  = categorical(probs * mask)
+</code></pre>
+<p><strong>追问 1：<code>top_p=1</code> 和 <code>top_k=0/-1</code> 意味着什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 通常表示&quot;不启用该截断&quot;（保留全部候选或关闭 top_k）；不同 API 对边界值的具体约定以官方文档为准，不能凭记忆乱设。</p>
+</blockquote>
+<p><strong>追问 2：为什么有时&quot;temperature=0 仍不稳定&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 批处理与浮点非确定性、logits 极接近时微小扰动翻转 argmax、以及 prompt 本身歧义都会造成波动。追求稳定应<strong>先修 prompt</strong>（消除歧义、加约束），再谈参数。</p>
+</blockquote>
+<hr>
+<h3 id="q8-system-prompt-与-user-指令的-优先级-为何是建议性而非强制性-instruction-following-与-rlhf-对齐是什么关系">Q8. system prompt 与 user 指令的&quot;优先级&quot;为何是建议性而非强制性？instruction following 与 RLHF / 对齐是什么关系？</h3>
+<p><strong>标准答案：</strong> system 角色在训练中被赋予更高权重，模型&quot;倾向&quot;于遵守；但<strong>没有硬隔离机制</strong>——所有角色的内容最终都进入同一个 token 序列、经同一套注意力处理，不存在&quot;system 区绝对不可覆盖&quot;的开关。因此越权与注入可能让 user 内容压过 system。<strong>instruction following（指令遵循）</strong> 是模型&quot;听指令&quot;的能力，主要来自 <strong>SFT（监督微调）</strong> 与 <strong>RLHF（基于人类反馈的强化学习）/ 对齐训练</strong>，使模型倾向于有用、无害、遵循指令。但对齐是&quot;概率性倾向&quot;，不是&quot;确定性保证&quot;。</p>
+<p><strong>追问 1：这对 system prompt 的设计意味着什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> system 要写清角色/规则/格式、放在前面、关键约束可适当重复；但<strong>绝不能把它当安全边界</strong>，外层必须做输入过滤与输出校验（见 Part 4）。</p>
+</blockquote>
+<p><strong>追问 2：为什么&quot;对齐&quot;不能替代工程防护？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 对齐是概率性倾向，可被对抗性提示绕过（提示注入，Part 3/4）。生产系统必须叠加确定性工程手段：权限控制、输出 schema 校验、沙箱、人工确认。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（提示范式与结构化输出，定级主战场）</h2>
+<blockquote>
+<p><strong>全题题眼</strong>——能否把提示理解为&quot;在有限上下文里对概率分布做条件化与约束&quot;，直接决定 L2 还是 L3/L4。
+主线：<strong>范式 = 往上下文里放什么（示例/推理/行动）；结构化输出 = 在解码层约束分布；prompt 是模型特定的。</strong></p>
+</blockquote>
+<h3 id="q9-zero-shot-few-shot-cot-react-提示范式的本质差异是什么">Q9. Zero-shot / Few-shot / CoT / ReAct 提示范式的本质差异是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>范式</th>
+<th>做法</th>
+<th>本质</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Zero-shot</td>
+<td>只给任务指令，无示例</td>
+<td>依赖预训练的指令遵循能力</td>
+</tr>
+<tr>
+<td>Few-shot</td>
+<td>给少量&quot;输入→输出&quot;示例</td>
+<td>上下文学习（ICL），靠类比激活模式，不改权重</td>
+</tr>
+<tr>
+<td>CoT</td>
+<td>要求/示范&quot;逐步推理&quot;</td>
+<td>把中间推理外显，提升复杂推理表现（大模型更明显）</td>
+</tr>
+<tr>
+<td>ReAct</td>
+<td>推理与行动交替：思考→调工具→观察→再思考</td>
+<td>引入外部信息与反馈闭环，是 Agent 基础范式</td>
+</tr>
+</tbody></table></div>
+<p>本质差异：从&quot;只给指令&quot;到&quot;示范模式 / 示范推理 / 闭环行动&quot;，都是在<strong>有限上下文里引导输出分布</strong>，而非改变模型本身。</p>
+<p><strong>追问 1：Few-shot 为什么有效却不更新权重？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 示例通过注意力成为&quot;临时条件&quot;，激活模型已有的模式匹配能力（ICL），影响的是本次生成的分布，不写入参数——所以换一次示例、效果就变。</p>
+</blockquote>
+<p><strong>追问 2：CoT 对所有模型都有效吗？&quot;同一个 prompt 换模型就失效&quot;说明什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> CoT 对小模型/非推理模型常有效，但对内置推理能力的模型（Part 5）往往是多余甚至干扰。&quot;换模型失效&quot;说明 prompt 高度依赖具体模型的 tokenizer、chat 模板、训练数据与对齐方式——<strong>prompt 是&quot;针对特定模型的行为编程&quot;，不是通用文本</strong>，换模型必须重新评测。</p>
+</blockquote>
+<p><strong>追问 3：ReAct 与 CoT 的关系？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> CoT 只&quot;想&quot;、不改变外部世界；ReAct 在推理基础上加&quot;行动 + 观察&quot;闭环，能调用工具获取新信息、据反馈修正，是从&quot;提示技巧&quot;走向&quot;Agent 系统&quot;的关键一步。</p>
+</blockquote>
+<hr>
+<h3 id="q10-结构化输出如何实现-json-mode-与-json-schema-constrained-decoding-有何差别-为什么后者才可靠-grammar-constrained-原理是什么">Q10. 结构化输出如何实现？JSON mode 与 JSON Schema / constrained decoding 有何差别？为什么后者才可靠？grammar-constrained 原理是什么？</h3>
+<p><strong>标准答案：</strong> <strong>JSON mode</strong> 只保证输出&quot;是合法 JSON&quot;，但不保证字段、类型、必填项符合你的 schema——可能少字段、字段名错、类型不对。<strong>JSON Schema + constrained decoding（约束解码）</strong> 则在<strong>解码每一步用 schema/语法约束候选 token</strong>，把不符合语法的 token 的 logit 置为 -∞，使输出&quot;必然&quot;符合结构——这是原理性保证，而非&quot;嘱咐模型注意格式&quot;。<strong>grammar-constrained</strong> 把 JSON Schema 编译成语法/有限状态机（FSM），采样时只保留语法允许的下一步 token，从根上杜绝格式漂移。</p>
+<pre><code class="language-python"># 约束解码：在 softmax 前屏蔽非法 token
+logits = model(next_token_position)
+allowed = grammar.allowed_tokens(current_state)   # 由 schema/FSM 决定
+logits[~allowed] = -float(&#39;inf&#39;)                  # 非法 token 概率归零
+token = sample(softmax(logits))
+</code></pre>
+<p><strong>追问 1：为什么&quot;让模型注意输出 JSON&quot;不可靠？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 那只是概率性倾向：模型仍可能加解释文字、用单引号、漏字段、写坏转义。约束解码在解码层强制，才是确定性保障；生产还应叠加服务端校验（双保险）。</p>
+</blockquote>
+<p><strong>追问 2：JSON mode 适合什么场景？何时必须上 schema 约束？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 只需&quot;合法 JSON&quot;、下游能容错或会自行校验时可用 JSON mode；需要严格字段/类型/枚举/必填项、下游直接反序列化时，必须用 schema 约束 + 输出校验，否则线上会因格式漂移出错。</p>
+</blockquote>
+<hr>
+<h3 id="q11-prompt-长度与成本如何量化-为什么-同一个-prompt-换模型就失效">Q11. Prompt 长度与成本如何量化？为什么&quot;同一个 prompt 换模型就失效&quot;？</h3>
+<p><strong>标准答案：</strong> 量化：用 tokenizer 统计 input/output token，费用 ≈ <code>input_tokens × 输入单价 + output_tokens × 输出单价</code>（output 通常更贵，具体计价以官方为准）；重复前缀可用 <strong>prompt caching</strong> 显著降本；上下文越长，注意力与显存开销越大。&quot;换模型失效&quot;说明：提示词依赖具体模型的训练数据、tokenizer、chat 模板、对齐方式与能力边界——A 模型的&quot;魔法咒语&quot;到 B 模型可能无效甚至反效果。结论：<strong>prompt 与模型版本是隐式耦合的，换模型必须重新评测调优。</strong></p>
+<p><strong>追问 1：有哪些具体的成本优化手段？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 压缩冗余 Few-shot 示例、精简 system、缓存固定长前缀、按任务难度分级用模型（简单任务用小模型）、限制 <code>max_tokens</code>、批量处理。核心是先测量 token 分布再优化，而非凭感觉删字。</p>
+</blockquote>
+<p><strong>追问 2：为什么&quot;prompt 与模型绑定&quot;对工程很重要？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 它意味着要记录&quot;prompt 版本 ↔ 模型版本 ↔ 采样参数&quot;的对应关系；换模型或模型升级后要做回归评测，否则会出现&quot;没改代码却效果漂移&quot;的诡异问题。</p>
+</blockquote>
+<hr>
+<h3 id="q12-什么是提示注入-prompt-injection-为什么它是悬在提示工程头上的剑">Q12. 什么是提示注入（prompt injection）？为什么它是悬在提示工程头上的剑？</h3>
+<p><strong>标准答案：</strong> 提示注入指攻击者把恶意指令混入输入（user 内容、检索文档、工具返回值等），诱导模型忽略原指令、泄露 system prompt 或执行非预期行为。根因在 Q8：system/user/tool 内容最终都在同一上下文，靠概率&quot;倾向&quot;区分优先级、<strong>没有硬边界</strong>，于是外部不可信内容可&quot;冒充&quot;高优先级指令。分<strong>直接注入</strong>（用户输入）与<strong>间接注入</strong>（网页、文档、邮件等被自动读取的内容）。这是 Agent / RAG 时代的头号安全风险，Part 4/5 展开防护。</p>
+<p><strong>追问 1：为什么&quot;把恶意指令过滤掉&quot;并不彻底？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 自然语言表达无穷、可编码/拆分/多语言变形，黑名单极易绕过；需多层防御——指令层级设计、最小权限、输出校验、敏感操作人工确认——不能只靠 prompt 过滤。</p>
+</blockquote>
+<p><strong>追问 2：间接注入为何更危险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 它藏在 Agent 会自动读取的外部数据里，用户没有主动输入也可能被&quot;投毒&quot;，传播面广且隐蔽，是 Agent 落地时重点防护对象。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（示例、温度与稳定性工程）</h2>
+<h3 id="q13-few-shot-示例选择有哪些坑-什么是顺序-近因偏见">Q13. Few-shot 示例选择有哪些坑？什么是顺序 / 近因偏见？</h3>
+<p><strong>标准答案：</strong> 坑：① 示例要<strong>典型且与目标任务同分布</strong>，错误示例会&quot;教坏&quot;模型；② 格式、标签要一致，否则模型学到矛盾模式；③ 示例数量与长度<strong>边际收益递减</strong>且吃上下文。<strong>顺序偏见</strong>：模型对靠后的示例（<strong>近因效应 recency</strong>）或靠前的（首因效应）更敏感，调换顺序会改变输出分布；标签不均衡（正例远多于负例）会引入先验偏置。缓解：均衡与打乱示例、覆盖多样与边界情况、评估不同顺序下的稳健性。</p>
+<p><strong>追问 1：怎样才算&quot;好示例&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 来自真实分布、标签均衡、格式统一、覆盖边界与难例，且本身无偏见/错误；最好用评测集验证&quot;加示例&quot;是否真的提升，而非凭直觉堆例子。</p>
+</blockquote>
+<p><strong>追问 2：为什么 Few-shot 有时反而不如 Zero-shot？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 若示例质量差、不相关或格式冲突，会干扰模型已有的正确模式；小模型对示例尤其敏感，而强模型用 zero-shot + 清晰指令往往已足够，多余示例反而添乱。</p>
+</blockquote>
+<hr>
+<h3 id="q14-system-prompt-过长-过短各有什么问题-让模型扮演专家-为何有时有效-有时是安慰剂">Q14. system prompt 过长 / 过短各有什么问题？&quot;让模型扮演专家&quot;为何有时有效、有时是安慰剂？</h3>
+<p><strong>标准答案：</strong> 过短：角色/规则/格式不清，输出漂移；过长：关键信息被淹没（lost in the middle）、成本上升、指令相互冲突、模型顾此失彼。<strong>&quot;扮演专家&quot;（role prompting）</strong>：有时有效——激活模型中相关领域的语料模式、调整语气与术语风格；有时是安慰剂——角色<strong>不能凭空增加知识或推理能力</strong>，无法让模型&quot;真成为医生/律师&quot;，关键任务仍需事实依据、检索或工具。它主要改变<strong>风格与分布</strong>，不抬高能力上限。</p>
+<p><strong>追问 1：如何判断&quot;扮演专家&quot;到底有没有用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 做 A/B 对照实验，用客观指标（准确率、格式合规率）衡量，而非凭&quot;感觉更专业&quot;；若加了角色反而更啰嗦或更爱编造，就该删掉。</p>
+</blockquote>
+<p><strong>追问 2：system prompt 的最佳实践？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 结构清晰（角色/任务/规则/输出格式分段）、关键约束前置或重复、避免自相矛盾、控制长度、与 user 输入用明确分隔；并把不可信数据明确当&quot;数据&quot;而非&quot;指令&quot;对待（呼应注入防护）。</p>
+</blockquote>
+<hr>
+<h3 id="q15-温度设错会导致什么生产事故-请举例说明">Q15. 温度设错会导致什么生产事故？请举例说明。</h3>
+<p><strong>标准答案：</strong>  creative 任务（文案、头脑风暴）温度过低 → 输出死板、千篇一律；抽取/分类/代码/事实问答温度过高 → 随机、格式飘、幻觉增多、同输入结果不一致。<strong>典型案例：</strong> 信息抽取设 <code>temperature=0.8</code>，导致同一份简历抽出的字段时有时无、JSON 偶发非法，下游解析直接崩溃；正确做法是<strong>低温（0~0.2）+ schema 约束 + 校验重试</strong>。反之，创意生成设 0 会让文案模板化、缺乏多样性。</p>
+<p><strong>追问 1：如何为任务确定温度？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 按&quot;确定性需求&quot;分档——抽取/分类/推理用低温，创意/发散用中高温；以评测集指标为准，不凭感觉；并把参数记录、版本化，便于复现与回溯。</p>
+</blockquote>
+<p><strong>追问 2：追求稳定除了温度还应固定什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>seed</code>（尽力）、<code>top_p</code>/<code>top_k</code>、模型版本、prompt 版本、<code>max_tokens</code>；同时认识到批处理与浮点仍有微小不确定性——稳定性最终靠&quot;约束 + 校验 + 重试&quot;兜底，而非只靠调参。</p>
+</blockquote>
+<hr>
+<h3 id="q16-如何做-prompt-版本管理与-a-b-测试-结构化输出失败如何降级重试">Q16. 如何做 prompt 版本管理与 A/B 测试？结构化输出失败如何降级重试？</h3>
+<p><strong>标准答案：</strong> <strong>版本管理</strong>：把 prompt 当代码——进 Git、语义化版本、与<strong>模型版本和采样参数绑定</strong>、用模板引擎管理变量，避免散落的硬编码。<strong>A/B</strong>：先定义评测集与指标（准确率、格式合规率、延迟、成本），分流/灰度对照，统计显著后再全量。<strong>降级重试</strong>：结构化输出失败（非法 JSON / schema 不符）时按错误分类处理——可把**校验错误回灌给模型让其自我修正（self-repair）**并有限次重试；仍失败则降级到更严格的 schema、更低温度或更简单的提示，或返回兜底结果 + 告警，避免无限重试。</p>
+<pre><code class="language-python">for attempt in range(MAX_RETRY):
+    out = call_llm(prompt, temperature=0, response_format=schema)
+    err = validate_against_schema(out)
+    if not err:
+        return out
+    prompt = prompt + f&quot;\n上次输出不合规：{err}\n请仅返回合法 JSON：&quot;
+    fallback_if_attempt_exhausted(attempt)
+</code></pre>
+<p><strong>追问 1：为什么要把 prompt 与模型版本绑定？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 同一 prompt 在不同模型/版本上效果不同（Q11），不绑定就无法复现&quot;效果漂移&quot;的原因，出问题时也无法精确回滚到当时可用的组合。</p>
+</blockquote>
+<p><strong>追问 2：重试机制要注意什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 设最大次数与退避、区分&quot;可重试错误&quot;与&quot;确定性错误&quot;（后者重试无用）、记录失败样本用于迭代、防止注入内容借&quot;修正&quot;环节被二次利用。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（加分题）</h2>
+<blockquote>
+<p>考察技术视野。涉及版本、规格、价格细节一律以官方文档为准，不确定的保守表述即可，切勿编造具体版本号与数字。</p>
+</blockquote>
+<h3 id="q17-长上下文-百万-token-级-与-context-engineering-取代-prompt-engineering-的说法怎么看-prompt-caching-的作用是什么">Q17. 长上下文（百万 token 级）与&quot;context engineering 取代 prompt engineering&quot;的说法怎么看？prompt caching 的作用是什么？</h3>
+<p><strong>标准答案：</strong> <strong>长上下文</strong>：主流厂商普遍提供很长的上下文窗口（可达百万 token 级，具体规格以官方文档为准），可把整本书/代码库放进上下文，部分场景降低了对 RAG 的刚性依赖——但&quot;中间丢失&quot;、成本与延迟问题仍在，<strong>长上下文 ≠ 免费且完美</strong>。<strong>context engineering</strong>：关注点从&quot;雕琢单条提示词&quot;上移到&quot;系统设计进入模型的信息&quot;——检索什么、放什么、怎么组织、工具与记忆如何编排；它是对 prompt engineering 的<strong>扩展而非彻底取代</strong>。<strong>prompt caching</strong>：对重复的系统提示/长前缀做缓存，命中后这部分 token 的成本与延迟显著下降（计价以官方为准），适合多轮对话、长 system、固定少样本前缀。</p>
+<p><strong>追问 1：有了长上下文还需要 RAG 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 多数场景仍需要——长上下文贵、有中间丢失，且信息新鲜度、权限控制、可追溯性都依赖检索层。实践是&quot;长上下文 + RAG + 缓存&quot;按场景组合，而非二选一。</p>
+</blockquote>
+<p><strong>追问 2：context engineering 对工程师提出了什么新要求？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 能力从&quot;写提示词&quot;扩展到&quot;信息架构 + 检索 + 工具编排 + 成本/延迟权衡 + 评测体系&quot;，更接近系统设计——这也是 AI 应用工程师与传统&quot;调参者&quot;的分野。</p>
+</blockquote>
+<hr>
+<h3 id="q18-推理模型-reasoning-thinking-模型-对传统-cot-提示有何影响-多模态输入-结构化输出成标配怎么看">Q18. 推理模型（reasoning / thinking 模型）对传统 CoT 提示有何影响？多模态输入、结构化输出成标配怎么看？</h3>
+<p><strong>标准答案：</strong> <strong>推理模型</strong>：主流厂商普遍推出内置&quot;思考/推理过程&quot;的推理模型（版本与能力以官方文档为准），回答前先生成内部推理链。影响：传统手写 CoT（&quot;Let&#39;s think step by step&quot;）对其<strong>通常不再必要、甚至多余</strong>，应&quot;少微观管理推理、给清晰目标与约束&quot;，把 token 预算留给模型自己的思考；但对小模型/非推理模型，显式 CoT 仍有价值。<strong>多模态</strong>：文本 + 图像/音频输入渐成主流 API 能力，提示设计要考虑跨模态信息的组织与对齐。<strong>结构化输出</strong>：JSON Schema / 严格结构化输出正成为主流 API 标配，工程上应优先用官方约束能力而非自研提示技巧。整体趋势是&quot;把提示技巧沉淀为模型/API 能力，工程师重心转向任务定义、评测与系统设计&quot;。</p>
+<p><strong>追问 1：推理模型时代 prompt 该怎么写？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 给清晰目标、边界、输出要求与必要上下文，别规定它&quot;一步一步怎么想&quot;；注意思考 token 的成本与延迟，按任务难度决定是否值得用推理模型。</p>
+</blockquote>
+<p><strong>追问 2：这些趋势是否意味着&quot;提示工程不重要了&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 恰恰相反——底层技巧被产品化后，工程师更需要理解原理来正确选型、评测与排错；价值重心从&quot;话术&quot;上移到&quot;系统&quot;，而非消失。</p>
+</blockquote>
+<p><strong>追问 3：面对快速演进，如何保持能力不过时？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 抓住不变的本质（token、上下文、概率采样、约束解码），以官方文档为准跟进新特性，用<strong>评测而非直觉</strong>判断新模型/新参数是否真的更好——这正是 L5 与&quot;背新名词&quot;的区别。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-llm-基础与提示工程定级-如何定级">Part 6：能否用 LLM 基础与提示工程定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，这是 AI Agent 岗位区分度最高的探针之一</strong>——天然分层：会调 API 写 prompt → 懂 token 与采样参数 → 讲得清注意力/上下文/采样原理与结构化输出 → 有稳定性与成本实战 → 能建立规范体系并跟进推理模型/长上下文演进。但原理题偏深，<strong>对只做业务集成的初中级强问底层只会考到背诵</strong>；结合岗位：初中级问到 Part 1/2 即可，模型层/平台层岗位追问到 Part 3/4。</p>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会调 API、写简单 prompt、知道有 temperature；说不清 token、采样与上下文</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂 token/分词、采样参数、消息角色与 chat 模板，能解释基本现象</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清自注意力/因果掩码/上下文/KV Cache/采样分布原理与结构化输出方案，理解范式差异</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有 prompt 实战、成本与稳定性优化、A/B 与降级重试、注入防护经验</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>能建立团队提示规范与评测体系，跟进推理模型/长上下文演进并做技术选型</td>
+</tr>
+</tbody></table></div>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;自回归概率模型、逐 token 采样、token 而非字符、采样参数调控分布&quot;→ 至少 L2；只会说&quot;LLM 很聪明、写好 prompt 就行&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：为什么训练能并行而生成必须串行？上下文为什么贵、为什么中间丢失？temperature 到底改了什么？为什么 JSON mode 不可靠、约束解码才可靠？</p>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否结合真实项目讲出&quot;用某提示技术解决了什么问题 / 踩过什么坑&quot;（温度设错、格式漂移、注入事件）。</li>
+<li><strong>抽象能力</strong>：能否把零散技巧统一为&quot;<strong>在上下文与采样约束下引导概率分布</strong>&quot;这一主线，而非堆砌话术。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;何时不该写复杂 prompt&quot;、何时用 schema 约束而非&quot;嘱咐模型&quot;、长上下文与 RAG 如何取舍。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度：业务集成问到 Part 2/3 足够，模型层/平台层/Agent 架构才需 Part 4/5 的原理与体系深度。</p>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到约束解码/注意力复杂度级</strong>——很多优秀应用工程师日常够用、没深挖底层但工程能力很强。区分&quot;理解原理&quot;与&quot;背过概念&quot;，前者更有价值。</li>
+<li><strong>把&quot;讲清结构化输出为什么必须靠解码约束&quot;作为 L3 分水岭</strong>：能说到&quot;解码层屏蔽非法 token / schema 编译成语法&quot;的人，通常真懂原理。</li>
+<li><strong>务必问&quot;不该用&quot;与&quot;怎么兜底&quot;</strong>：只堆提示技巧、讲不出成本/稳定性/降级策略的，通常停在 L2/L3——识别&quot;提示词玄学型&quot;候选人的关键。</li>
+<li><strong>Part 5 只考视野不考背数字</strong>：新模型版本、价格、上下文规格以官方为准；答&quot;以官方文档为准、按评测决定&quot;是加分，编造具体版本号是减分。</li>
+<li><strong>结合岗位</strong>：业务 AI 应用问到 Part 3 即可；Agent 平台、模型服务团队需要 Part 4/5 的深度与体系视野。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>LLM 是什么？→（Transformer 自回归概率模型，逐 token 采样，输出是概率分布）</li>
+<li>提示工程是什么、为何需要？→（不改权重，组织输入引导输出分布；权重冻结才有空间）</li>
+<li>token 与分词？→（BPE 子词，非字符/单词；计费/上下文/KV Cache 都按 token；strawberries 数 r 会错）</li>
+<li>messages 角色与 chat 模板？→（system/user/assistant/tool；模板错则模型读不懂结构）</li>
+<li>采样参数？→（temperature 缩放 softmax logits，top_p 按累计概率、top_k 按数量，max_tokens/seed）</li>
+<li>训练并行 vs 生成串行？→（因果掩码屏蔽未来 + 真值已知可并行；自回归无未来真值只能逐步）</li>
+<li>上下文窗口本质？→（位置编码范围 + KV Cache 显存 + O(n²) 计算；lost in the middle）</li>
+<li>system 优先级为何建议性？→（同一 token 序列、无硬边界；对齐来自 SFT/RLHF，是倾向非保证）</li>
+<li>提示范式差异？→（Zero/Few-shot、CoT、ReAct：往上下文放示例/推理/行动闭环）</li>
+<li>结构化输出？→（JSON mode 只保合法；schema + constrained decoding 在解码层屏蔽非法 token 才可靠）</li>
+<li>Prompt 成本与换模型失效？→（token 计价 + 缓存；prompt 与模型版本隐式耦合，换模型要重评）</li>
+<li>提示注入？→（外部不可信内容冒充指令；无硬边界，需多层防护）</li>
+<li>实战陷阱？→（示例顺序偏见、扮演专家的局限、温度设错事故、版本管理/降级重试）</li>
+<li>新趋势？→（长上下文 + context engineering、推理模型不需手写 CoT、缓存、多模态、结构化输出标配——以官方为准）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–10 问 + 能讲清原理与结构化输出方案 → L3</li>
+<li>答到第 11–13 问 + 有成本/稳定性/评测实战 → L4</li>
+<li>答到第 14 问 + 团队级规范与选型视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 把 token 等同于字符、认为 system prompt 是绝对安全边界、认为 temperature=0 就&quot;完全确定/无随机&quot;、认为结构化输出就是&quot;让模型注意输出 JSON&quot;、把&quot;换模型不用改 prompt&quot;当常识 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考主流大模型厂商关于 tokenization、上下文窗口、采样参数、结构化输出、prompt caching、推理模型与多模态的公开文档与发布说明（具体版本、规格与价格以各官方文档为准），以及 2026 年前沿提示工程、提示注入防护与 AI Agent 面试趋势资料。题目与答案基于公开技术原理整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

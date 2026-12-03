@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/mysql" data-discover="true">mysql</a></p><h1>MySQL 面试官地图：怎么出题、怎么定级</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。MySQL 题最容易变成背口诀；用<strong>慢 SQL / 死锁 / 主从延迟</strong>场景更能定级。</p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>画像</th>
+<th>信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>会写 CRUD、建简单索引、懂主键</td>
+<td>知道 B+ 树、聚簇索引名词</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>能看 EXPLAIN、优化慢 SQL、懂事务与锁</td>
+<td>能讲清最左前缀、间隙锁、MVCC 直觉</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能定规范、容量与稳定性</td>
+<td>谈拆分、一致性、参数与架构取舍</td>
+</tr>
+</tbody></table></div>
+<h2 id="45-60-分钟组卷">45～60 分钟组卷</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>索引是什么 + 事务 ACID + 简单慢查询</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>EXPLAIN + 联合索引 + RR/RC + 死锁</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>深分页、主从延迟、数据归档与拆分</td>
+</tr>
+</tbody></table></div>
+<p>详情见 <a href="/posts/mysql/mysql-interview/">MySQL 核心面试题</a>。</p>
+<h2 id="追问链">追问链</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主问（题库）</th>
+<th>初级期望</th>
+<th>中级追问</th>
+<th>高级追问</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/mysql/mysql-interview/#q1">索引为什么快</a></td>
+<td>B+ 树、聚簇索引</td>
+<td>回表、覆盖索引</td>
+<td>索引过多对写入的代价</td>
+</tr>
+<tr>
+<td><a href="/posts/mysql/mysql-interview/#q2">联合索引 / 最左前缀</a></td>
+<td>能判断简单 WHERE</td>
+<td>ORDER BY 和范围查询</td>
+<td>索引下推、跳跃扫描</td>
+</tr>
+<tr>
+<td><a href="/posts/mysql/mysql-interview/#q5">隔离级别 / MVCC</a></td>
+<td>四个级别</td>
+<td>ReadView、undo 链</td>
+<td>RR 下的幻读边界</td>
+</tr>
+<tr>
+<td><a href="/posts/mysql/mysql-interview/#q7">锁与死锁</a></td>
+<td>行锁</td>
+<td>间隙锁、next-key</td>
+<td>死锁日志分析与规避规范</td>
+</tr>
+<tr>
+<td><a href="/posts/mysql/mysql-interview/#q9">深分页 / 主从 / 分库分表</a></td>
+<td>—</td>
+<td>延迟关联、主从延迟</td>
+<td>分片键选择、跨库查询、数据迁移</td>
+</tr>
+</tbody></table></div>
+<h2 id="学习材料">学习材料</h2>
+<ul>
+<li>题目与答案：<a href="/posts/mysql/mysql-interview/">MySQL 核心面试题</a></li>
+<li>深度手册：<a href="/posts/mysql/mysql-handbook/">数据库专题深度面试手册</a>，覆盖索引、MVCC、锁、分库分表、Binlog、大表优化</li>
+<li>上级地图：<a href="/posts/backend/backend-interview-map/">后端面试官地图</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

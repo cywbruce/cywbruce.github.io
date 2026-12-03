@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/typescript" data-discover="true">typescript</a></p><h1>TypeScript / JavaScript 如何快速掌握：路径与深水区</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>先认清双层结构：</p>
+<pre><code class="language-text">TypeScript（编译期检查）→ 擦除类型 → JavaScript（V8 / 浏览器 / Node 执行）
+</code></pre>
+<p>学习路径：</p>
+<pre><code class="language-text">JS 语法 → 原型 / this → 闭包 → Promise / async → 事件循环
+       → TS 基础类型 → 泛型 / 条件 / 映射类型 → V8 / Node 直觉
+</code></pre>
+<h2 id="对标-java-的深水区">对标 Java 的深水区</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Java</th>
+<th>JS/TS</th>
+<th>要点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JVM</td>
+<td>V8 / Node</td>
+<td>解析、JIT（TurboFan）</td>
+</tr>
+<tr>
+<td>HashMap</td>
+<td><code>Map</code> / <code>Object</code></td>
+<td><code>Map</code> 才是通用键；<code>Object</code> 键会字符串化</td>
+</tr>
+<tr>
+<td>ArrayList</td>
+<td>Array</td>
+<td>V8 有快/慢数组路径</td>
+</tr>
+<tr>
+<td>线程池</td>
+<td>无同构物</td>
+<td>单线程 + 事件循环；重活用 Worker</td>
+</tr>
+<tr>
+<td>synchronized</td>
+<td>通常不需要</td>
+<td>单线程协作式；注意共享状态竞态仍在</td>
+</tr>
+<tr>
+<td>反射</td>
+<td><code>Reflect</code> / <code>Proxy</code></td>
+<td>元编程</td>
+</tr>
+<tr>
+<td>泛型</td>
+<td>TS 类型系统</td>
+<td>更偏结构类型 + 类型编程</td>
+</tr>
+</tbody></table></div>
+<h2 id="必须啃透的四点">必须啃透的四点</h2>
+<h3 id="q1">1. 事件循环</h3>
+<pre><code class="language-ts">console.log(&#39;1&#39;)
+setTimeout(() =&gt; console.log(&#39;2&#39;), 0) // 宏任务
+Promise.resolve().then(() =&gt; console.log(&#39;3&#39;)) // 微任务
+console.log(&#39;4&#39;)
+// 1 → 4 → 3 → 2
+</code></pre>
+<p>同步 → 清微任务 → 下一个宏任务。这是 JS「并发」的灵魂模型。</p>
+<h3 id="q2">2. 原型链</h3>
+<p>对象属性查找走 <code>[[Prototype]]</code>；<code>class</code> 语法糖仍建立在原型上。</p>
+<h3 id="q3">3. 闭包</h3>
+<p>函数保留外层词法环境；好处是封装，坏处是泄漏（长生命周期引用大对象）。和 GC、React Hooks 过期闭包是同一类问题。</p>
+<h3 id="q4">4. TS 类型体操（TS 独有深水区）</h3>
+<pre><code class="language-ts">type DeepReadonly&lt;T&gt; = {
+  readonly [P in keyof T]: T[P] extends object
+    ? DeepReadonly&lt;T[P]&gt;
+    : T[P]
+}
+</code></pre>
+<p>业务代码够用联合、泛型约束、工具类型；库作者才需要深体操。</p>
+<h2 id="验证手段">验证手段</h2>
+<ul>
+<li>Chrome DevTools Performance / Memory  </li>
+<li><code>node --prof</code> + <code>--prof-process</code>  </li>
+<li>书：《你不知道的 JavaScript》《深入浅出 Node.js》</li>
+</ul>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/typescript/typescript-interview/">TypeScript 面试提纲</a>  </li>
+<li><a href="/posts/typescript/sleep-retry/">sleep 与重试</a>  </li>
+<li><a href="/posts/guides/language-mastery/">三语言掌握总览</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

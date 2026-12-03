@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Redis 缓存与分布式面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>Redis 缓存与分布式体系</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>Redis 的每道题最终都会落到&quot;单线程内存模型 → 数据结构编码 → 缓存正确性 → 高可用与分布式&quot;这条主线</strong>。只会 <code>set/get</code> 却讲不清 ziplist/跳表、缓存三兄弟、主从切换的人，基本停留在 API 记忆层。
+配套：本题库与 MySQL、Spring、消息队列等题库共同构成&quot;Java 技术栈面试定级体系&quot;，可独立使用，也可组合成一场完整技术面。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（数据结构与持久化）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（缓存三兄弟 / 锁 / 高可用，题眼）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：Redis 7.x / 8.x</a></li>
+<li><a href="#part-6">Part 6：能否用 Redis 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 Redis 的理解。</strong></p>
+<p><strong>标准答法（30 秒，五个得分点）：</strong></p>
+<blockquote>
+<p>Redis 是<strong>基于内存的高性能键值数据库</strong>，常用于缓存、分布式锁、消息队列和会话。</p>
+<p>提供 <strong>String / Hash / List / Set / ZSet</strong> 五种基本结构，背后各有 SDS、listpack、quicklist、哈希表、跳表等精良编码，这是高性能的基础。</p>
+<p>采用<strong>单线程命令执行</strong>（串行无锁竞争）配合 <strong>I/O 多路复用（epoll）</strong>；6.0 起网络读写用多线程，命令执行仍单线程。</p>
+<p>作为缓存必须处理<strong>穿透、击穿、雪崩</strong>三大问题，并保证一致性；分布式场景靠<strong>主从 + 哨兵 + Cluster 哈希槽</strong>实现高可用与水平扩展，用 <strong>RDB/AOF 持久化</strong>保障数据安全。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 内存数据库 / 五种结构 / 单线程+IO 多路复用 / 缓存三兄弟 / 主从+哨兵+Cluster / 持久化。能说出&quot;单线程命令执行 + 底层编码&quot;的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-redis-有哪几种基本数据结构-各自适合什么场景">Q1. Redis 有哪几种基本数据结构？各自适合什么场景？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>典型场景</th>
+<th>关键特性</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>String</strong></td>
+<td>缓存对象、计数器、分布式锁、限流</td>
+<td>二进制安全，最大 512MB</td>
+</tr>
+<tr>
+<td><strong>Hash</strong></td>
+<td>对象字段、购物车</td>
+<td>字段级读写，省内存</td>
+</tr>
+<tr>
+<td><strong>List</strong></td>
+<td>消息队列、最新列表</td>
+<td>双向链表，支持阻塞弹出</td>
+</tr>
+<tr>
+<td><strong>Set</strong></td>
+<td>去重、抽奖、共同关注、标签</td>
+<td>无序去重，支持交并差</td>
+</tr>
+<tr>
+<td><strong>ZSet</strong></td>
+<td>排行榜、延迟队列、优先级队列</td>
+<td>每个元素带 score，有序</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>扩展类型：<strong>Bitmap（签到）、HyperLogLog（UV 去重）、Geo（位置）、Stream（消息流）</strong>。</li>
+</ul>
+<p><strong>追问 1：ZSet 和 Set 的核心区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Set 是无序去重集合；ZSet 给每个成员绑定一个 <strong>score（双精度浮点）</strong>，按 score 排序，因此可 range（范围查询）、rank（排名）。排行榜是其典型应用。</p>
+</blockquote>
+<p><strong>追问 2：用 String 还是 Hash 存对象？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 整体读写、需 JSON 序列化用 String；需<strong>单独读写字段</strong>、字段频繁变化用 Hash，避免整体反序列化且更省内存（小对象用 listpack）。注意 Hash 字段无法单独设 TTL（Redis 8 才新增字段级过期命令）。</p>
+</blockquote>
+<hr>
+<h3 id="q2-redis-为什么快-单线程为什么不慢">Q2. Redis 为什么快？单线程为什么不慢？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>纯内存操作</strong>：数据都在内存，避免磁盘 I/O（持久化后台异步）。</li>
+<li><strong>单线程命令执行</strong>：串行化，<strong>无上下文切换与锁竞争</strong>。注意 Redis 不是&quot;整个进程单线程&quot;——6.0 起网络 I/O 多线程，但<strong>命令执行始终单线程</strong>。</li>
+<li><strong>I/O 多路复用</strong>：基于 epoll/kqueue，一个线程监听大量 socket，就绪才处理。</li>
+<li><strong>高效数据结构</strong>：SDS、跳表、listpack 专为内存场景优化。</li>
+<li>瓶颈在<strong>网络与内存</strong>而非 CPU，单线程足够且更可控。</li>
+</ul>
+<p><strong>追问 1：单线程有什么风险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>慢命令</strong>（<code>KEYS *</code>、大 key 的 <code>HGETALL</code>、复杂 Lua、大范围 <code>ZRANGEBYSCORE</code>）会阻塞整个服务器。故生产禁用 <code>KEYS</code> 改用 <code>SCAN</code>，大 key 拆分，Lua 控制耗时。</p>
+</blockquote>
+<p><strong>追问 2：6.0 多线程后命令执行还是单线程吗？为何不改多线程执行？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 仍是单线程。多线程只用于<strong>网络收发与协议解析</strong>（<code>io-threads</code>）。命令执行改多线程会引入锁竞争和并发复杂度，收益有限——瓶颈在网络 I/O 而非 CPU，并行化网络收发性价比最高。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（数据结构与持久化）</h2>
+<blockquote>
+<p>这是&quot;会用 Redis&quot;和&quot;懂内核&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-sds-是什么-相比-c-字符串有何优势">Q3. SDS 是什么？相比 C 字符串有何优势？</h3>
+<p><strong>标准答案：</strong> SDS（Simple Dynamic String）是 Redis 自实现的字符串，结构含 <code>len</code>（已用长度）、<code>alloc</code>（分配空间）、<code>buf[]</code>、<code>flags</code>。优势：</p>
+<ul>
+<li><strong>O(1) 获取长度</strong>：C 需 <code>strlen</code> 遍历，SDS 直接读 <code>len</code>。</li>
+<li><strong>杜绝缓冲区溢出</strong>：拼接前检查 <code>alloc</code>，不够自动扩容。</li>
+<li><strong>减少内存重分配</strong>：空间预分配 + 惰性释放。</li>
+<li><strong>二进制安全</strong>：用 <code>len</code> 判断结束而非 <code>\0</code>，可存图片/序列化对象。</li>
+</ul>
+<p><strong>追问 1：SDS 有哪几种头类型？为何要分？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> sdshdr5/8/16/32/64 五种，按长度选不同大小的 <code>len</code>/<code>alloc</code> 字段（短字符串用 1 字节即可）。<strong>分类型是为省内存</strong>——典型的&quot;按数据量选结构体&quot;优化。</p>
+</blockquote>
+<p><strong>追问 2：为什么字符串有 int / embstr / raw 三种编码？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 整数用 int 直接存；短字符串（≤44 字节）用 embstr，<strong>一次分配</strong>连续内存（创建/释放快、缓存友好）；长字符串用 raw，两次分配。按长度分级同样是为了内存与效率。</p>
+</blockquote>
+<hr>
+<h3 id="q4-五种数据结构的底层编码是什么-ziplist-为何被-listpack-替代">Q4. 五种数据结构的底层编码是什么？ziplist 为何被 listpack 替代？</h3>
+<p><strong>标准答案：</strong> （同一类型在不同数据量下编码不同，可用 <code>OBJECT ENCODING</code> 查看）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>底层编码</th>
+<th>关键点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>String</td>
+<td>int / embstr / raw</td>
+<td>整数/短串/长串分级</td>
+</tr>
+<tr>
+<td>List</td>
+<td><strong>quicklist</strong>（双向链表 + listpack 节点）</td>
+<td>兼顾内存与两端操作</td>
+</tr>
+<tr>
+<td>Hash</td>
+<td>listpack / hashtable</td>
+<td>小用 listpack，大用哈希表</td>
+</tr>
+<tr>
+<td>Set</td>
+<td>intset / hashtable</td>
+<td>整数少用紧凑数组，否则哈希表</td>
+</tr>
+<tr>
+<td>ZSet</td>
+<td>listpack / <strong>skiplist + hashtable</strong></td>
+<td>跳表排序+范围，哈希表 O(1) 查 score</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>ziplist → listpack</strong>：ziplist 是连续内存，每个 entry 记录 <code>prevlen</code>（前节点长度），存在<strong>级联更新</strong>——前节点从 &lt;254 涨到 ≥254 时 <code>prevlen</code> 由 1 字节变 5 字节，引发连锁扩容。listpack 让每个 entry 记录<strong>自身长度</strong>（放在尾部），可反向遍历，<strong>彻底解决级联更新</strong>且更省内存。Redis 6 逐步引入，<strong>7.0 全面替代 ziplist</strong>。</li>
+</ul>
+<p><strong>追问 1：quicklist 为何是&quot;链表 + listpack&quot;组合？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 纯双向链表指针开销大、碎片多；纯 listpack 插入要搬移大量元素。quicklist 把 listpack 切成多段用链表串起，两端插入只操作对应 segment，兼顾内存与效率。</p>
+</blockquote>
+<p><strong>追问 2：ZSet 为何用跳表不用红黑树？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>范围查询自然</strong>：<code>ZRANGEBYSCORE</code> 找到起点后顺序遍历即可，红黑树需中序遍历；② <strong>实现简单</strong>：跳表靠随机层数平衡，插入删除只改指针，红黑树旋转变色复杂易错；③ <strong>rank 高效</strong>：节点记 span 可 O(logN) 算排名。二者同阶复杂度，跳表工程成本更低。ZSet 另配 hashtable 实现 member→score 的 O(1) 查找，是两结构互补的经典设计。</p>
+</blockquote>
+<hr>
+<h3 id="q5-redis-持久化有哪几种-rdb-与-aof-区别">Q5. Redis 持久化有哪几种？RDB 与 AOF 区别？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>RDB</th>
+<th>AOF</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>形式</td>
+<td>某时刻<strong>二进制快照</strong></td>
+<td>写命令<strong>文本日志</strong></td>
+</tr>
+<tr>
+<td>触发</td>
+<td><code>save</code>/<code>bgsave</code></td>
+<td><code>appendfsync</code>：always/everysec/no</td>
+</tr>
+<tr>
+<td>恢复/安全</td>
+<td>恢复快、体积小；丢快照后数据</td>
+<td>恢复慢、体积大；everysec 最多丢 1 秒</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>混合持久化（4.0+）</strong>：AOF 重写时前半段用 RDB 格式存全量、后半段用 AOF 存增量，<strong>兼顾快速恢复与少丢数据</strong>（<code>aof-use-rdb-preamble yes</code>）。</li>
+</ul>
+<p><strong>追问 1：bgsave 的 fork 与 COW 原理？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>bgsave</code> 时主进程 <code>fork()</code> 子进程<strong>共享内存页</strong>，子进程 dump RDB，主进程继续服务。主进程修改某页时触发<strong>写时复制（COW）</strong>——内核复制该页给主进程改，子进程仍看到 fork 时的快照，保证一致性。代价是 fork 瞬间与大量写入时内存/CPU 开销上升。</p>
+</blockquote>
+<p><strong>追问 2：宕机时 RDB/AOF 各丢多少数据？AOF 重写为何不阻塞？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> RDB 丢上次快照后的所有写入；AOF 在 everysec 下最多丢约 1 秒，always 理论不丢但性能最低。重写由子进程 <code>bgrewriteaof</code> 完成，期间新命令写入<strong>重写缓冲区</strong>，完成后追加并原子替换；Redis 7 改为 <strong>Multi-Part AOF</strong>（base + incr 文件），新增增量文件即可，进一步降低开销。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（缓存三兄弟 / 锁 / 高可用，题眼）</h2>
+<blockquote>
+<p><strong>全题的题眼</strong>——能否讲清缓存三兄弟、分布式锁和高可用取舍，直接决定 L2 还是 L3/L4。定级主看这里。</p>
+</blockquote>
+<h3 id="q6-什么是缓存穿透-击穿-雪崩-分别怎么解决">Q6. 什么是缓存穿透、击穿、雪崩？分别怎么解决？</h3>
+<p><strong>标准答案：</strong> （缓存面试第一题，必问）</p>
+<ul>
+<li><strong>穿透</strong>：查<strong>缓存和 DB 都不存在</strong>的数据（如 id=-1），每次穿透到 DB。解法：① <strong>布隆过滤器</strong>拦截不存在的 key；② <strong>缓存空值</strong>并设短 TTL。</li>
+<li><strong>击穿</strong>：某<strong>热点 key 恰好过期</strong>瞬间，大量并发打到 DB。解法：① <strong>互斥锁</strong>（SETNX，只放一个线程重建）；② <strong>逻辑过期</strong>（不设物理 TTL，value 内嵌过期时间，发现过期异步更新，其余先返旧值）。</li>
+<li><strong>雪崩</strong>：<strong>大量 key 同时过期</strong>或 <strong>Redis 宕机</strong>，请求洪水涌向 DB。解法：① 过期时间<strong>加随机值</strong>打散；② <strong>多级缓存</strong>（本地 Caffeine + Redis）；③ Redis <strong>高可用</strong> + 限流降级兜底。</li>
+</ul>
+<p><strong>追问 1：布隆过滤器的缺点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 有误判率——说&quot;不存在&quot;一定不存在（可拦截），说&quot;存在&quot;可能误判（少量仍穿透）。误判率与位图大小、哈希函数个数相关；标准实现<strong>不支持删除</strong>（需计数布隆过滤器）。</p>
+</blockquote>
+<p><strong>追问 2：互斥锁 vs 逻辑过期怎么选？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 互斥锁<strong>一致性强</strong>（等待新值）但性能差、有等待/死锁风险，适合敏感数据；逻辑过期<strong>可用性高</strong>（不阻塞、先返旧值再异步更新）但短暂不一致，适合热点数据、实时性要求不高场景（如商品详情）。</p>
+</blockquote>
+<hr>
+<h3 id="q7-过期删除策略与内存淘汰策略分别是什么">Q7. 过期删除策略与内存淘汰策略分别是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>过期删除</strong>（针对设了 TTL 的 key）：<strong>惰性删除</strong>（访问时才检查，省 CPU 但残留过期 key）+ <strong>定期删除</strong>（每 100ms 抽部分检查），二者组合使用。</li>
+<li><strong>内存淘汰</strong>（内存达 <code>maxmemory</code> 时，<code>maxmemory-policy</code>），共 <strong>8 种</strong>：</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>noeviction（默认）</td>
+<td>不淘汰，写入报错</td>
+</tr>
+<tr>
+<td>volatile-lru / allkeys-lru</td>
+<td>设 TTL 的 / 所有 key 中淘汰最近最少使用</td>
+</tr>
+<tr>
+<td>volatile-lfu / allkeys-lfu</td>
+<td>设 TTL 的 / 所有 key 中淘汰最不经常使用</td>
+</tr>
+<tr>
+<td>volatile-random / allkeys-random</td>
+<td>设 TTL 的 / 所有 key 中随机淘汰</td>
+</tr>
+<tr>
+<td>volatile-ttl</td>
+<td>设 TTL 的 key 中优先淘汰剩余 TTL 最短的</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：LRU 与 LFU 区别？Redis 是精确实现吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> LRU 看<strong>最近访问时间</strong>，LFU 看<strong>访问频次</strong>。Redis 用<strong>近似实现</strong>——随机采样若干 key 淘汰最符合条件的（配置 <code>maxmemory-samples</code>），而非全量排序。LFU 带衰减机制，避免早期高频但已冷门的 key 赖着不走。</p>
+</blockquote>
+<p><strong>追问 2：为何生产常把 noeviction 改成 allkeys-lru？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 纯缓存场景所有 key 都可淘汰，allkeys-lru 能在内存满时自动淘汰冷数据、持续服务；noeviction 会直接写入报错。但<strong>若混存了不可丢的数据</strong>（分布式锁、限流计数），就不能用 allkeys-*，否则会被误删。</p>
+</blockquote>
+<hr>
+<h3 id="q8-如何用-redis-实现分布式锁-redlock-与看门狗了解吗">Q8. 如何用 Redis 实现分布式锁？Redlock 与看门狗了解吗？</h3>
+<p><strong>标准答案：</strong> （层层递进）</p>
+<ul>
+<li><strong>加锁</strong>：<code>SET lock_key requestId NX EX 30</code> —— NX 保证互斥，EX 过期时间<strong>防死锁</strong>，requestId（UUID）标识持有者。</li>
+<li><strong>安全释放</strong>：用 <strong>Lua 脚本</strong>原子地&quot;比对 requestId 再删除&quot;，防止误删他人锁（如自己的锁已过期、别人的锁已加上）：<pre><code class="language-lua">if redis.call(&#39;get&#39;, KEYS[1]) == ARGV[1] then
+    return redis.call(&#39;del&#39;, KEYS[1])
+else
+    return 0
+end
+</code></pre>
+</li>
+<li><strong>Redlock</strong>：向多个<strong>独立</strong> Redis 主节点依次加锁，超半数成功且总耗时小于锁有效期才算成功，应对单点/主从切换失效；但依赖时钟、GC 停顿可能导致锁过期，争议较大。</li>
+<li><strong>看门狗续期</strong>：业务未完而锁快过期时，后台线程定时（Redisson 默认锁 30s、每 10s）自动续期，避免提前释放。</li>
+<li><strong>Redisson</strong>：生产推荐，提供<strong>可重入锁</strong>（Hash 存线程 ID + 重入次数）、看门狗、阻塞等待、公平锁，封装完善。</li>
+</ul>
+<p><strong>追问 1：为何不能用 SETNX + EXPIRE 两条命令？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 非原子——SETNX 成功但进程崩溃、EXPIRE 没执行，key 永不过期造成死锁。<code>SET key value NX EX 30</code> 单命令原子完成才可。</p>
+</blockquote>
+<p><strong>追问 2：主从架构下分布式锁有何隐患？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 锁写在 master，若未同步给 slave 就宕机，哨兵提升 slave 后锁&quot;丢了&quot;，另一客户端可再次加锁 → 两人同时持锁。Redlock 为缓解此问题而生但非绝对可靠；强一致场景应考虑数据库锁或 etcd/ZooKeeper。Redisson 可重入锁用 Hash 存线程 ID + 重入次数，配合看门狗既防误删又防提前过期。</p>
+</blockquote>
+<hr>
+<h3 id="q9-redis-高可用有哪几种方案-各解决什么问题">Q9. Redis 高可用有哪几种方案？各解决什么问题？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>主从复制</strong>：一主多从，写走 master、读走 slave，实现<strong>读写分离</strong>与冗余。<ul>
+<li><strong>全量复制</strong>：slave 首次连接或增量不足时，master <code>bgsave</code> 生成 RDB 发给 slave，期间写命令存复制缓冲区随后补发。</li>
+<li><strong>增量复制</strong>：基于<strong>复制偏移量 offset + repl_backlog_buffer</strong>，断线重连只传丢失的命令，用 <code>runid + offset</code> 判断能否增量。</li>
+</ul>
+</li>
+<li><strong>哨兵 Sentinel</strong>：解决<strong>自动故障转移</strong>。监控主从；主观下线（SDOWN）→ 多哨兵确认客观下线（ODOWN）→ 选举 leader → 提升某 slave 为新 master → 通知客户端。</li>
+<li><strong>Cluster</strong>：解决<strong>水平扩展与分片</strong>。有 <strong>16384 个哈希槽</strong>，<code>CRC16(key) &amp; 16383</code> 决定槽位，每节点负责部分槽；去中心化、gossip 通信；访问错误节点收到 <code>MOVED</code>/<code>ASK</code> 重定向。</li>
+</ul>
+<p><strong>追问 1：为何哈希槽是 16384 个？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 槽位信息要随心跳（gossip）传播，16384 位 bitmap 约 2KB，65536 个要 8KB，心跳开销过大；16384 对约千节点集群也足够均匀。</p>
+</blockquote>
+<p><strong>追问 2：什么是脑裂？如何防止？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> master 与 slave/哨兵网络分区时，哨兵选出新 master，而<strong>旧 master 仍接受写</strong>；恢复后旧 master 降为 slave 并全量同步新 master，分区期间写入丢失。防止：配置 <code>min-replicas-to-write</code>（至少 N 个健康 slave）和 <code>min-replicas-max-lag</code>（延迟不超过 M 秒），不满足则<strong>拒绝写入</strong>，限制丢失量。Cluster 跨槽多 key 操作会报错，需用 hashtag <code>{}</code> 让相关 key 落同槽。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q10-如何保证缓存与数据库的一致性">Q10. 如何保证缓存与数据库的一致性？</h3>
+<p><strong>标准答案：</strong> （最能区分&quot;背八股&quot;与&quot;真做过&quot;）</p>
+<ul>
+<li><strong>主流：先更新 DB，再删缓存</strong>（Cache Aside Pattern）。<ul>
+<li><strong>删缓存而非更新缓存</strong>：更新缓存易因并发写产生脏数据；删除是懒加载，更简单可靠。</li>
+<li><strong>先 DB 后删缓存</strong>：若先删缓存，DB 更新前的读会把旧值写回缓存，导致长期不一致。</li>
+</ul>
+</li>
+<li><strong>延迟双删</strong>：删缓存 → 更新 DB → sleep 片刻 → 再删缓存，清理更新期间被读请求写回的旧值。</li>
+<li><strong>强一致场景</strong>：订阅 <strong>binlog（Canal）</strong> 经 MQ 异步删除，或用分布式锁串行化读改写。</li>
+<li><strong>兜底</strong>：设合理过期时间，即使删失败也靠过期达到<strong>最终一致</strong>。</li>
+<li>现实认知：并发下做不到绝对强一致（除非分布式事务/串行化），工程追求最终一致 + 极小不一致窗口。</li>
+</ul>
+<p><strong>追问 1：先删缓存再更新 DB 有什么问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 线程 A 删缓存后、未更新 DB，线程 B 读未命中，从 DB 读旧值写回缓存，随后 A 更新了 DB——缓存永远留旧值。故推荐先更新 DB 再删缓存。</p>
+</blockquote>
+<p><strong>追问 2：删除缓存失败怎么办？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 引入<strong>重试</strong>（MQ 重试删除）或订阅 binlog 异步删除；实在不行依赖过期兜底。关键是要有可观测性与补偿，不能&quot;删失败就算了&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q11-什么是大-key-和热-key-危害-发现与解决">Q11. 什么是大 key 和热 key？危害、发现与解决？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>大 key</strong>（String &gt; 10KB 或集合元素过多）：危害是操作阻塞单线程、网络慢、删除耗时、集群数据倾斜、COW 内存压力。<strong>发现</strong>：<code>--bigkeys</code>、<code>SCAN</code> + <code>MEMORY USAGE</code>、RDB 离线分析。<strong>解决</strong>：<strong>拆分</strong>（大 Hash 拆多个）、压缩 value、删大 key 用 <code>UNLINK</code> 异步删除避免阻塞。</li>
+<li><strong>热 key</strong>（访问极高频）：危害是单点请求集中超过单线程能力、打垮分片。<strong>发现</strong>：<code>--hotkeys</code>、业务埋点、<strong>MONITOR</strong>（谨慎）。<strong>解决</strong>：<strong>本地缓存</strong>（Caffeine）、<strong>多副本</strong>（加随机后缀分散）、读写分离。</li>
+</ul>
+<p><strong>追问 1：为何 <code>KEYS *</code> 是禁忌？替代方案？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>KEYS</code> 一次性遍历全库，数据量大时长时间阻塞单线程，导致请求超时。用 <code>SCAN</code>（游标增量迭代）每次只返一批，不阻塞；但可能返回重复元素需业务去重。</p>
+</blockquote>
+<p><strong>追问 2：<code>DEL</code> 与 <code>UNLINK</code> 区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>DEL</code> 同步删除，大 key 会阻塞主线程；<code>UNLINK</code> 交给后台线程<strong>异步删除</strong>，不阻塞主线程，删大 key 应优先用它。</p>
+</blockquote>
+<hr>
+<h3 id="q12-pipeline-multi-事务-lua-脚本有何区别-缓存预热与降级">Q12. Pipeline、Multi 事务、Lua 脚本有何区别？缓存预热与降级？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>特性</th>
+<th>Pipeline</th>
+<th>Multi 事务</th>
+<th>Lua 脚本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>减少 RTT</td>
+<td>是</td>
+<td>部分</td>
+<td>是</td>
+</tr>
+<tr>
+<td>原子性</td>
+<td>否</td>
+<td>按序不插入、无回滚</td>
+<td><strong>强原子</strong></td>
+</tr>
+<tr>
+<td>服务端逻辑</td>
+<td>否</td>
+<td>否</td>
+<td>是</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>Pipeline</strong>：批量命令一次发送减少 RTT，命令间无原子性。</li>
+<li><strong>Multi</strong>：<code>MULTI</code>/<code>EXEC</code>/<code>DISCARD</code>，命令按序执行不被插入，但<strong>中间失败不回滚</strong>，配 <code>WATCH</code> 可做乐观锁。</li>
+<li><strong>Lua</strong>：服务端<strong>原子执行</strong>整段脚本，是分布式锁释放、原子限流的基石；Redis 7 的 <strong>Function</strong> 是其进化版（可持久化、可复制、命名管理）。</li>
+<li><strong>缓存预热</strong>：上线前提前加载热点数据，避免冷启动击穿 DB。</li>
+<li><strong>缓存降级</strong>：缓存异常时降级到本地缓存/默认值/兜底数据，并对 DB 限流。</li>
+<li><strong>多级缓存</strong>：本地缓存（Caffeine）→ Redis → DB，层层拦截。</li>
+</ul>
+<p><strong>追问 1：Pipeline 和 Multi 能一起用吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 能。用 Pipeline 一次性发送 <code>MULTI ... EXEC</code> 包裹的命令，既减少 RTT 又保证按序不被插入，很多客户端 batch 就是这么做的。</p>
+</blockquote>
+<p><strong>追问 2：Lua 脚本为何原子？使用禁忌？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 单线程把整个脚本当<strong>一条命令整体执行</strong>，期间不切换，故天然原子。禁忌：脚本内不做耗时操作（大循环、大范围遍历、<code>KEYS</code>），否则阻塞全局；保持短小、确定性以免影响复制一致性。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-redis-7-x-8-x">Part 5：2026 新趋势：Redis 7.x / 8.x</h2>
+<blockquote>
+<p>加分题，考察技术视野与跟进演进的能力。</p>
+</blockquote>
+<h3 id="q13-redis-6-7-8-有哪些重要演进">Q13. Redis 6 / 7 / 8 有哪些重要演进？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>6.0</strong>：<strong>多线程 I/O</strong>（<code>io-threads</code>，网络收发多线程，命令执行仍单线程）；<strong>客户端缓存 CLIENT TRACKING</strong>（服务器记录客户端读过的 key，写入时主动推送失效通知，客户端本地缓存减少网络请求，需 RESP3）；ACL。</li>
+<li><strong>7.0（2022）</strong>：<strong>listpack 全面替代 ziplist</strong>；<strong>Redis Functions</strong>（<code>FUNCTION LOAD</code>/<code>FCALL</code>，函数库<strong>持久化、可复制、命名管理</strong>，替代重启即失效的临时 Lua 脚本）；<strong>Multi-Part AOF</strong>；Sharded Pub/Sub；Client Eviction。</li>
+<li><strong>8.0（2025 发布）</strong>：新增 <strong>Vector Set（向量集，Beta）</strong>——由 Redis 原作者设计、借鉴 ZSet、基于 <strong>HNSW</strong> 做高维向量相似度检索，面向 RAG、语义搜索、推荐等 AI 场景；30+ 项性能优化（延迟显著下降）；<strong>Community Edition 更名 Redis Open Source</strong>，内置原 Stack 模块（JSON、时间序列、概率结构）；新增 Hash 字段级过期命令（HGETEX/HSETEX/HGETDEL）、向量 int8 量化、混合搜索。</li>
+</ul>
+<blockquote>
+<p><strong>保守提醒</strong>：Vector Set 仍处 <strong>Beta</strong>，官方明确其 API/行为未来可能调整；面试讲清&quot;是什么、解决什么、什么阶段&quot;即可，<strong>不要编造具体命令细节</strong>。</p>
+</blockquote>
+<p><strong>追问 1：客户端缓存（Client Tracking）解决什么问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 传统模式每次读都访问 Redis，网络开销大。客户端缓存把读过的数据放本地，Redis 通过 tracking 记录依赖、数据变更时主动推失效消息，热点数据本地命中，大幅降低网络与 Redis 负载。注意连接断开时客户端需清空本地缓存保证正确性。</p>
+</blockquote>
+<p><strong>追问 2：Redis Functions 比普通 EVAL 脚本好在哪？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> EVAL 脚本本身不持久化/复制（重启需重载），是临时的；Functions 是<strong>命名、持久化、可复制的函数库</strong>，一次加载长期可用，组织管理与错误处理更完善，适合把复杂逻辑固化为&quot;服务端 API&quot;。Redis 8 的向量集（Beta）更标志其从&quot;纯缓存&quot;向&quot;AI 时代实时数据层&quot;演进，但生产大规模向量检索仍需评估与专业向量库的取舍。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-redis-定级-如何定级">Part 6：能否用 Redis 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，Redis 是技术栈面试里区分度极高的探针</strong>——天然分层：会用 API → 懂底层编码与单线程模型 → 懂缓存三兄弟与持久化 → 能落地分布式锁和高可用 → 有生产排障经验 → 跟进版本演进。但 Redis 上手门槛低，<strong>很多人停留在&quot;用过&quot;层面</strong>，必须用追问链下探才能问出深度。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会 set/get，知道五种结构；说不清编码与单线程模型</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>知道 SDS/跳表/listpack、单线程+IO 多路复用、RDB/AOF 区别</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清缓存三兄弟及解法、8 种淘汰策略、分布式锁、主从/哨兵/Cluster</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有双写一致性、大 key/热 key 实战排障经验，懂 Pipeline/Multi/Lua 取舍</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 7.x/8.x 演进，能结合业务做缓存架构与技术选型、权衡一致性</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;五种结构 + 单线程 + 缓存三兄弟 + 主从哨兵 Cluster&quot;→ 至少 L2；只说&quot;Redis 快、做缓存&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探&quot;为什么&quot;。</strong> 为什么 ZSet 用跳表不用红黑树？（范围查询 + 实现简单 + rank）为什么先更新 DB 再删缓存？（避免旧值回写）为什么锁释放要 Lua 原子校验？（防误删他人锁）</p>
+<p><strong>第三步：三类信号防背题。</strong> ① <strong>真实性</strong>：能否讲出具体生产事故与排查细节（&quot;大 key 导致一次 <code>DEL</code> 阻塞几百毫秒&quot;），细节 &gt; 教科书答案；② <strong>抽象能力</strong>：能否把三兄弟统一为&quot;高并发下缓存正确性&quot;、把主从/哨兵/Cluster 统一为&quot;冗余 → 切换 → 分片扩展&quot;的演进脉络；③ <strong>权衡能力</strong>：能否讲清&quot;什么场景不该用&quot;——强一致别只用缓存、混存业务数据别用 allkeys-lru、Redlock 的争议。</p>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位调整：业务开发问到 Part 3/4 足够；中间件/架构团队深挖 Part 5。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>别因&quot;Redis 简单&quot;就低估区分度</strong>——正因门槛低，更要靠追问（跳表、级联更新、脑裂、双写一致性）区分真懂与背题。</li>
+<li><strong>把&quot;缓存三兄弟 + 双写一致性&quot;作为 L3/L4 分水岭</strong>：能结合真实事故讲清方案和取舍的，是实战型选手。</li>
+<li><strong>警惕&quot;知道名词不会落地&quot;</strong>：能把 Redlock、看门狗、逻辑过期讲出边界和代价的，才往 L4/L5 定。</li>
+<li><strong>结合岗位</strong>：普通业务开发不必强求源码级与向量检索；架构岗才需要版本演进与技术选型视野。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>是什么？五种结构？→（内存 KV；String/Hash/List/Set/ZSet）</li>
+<li>为何快？单线程为何不慢？→（内存 + 单线程命令执行 + IO 多路复用 + 高效编码）</li>
+<li>底层编码？→（SDS、listpack、quicklist、hashtable、skiplist；listpack 解决级联更新）</li>
+<li>ZSet 为何跳表不用红黑树？→（范围查询、实现简单、rank + hashtable 互补）</li>
+<li>持久化？→（RDB 快、AOF 少丢、混合；fork + COW）</li>
+<li>过期删除与内存淘汰？→（惰性+定期；8 种策略，LRU/LFU）</li>
+<li>缓存三兄弟？→（穿透：布隆/空值；击穿：互斥锁/逻辑过期；雪崩：随机 TTL/多级缓存）</li>
+<li>分布式锁？→（SET NX EX + Lua 原子释放 + 看门狗 + Redisson）</li>
+<li>高可用？→（主从全量/增量、哨兵故障转移、Cluster 16384 槽、脑裂防治）</li>
+<li>双写一致性？→（先 DB 后删缓存 + 延迟双删 + binlog 补偿 + 过期兜底）</li>
+<li>大 key/热 key？→（拆分/本地缓存/多副本；SCAN 代 KEYS、UNLINK 代 DEL）</li>
+<li>Pipeline/Multi/Lua？→（RTT vs 原子性 vs 服务端逻辑）</li>
+<li>6/7/8 演进？→（多线程 IO、Client Tracking、Functions、Multi-Part AOF、Vector Set Beta）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–12 问 + 有实战排障 → L4</li>
+<li>答到第 13 问 + 体系化权衡与技术选型 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Redis 是多线程执行命令的&quot;、说不清穿透/击穿/雪崩区别、认为&quot;缓存与 DB 一定能强一致&quot;、混淆过期删除与内存淘汰 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 Redis 官方文档（数据类型与编码、持久化、主从/哨兵/Cluster、Client-side Caching、Redis 7.0/8.0 What&#39;s New）、Redis 8 GA 发布说明、《Redis 设计与实现》及 2026 年 Java 后端面试趋势资料。Redis 8 的 Vector Set 处于 Beta，相关表述以官方为准。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

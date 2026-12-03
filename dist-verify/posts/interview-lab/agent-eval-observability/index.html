@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Agent 评测与可观测性面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>如何衡量、监控、回归测试不确定的 LLM/Agent 系统</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>每道题最终都落到&quot;LLM/Agent 输出概率性、执行路径不固定，传统&#39;输入→断言输出&#39;单测失效，必须建立&#39;评测集 + 指标 + Trace 可观测 + 回归测试 + 线上监控&#39;的质量闭环，并在质量/成本/延迟间权衡&quot;这条主线</strong>。只会说&quot;我看了下效果还不错&quot;却讲不清怎么量化、怎么复现、线上出了问题怎么定位的人，基本停留在&quot;靠感觉&quot;层。配套：与 TypeScript/并发/技术栈等套题共同构成&quot;全栈工程师面试定级体系&quot;，可独立使用，按 L1–L5 统一标尺定级。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：原理题（评测集、指标与 Tracing）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（judge 可靠性、无标准答案、三角权衡、定位与流程）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（真实 case 排查）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势（judge 校准、可观测标准、evals-first）</a></li>
+<li><a href="#part-6">Part 6：能否用 Agent 评测定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 Agent 评测与可观测性的理解。</strong>（标准答法 30 秒，五个得分点）</p>
+<blockquote>
+<p>LLM/Agent 的输出是<strong>概率性</strong>的、执行<strong>路径不固定</strong>，传统&quot;输入→断言输出等于期望&quot;的单元测试<strong>失效</strong>——没有唯一正确答案，同一个问题两次调用结果可能不同。
+因此要建一套<strong>质量闭环</strong>：离线有<strong>评测集（eval set）+ 指标（含 LLM-as-judge）<strong>打分，运行有 <strong>Trace 可观测</strong>记录每一步，迭代有</strong>回归测试</strong>防退化，线上有<strong>监控</strong>看真实分布。
+评测对象是<strong>多元</strong>的：不只看最终答案，还要看<strong>中间轨迹、工具调用、以及成本与延迟</strong>。
+全程要权衡<strong>质量—成本—延迟三角</strong>：不能为刷质量分数堆资源，也不能只看分数不顾线上体验。
+最终要能区分&quot;靠感觉说效果不错&quot;和&quot;有<strong>可复现的评测体系 + 线上定位能力</strong>&quot;——后者才是工程化。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 非确定/无唯一答案/路径不固定 / 质量闭环（评测集+指标+Trace+回归+监控） / 多维对象（答案+轨迹+工具+成本延迟） / 质量成本延迟权衡 / 可复现与线上定位五点。能说出&quot;LLM-as-judge&quot;和&quot;trace 定位&quot;的，直接往 Part 2/3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-为什么传统单元测试不适用于-agent-评测的基本单位是什么">Q1. 为什么传统单元测试不适用于 Agent？评测的基本单位是什么？</h3>
+<p><strong>标准答案：</strong> 传统单测假设<strong>给定输入有确定输出</strong>，可写 <code>assert(output === expected)</code>。Agent 三点不满足：① <strong>输出非确定</strong>——同一 prompt 两次调用结果不同（采样温度、模型版本）；② <strong>没有唯一正确答案</strong>——开放任务&quot;写一段总结&quot;无法精确断言；③ <strong>多步路径</strong>——Agent 自主规划、循环调用工具，每次走的轨迹不同。所以断言要从&quot;精确相等&quot;变成<strong>评分器打分 + 阈值 / 不变量校验</strong>（如&quot;必须调用了检索工具&quot;&quot;答案需忠实于检索内容&quot;&quot;成本不超预算&quot;）。评测的<strong>基本单位</strong>：<strong>数据集（dataset）</strong>=一批测试用例；<strong>测试用例（case）</strong>=输入 + 期望/评分标准；<strong>评分器（scorer/metric）</strong>=把输出映射成分数的函数。</p>
+<p><strong>追问 1：那 Agent 就完全没法自动化测了吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 能，但断言形式变了：对<strong>有唯一答案</strong>的部分（格式、工具名、参数、数据库写入）仍用<strong>精确匹配/规则</strong>；对<strong>开放语义</strong>部分用 <strong>LLM-as-judge</strong> 打分或<strong>相对比较</strong>；再加<strong>不变量</strong>（步数上限、无循环、无违规工具调用）。自动化程度不低，只是&quot;断言&quot;升级成&quot;评分器&quot;。</p>
+</blockquote>
+<p><strong>追问 2：可观测性（observability）和评测（evaluation）是什么关系？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 评测回答&quot;<strong>好不好</strong>&quot;（打分），可观测回答&quot;<strong>哪一步、为什么</strong>&quot;（记录全链路）。评测消费 trace 提供的数据——没有 trace 只能看最终文本打分；trace 也是线上定位与监控的数据源。二者共享同一套埋点，是可复现评测的前提。</p>
+</blockquote>
+<hr>
+<h3 id="q2-评估一个-agent-到底该看哪些对象-只看最终答案够吗">Q2. 评估一个 Agent 到底该看哪些对象？只看最终答案够吗？</h3>
+<p><strong>标准答案：</strong> 看四层：① <strong>最终答案</strong>（是否正确、有用、切题）；② <strong>中间轨迹（trajectory）</strong>（步骤顺序是否合理、有无绕路/冗余）；③ <strong>工具调用（tool call）</strong>（工具选对没、参数对不对、调用次数是否合理）；④ <strong>系统指标</strong>（成本 token/$、延迟、成功率）。只看最终答案会漏掉两类问题：<strong>&quot;蒙对&quot;</strong>（过程错但结果碰巧对，下次不复现）和**&quot;结果对但代价高&quot;**（靠反复试错/堆 token 换来的答案，不可上线）。</p>
+<p><strong>追问 1：什么叫&quot;轨迹正确性&quot;（trajectory correctness）？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 指 Agent 的步骤序列与工具选择<strong>符合预期逻辑</strong>。可用参考轨迹比对（step-level match），或让 judge 评估&quot;每一步是否必要、顺序是否合理&quot;。它比只看结果更能解释&quot;为什么对/为什么错&quot;。</p>
+</blockquote>
+<p><strong>追问 2：为什么成本、延迟也要当成评测对象？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Agent 容易出现<strong>循环调用</strong>和<strong>上下文膨胀</strong>，让 token 成本、延迟指数级上升——效果达标但成本/延迟不可接受就上不了线。所以评测报告必须同时给出质量分与成本/延迟，做联合判断。</p>
+</blockquote>
+<hr>
+<h3 id="q3-trace-和日志-log-有什么区别-为什么说-trace-是评测的-数据底座">Q3. Trace 和日志（log）有什么区别？为什么说 trace 是评测的&quot;数据底座&quot;？</h3>
+<p><strong>标准答案：</strong> <strong>log</strong> 是离散、无结构的事件流水；<strong>trace</strong> 是一次请求的<strong>全链路 span 树</strong>：有 <code>trace_id</code> 贯穿、有父子因果与时序关系，每个 span 记录一步（LLM 调用、工具调用、检索）的输入、输出、耗时、token、错误。评测要复现和归因，必须知道&quot;输入 → 中间发生了什么 → 输出&quot;，这些都在 trace 里——<strong>没有 trace，分数低时无法定位哪一步错，也无法改进</strong>。线上监控本质是对大量 trace 的聚合。</p>
+<p><strong>追问 1：没有 trace 的评测有什么局限？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 只能<strong>黑盒打分</strong>：知道&quot;这次不好&quot;，但不知道是检索没召回、规划跑偏、工具报错还是生成幻觉，于是改 prompt 只能靠猜；线上出问题也无法复现当时的上下文。</p>
+</blockquote>
+<p><strong>追问 2：一个 span 应该记录哪些字段？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 至少：<code>span_id</code>/<code>parent_id</code>/<code>trace_id</code>、名称与类型（llm/tool/retrieve）、<code>input</code>/<code>output</code>、开始时间与 <code>duration</code>、<code>tokens</code>/<code>cost</code>、状态/错误、模型或工具名。字段越完整，评测与归因越有力（详见 Q7 的结构示意）。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-原理题">Part 2：原理题（评测集、指标与 Tracing）</h2>
+<blockquote>
+<p>&quot;知道要看效果&quot;和&quot;能搭出评测体系&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q4-评测集-eval-set-怎么构建-有哪些来源和原则">Q4. 评测集（eval set）怎么构建？有哪些来源和原则？</h3>
+<p><strong>标准答案：</strong> 来源四类：① <strong>真实样本</strong>——线上日志采样，最贴近真实分布；② <strong>人工标注</strong>——给出 golden answer / label 作为金标准；③ <strong>边界与对抗用例</strong>——corner case、歧义、越狱、超长输入；④ <strong>持续积累</strong>——线上 bad case 回流。原则：<strong>代表性</strong>（贴近真实分布）、<strong>覆盖度</strong>、<strong>可复现</strong>（固定评测集版本）、<strong>去污染</strong>（不能让被测模型见过测试题）。一个 case 通常含：输入、上下文、评分标准/期望、元数据（场景标签、难度）。</p>
+<p><strong>追问 1：为什么反复强调&quot;真实分布&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 评测集若由工程师凭空想出来，和线上 query 分布偏差大，就会出现&quot;评测高分、线上效果差&quot;（Part 4 Q12）。所以真实样本优先，并定期从线上回流刷新。</p>
+</blockquote>
+<p><strong>追问 2：评测集会&quot;污染&quot;或&quot;过时&quot;怎么办？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用 <strong>holdout 隐藏集</strong>（不公开、不用于迭代）做最终验收；测试题绝不写进 prompt/示例；随版本推进定期刷新、淘汰过时样本，并保留历史版本以做纵向对比。</p>
+</blockquote>
+<p><strong>追问 3：标注质量怎么保证？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 关键 case 采用<strong>多人独立标注</strong>，计算标注者间一致率（如 Cohen&#39;s kappa），分歧样本讨论后合并成标注规范；golden 质量直接决定评测上限，标注本身也要抽检质检，否则 judge 校准也失去基准。</p>
+</blockquote>
+<hr>
+<h3 id="q5-评分方法有哪些-精确匹配-llm-as-judge-人工评估各自适用与偏差">Q5. 评分方法有哪些？精确匹配、LLM-as-judge、人工评估各自适用与偏差？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>适用</th>
+<th>优点</th>
+<th>偏差 / 成本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>精确匹配 / 规则校验</td>
+<td>有唯一答案、格式、工具参数、数据库写入</td>
+<td>快、客观、可复现</td>
+<td>只覆盖可形式化的部分，语义无能为力</td>
+</tr>
+<tr>
+<td><strong>LLM-as-judge</strong></td>
+<td>开放任务、无标准答案、语义质量</td>
+<td>可扩展、覆盖语义</td>
+<td>位置/长度/自我偏好，需校准</td>
+</tr>
+<tr>
+<td>人工评估</td>
+<td>金标准、校准 judge</td>
+<td>最可信</td>
+<td>贵、慢、难规模化</td>
+</tr>
+</tbody></table></div>
+<p>原则是<strong>能用规则就别用 judge</strong>：客观部分规则更准更便宜，开放语义才用 judge，人工用于抽样校准 judge。评分器伪代码：</p>
+<pre><code class="language-python">def evaluate(case, out, trace):
+    s = {}
+    if case.has_golden:
+        s[&quot;exact_match&quot;] = exact_match(out.final, case.golden)   # 规则
+    s[&quot;tool_accuracy&quot;] = rule_check(trace.tool_calls, case.expected_tools)
+    s[&quot;faithfulness&quot;]  = llm_judge(RUBRIC_FAITHFUL, case.context, out.final)  # judge
+    s[&quot;cost&quot;]          = sum(sp.tokens_cost for sp in trace.spans)
+    s[&quot;latency_ms&quot;]    = trace.root.duration_ms
+    return s   # 多指标一起看，绝不只看单一分数
+</code></pre>
+<p><strong>追问 1：什么时候绝不该用 LLM-as-judge？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 有明确客观答案时（规则更准、更便宜、更稳定）；以及 judge 本身不可信、未与人工校准过时——此时 judge 的分数没有意义。</p>
+</blockquote>
+<p><strong>追问 2：三种方法怎么组合？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 规则兜底（客观项）+ judge 规模化打分（语义项）+ 人工抽样校准（验证 judge 与人的一致率）。三者互补，形成可伸缩又有可信度的评分体系。</p>
+</blockquote>
+<p><strong>追问 3：多个维度的分数怎么聚合成最终结论？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 可按权重合成总分，但更推荐<strong>分维度报告 + 关键项门控</strong>：如忠实度低于阈值直接判失败，避免&quot;总分达标但致命项不及格&quot;被平均掉；同时报告分数分布而非只报均值，便于发现长尾失败。</p>
+</blockquote>
+<hr>
+<h3 id="q6-rag-和-agent-场景分别有哪些具体指标">Q6. RAG 和 Agent 场景分别有哪些具体指标？</h3>
+<p><strong>标准答案：</strong> 分层看：检索层看&quot;相关文档有没有被召回、排得好不好&quot;，生成层看&quot;是否忠于检索内容、是否切题&quot;，Agent 层看&quot;任务成没成、轨迹对不对、工具用得准不准&quot;，系统层看成本延迟。RAGAS 这类框架把忠实度与相关性拆成独立指标。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层次</th>
+<th>指标</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>检索（RAG）</td>
+<td>recall@k / precision@k / MRR / NDCG</td>
+<td>相关文档是否召回、排序质量</td>
+</tr>
+<tr>
+<td>生成（RAG）</td>
+<td><strong>faithfulness</strong> / answer relevancy</td>
+<td>是否忠于检索内容 / 是否切题（RAGAS）</td>
+</tr>
+<tr>
+<td>Agent 任务</td>
+<td>task success rate</td>
+<td>任务是否完成（终态判定）</td>
+</tr>
+<tr>
+<td>Agent 轨迹</td>
+<td>trajectory correctness</td>
+<td>步骤顺序、工具选择是否合理</td>
+</tr>
+<tr>
+<td>Agent 工具</td>
+<td>tool call accuracy</td>
+<td>工具选择、参数、次数的正确率</td>
+</tr>
+<tr>
+<td>系统</td>
+<td>latency / cost / steps</td>
+<td>延迟、token/费用、步数</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：忠实度（faithfulness）和相关性（relevancy）为什么要分开？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 两者可独立失效：答案<strong>相关但幻觉</strong>（说得像那么回事却不基于检索内容，忠实度低）；或<strong>忠实但答非所问</strong>（照抄检索片段却不回答用户问题，相关性低）。只报一个&quot;答案质量分&quot;会掩盖问题。</p>
+</blockquote>
+<p><strong>追问 2：recall@k 的 k 怎么定？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 权衡：k 太小易漏召回，k 太大把噪声塞进上下文、增成本且干扰生成。应结合下游任务与上下文窗口，用评测集实测不同 k 的效果/成本曲线来定。</p>
+</blockquote>
+<p><strong>追问 3：为什么还要看 NDCG / MRR 这类排序指标，而不只是 recall？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> recall 只看&quot;相关文档有没有被召回&quot;，不管顺序；但 Agent 通常只把 Top-k 塞进上下文，<strong>排在前面的相关文档才真正被用上</strong>。NDCG/MRR 衡量排序质量——相关文档是否排在靠前位置，直接决定生成质量。</p>
+</blockquote>
+<hr>
+<h3 id="q7-tracing-的原理是什么-trace-span-树怎么组织-离线评测与在线评测有何区别">Q7. Tracing 的原理是什么？trace/span 树怎么组织？离线评测与在线评测有何区别？</h3>
+<p><strong>标准答案：</strong> 一次用户请求生成一棵 <strong>trace 树</strong>：每个 <strong>span</strong> 代表一步（一次 LLM、工具、检索调用），记录输入/输出/耗时/token/错误，通过 <code>parent_id</code> 形成父子关系，<code>trace_id</code> 贯穿全链路。结构示意：</p>
+<pre><code>trace_id: t-8f3a  (一次用户请求)
+└─ span: agent.run              [1200ms, 4200 tok, $0.06]
+   ├─ span: llm.plan            [ 320ms] in=&quot;用户问题&quot; out=&quot;先检索再回答&quot;
+   ├─ span: tool.retrieve       [ 180ms] in={query} out=[doc1,doc2,doc3]
+   │   └─ 检索评测: recall@3 = 0.67
+   ├─ span: llm.answer          [ 650ms] in=docs+query out=&quot;最终答案&quot;
+   │   └─ judge: faithfulness = 4/5
+   └─ span: tool.format         [  50ms]
+</code></pre>
+<p><strong>离线评测</strong>：上线前在固定评测集上跑，可控、可复现，用于回归把关；但分布可能滞后。<strong>在线评测</strong>：用生产真实流量，看真实分布，靠 A/B、灰度、线上监控；但反馈有延迟、缺标注。二者互补：离线防回归、在线验真实效果并把 bad case 回流评测集。</p>
+<p><strong>追问 1：trace 树如何帮助定位&quot;是哪一步错了&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 逐 span 检查：每个 span 的输入是上一步输出，找到<strong>第一个&quot;输入对但输出错&quot;的 span</strong>，就定位到根因环节（检索错/规划错/工具错/生成错，见 Q11）。只看最终答案无法归因。</p>
+</blockquote>
+<p><strong>追问 2：在线没有人工标注怎么做评测？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 靠<strong>隐式信号</strong>（重试率、点踩、任务完成率、会话放弃）+ <strong>抽样人工复核</strong> + <strong>线上轻量 judge</strong>，并把高频 bad case 回流成新的评测用例，形成闭环。</p>
+</blockquote>
+<p><strong>追问 3：高流量下全量采集 trace 太贵怎么办？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 采用<strong>采样</strong>——按比例采样、对错误/慢请求优先保留、关键链路全量；设置 retention 期限与聚合统计。要在&quot;出问题时能定位&quot;与&quot;存储成本&quot;间权衡，而非要么全留要么全丢。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（定级主战场）</h2>
+<blockquote>
+<p><strong>全题题眼</strong>——能否把&quot;概率性系统的质量工程&quot;当成一套可复现体系来做，直接决定 L2 还是 L3/L4。
+主线：<strong>评分可信度 → 无标准答案的处理 → 多目标权衡 → 归因定位 → 评测驱动流程</strong>。</p>
+</blockquote>
+<h3 id="q8-llm-as-judge-可靠吗-有哪些偏差-怎么缓解">Q8. LLM-as-judge 可靠吗？有哪些偏差，怎么缓解？</h3>
+<p><strong>标准答案：</strong> judge 不是绝对客观的&quot;裁判&quot;，有系统偏差：① <strong>位置偏差</strong>——成对比较中偏向某个展示位置；② <strong>长度偏好</strong>——倾向给更长、更详细的答案高分；③ <strong>自我偏好</strong>——偏好自己（同系列）模型生成的内容，跨模型比较失真。缓解：<strong>成对比较 + 交换位置/随机化</strong>消除位置偏差；在 rubric 中明确&quot;不要因长度加分&quot;；<strong>多评委投票</strong>或用更强模型；<strong>用人工标注校准</strong>——计算 judge 与人的一致率/相关性，定期回归验证；对客观项退回规则。</p>
+<p><strong>追问 1：怎么判断一个 judge 本身可信不可信？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 拿一批已人工标注的样本，算 judge 与人工的<strong>一致率、相关系数（如 Cohen&#39;s kappa）</strong>；按场景分组看是否对某类样本系统性偏高/偏低。达不到阈值就调 rubric 或换 judge——<strong>judge 自己也要被评测</strong>。</p>
+</blockquote>
+<p><strong>追问 2：为什么&quot;自我偏好&quot;特别危险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用某模型评它自己或同系模型的输出会系统性打高分，导致 A/B 对比时&quot;自家模型永远赢&quot;，评测结论失真。要用跨模型评委或人工校准来破除。</p>
+</blockquote>
+<p><strong>追问 3：多个评委打分不一致怎么办？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 先看分歧是否集中在某些维度/样本，用多数投票或取中位数聚合；分歧大的样本交人工裁决并反哺 rubric；必要时换更权威的 judge。关键是<strong>别假装分歧不存在</strong>，把分歧率本身当作 judge 质量的信号。</p>
+</blockquote>
+<hr>
+<h3 id="q9-如何评测-没有标准答案-的任务">Q9. 如何评测&quot;没有标准答案&quot;的任务？</h3>
+<p><strong>标准答案：</strong> 开放任务（创意写作、开放问答、总结）没有唯一正确答案，思路是：① 用 <strong>rubric（评分量规）<strong>定义多个</strong>可观察的质量维度</strong>（相关性、完整性、事实性、语气、格式），每个维度分级并给锚点样例；② 用 <strong>LLM-as-judge 按 rubric 打分</strong>；③ 更稳的是<strong>成对比较（pairwise）</strong>——问&quot;A 和 B 哪个更好&quot;，相对判断比绝对打分更稳定、更少漂移；④ 有参考回答时做参照对比；⑤ 用人工校准。核心是<strong>把模糊的&quot;好不好&quot;拆成可判定的维度</strong>，而不是找&quot;标准答案&quot;。</p>
+<p><strong>追问 1：绝对打分（absolute scoring）和成对比较（pairwise）哪个好？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> pairwise 通常<strong>更稳定</strong>（人/模型更擅长比较而非给绝对分），适合 A/B 选优；但只能得相对结论、难设绝对质量阈值。absolute 能给阈值但分数易漂移。常结合用：pairwise 选版本，absolute + 校准判达标。</p>
+</blockquote>
+<p><strong>追问 2：rubric 怎么设计才不流于形式？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 维度要<strong>清晰、可观察、互斥</strong>，每级配<strong>具体锚点样例</strong>（什么叫 3 分、什么叫 5 分），避免&quot;质量高/低&quot;这种主观词；再用人工标注验证 judge 按 rubric 打分的一致性，不一致就改 rubric。</p>
+</blockquote>
+<p><strong>追问 3：用参考回答做对比有什么风险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 参考回答只是<strong>一个样例</strong>，可能<strong>限制多样性</strong>（把有创意但不同的正确答案判低），也可能本身就带错。应把它当&quot;锚点之一&quot;而非唯一标准，配合 rubric 的多个维度综合判断。</p>
+</blockquote>
+<hr>
+<h3 id="q10-什么是评测集过拟合-针对测试优化-质量-成本-延迟三角怎么权衡">Q10. 什么是评测集过拟合（针对测试优化）？质量—成本—延迟三角怎么权衡？</h3>
+<p><strong>标准答案：</strong> <strong>评测集过拟合</strong>：团队反复针对固定评测集调 prompt，甚至把题写进示例，导致分数虚高而真实效果没提升——典型<strong>古德哈特定律（Goodhart&#39;s law）</strong>&quot;指标一旦成为目标就不再是好指标&quot;。缓解：<strong>holdout 隐藏集</strong>验收、定期刷新评测集、用线上分布校验、看多指标而非单一分数。<strong>三角权衡</strong>：更强模型/更多步数往往提质量但增成本与延迟；评测必须<strong>同时报告质量、成本、延迟</strong>，看帕累托前沿而非单看质量——靠堆资源刷出来的高分不可上线。</p>
+<p><strong>追问 1：怎么发现团队在&quot;刷分&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 看<strong>背离信号</strong>：评测分持续涨但线上任务成功率/满意度不涨；holdout 集表现远低于公开集；换一批真实样本分数骤降。这些都是过拟合的强信号，要立刻用真实分布重建评测集。</p>
+</blockquote>
+<p><strong>追问 2：怎么在三角里做优化而不牺牲质量？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>模型分级路由</strong>（简单任务用便宜小模型、难题才升级）、<strong>缓存</strong>重复调用、<strong>压缩上下文</strong>去冗余、设置<strong>步数/预算上限与早停</strong>。本质是把预算花在真正影响质量的步骤上。</p>
+</blockquote>
+<p><strong>追问 3：预算意识怎么落到评测报告里？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 每次评测都<strong>并列报告质量分、平均 token/费用、p95 延迟、平均步数</strong>，并画出&quot;质量随成本变化&quot;的曲线，让&quot;提分是否靠堆资源&quot;一眼可见，为上线与模型选型提供决策依据。</p>
+</blockquote>
+<hr>
+<h3 id="q11-如何用-trace-定位-是哪一步错了-a-b-与灰度怎么做-evals-first-是什么">Q11. 如何用 trace 定位&quot;是哪一步错了&quot;？A/B 与灰度怎么做？evals-first 是什么？</h3>
+<p><strong>标准答案：</strong> <strong>定位</strong>：沿 span 树逐层检查——检索 span（召回内容相关吗）、规划/LLM span（下一步决策合理吗）、工具 span（参数与返回符合预期吗）、生成 span（是否忠实、有无幻觉），找到第一个&quot;输入对、输出错&quot;的 span 即根因环节，可对<strong>中间步骤也打 eval 分（step-level eval）</strong>。<strong>A/B / 灰度</strong>：线上流量分桶对比新旧版本、小流量逐步放量，看任务成功率、满意度、成本、延迟，并设 <strong>guardrail 阈值</strong>触发回滚。<strong>evals-first</strong>：<strong>先建评测集再改 prompt</strong>，用评测分数驱动迭代，而不是先改完再&quot;感觉更好&quot;。</p>
+<p><strong>追问 1：为什么说要找&quot;第一个出错的 span&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 错误会<strong>级联</strong>——检索错了后面全错。若只看最终答案，看到的是&quot;生成幻觉&quot;，但根因可能是&quot;检索没召回&quot;。定位到最早出错的环节，才能对症下药，避免改错地方。</p>
+</blockquote>
+<p><strong>追问 2：Agent 的 A/B 和普通 Web A/B 有什么不同？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Agent 结果<strong>有延迟、缺明确转化指标、输出质量需 judge 评估</strong>，且成本/延迟会随流量线性放大。所以要结合隐式信号 + 抽样 judge + 成本延迟 guardrail，不能只看点击率类指标。</p>
+</blockquote>
+<p><strong>追问 3：step-level eval 具体怎么做？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 对每个中间 span 也定义评分器（如检索相关性、工具参数正确性、规划合理性），把分数随 trace 一起存；失败可按步骤聚合统计，快速看出&quot;哪类步骤最常出错&quot;，把改进精力投向高频失败环节。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（真实 case 排查）</h2>
+<h3 id="q12-案例-上线后效果差-但评测分数很高-怎么排查">Q12. 案例：上线后效果差，但评测分数很高，怎么排查？</h3>
+<p><strong>标准答案：</strong> 头号原因是<strong>评测集不代表真实分布</strong>：① 采样偏差——评测集是工程师想出来的、偏简单；② 过拟合——针对评测集优化甚至泄漏；③ 陈旧——没跟上线上新 query 类型。排查步骤：对比线上 query 分布与评测集分布；查 holdout 集表现；抽样人工看线上 bad case 并归因；检查是否刷分/泄漏；用 trace 定位真实失败案例错在哪一步。解决：<strong>用线上真实样本重建/刷新评测集</strong>，把 bad case 回流，并在线持续监控。</p>
+<p><strong>追问 1：为什么&quot;评测高、线上差&quot;最常见？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为离线评测集是<strong>静态、相对干净的快照</strong>，而线上是<strong>动态、有噪声的真实分布</strong>（新题型、歧义输入、对抗输入），两者天然有分布漂移；叠加过拟合，分数就失真了。</p>
+</blockquote>
+<p><strong>追问 2：怎么避免再次发生？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 建立<strong>闭环</strong>：线上持续采样回流评测集、保留隐藏集做最终验收、上线后灰度 + 监控 guardrail 指标，一旦线上指标与评测分背离就报警并重建评测集。</p>
+</blockquote>
+<p><strong>追问 3：怎么验证&quot;刷新后的评测集更好&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用新评测集跑历史版本，看它能否<strong>区分已知的&quot;好版本&quot;和&quot;坏版本&quot;</strong>（如回归 case 能被抓出来）。若新旧版本在新集上分数都差不多，说明新集仍无鉴别力，需继续补 bad case——<strong>评测集的价值在于能否区分好坏</strong>。</p>
+</blockquote>
+<hr>
+<h3 id="q13-judge-模型自身的偏差导致误判怎么办-成本-延迟突增如何定位">Q13. judge 模型自身的偏差导致误判怎么办？成本/延迟突增如何定位？</h3>
+<p><strong>标准答案：</strong> <strong>judge 误判</strong>：用人工标注校准、多评委投票、换更强/跨模型 judge、细化 rubric，并对 judge 本身持续评测；对有客观答案的项退回规则，减少对单一 judge 的依赖。<strong>成本/延迟突增</strong>：靠 trace 按 span 聚合 <code>tokens/cost/duration</code>，找异常 span——常见三类根因：① <strong>循环</strong>（trace 中出现重复的相同 span 序列，Agent 反复重试）；② <strong>上下文膨胀</strong>（每步输入 token 持续增长，历史全塞进去）；③ <strong>模型选型</strong>（换用了更贵/更慢的模型）。</p>
+<p><strong>追问 1：怎么快速定位成本热点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 在 trace 上按 span 类型/名称聚合 token 与费用，排序找 Top 热点 span；再看该 span 的输入是否异常膨胀、是否重复出现。热点通常就是循环或上下文膨胀点。</p>
+</blockquote>
+<p><strong>追问 2：循环调用是怎么产生的，怎么防？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Agent 因规划缺陷反复调用同一工具/LLM（如工具返回不符合预期就一直重试）。防法：设<strong>最大步数</strong>、检测重复状态/重复工具调用即早停或换策略、给工具调用加幂等与超时。</p>
+</blockquote>
+<p><strong>追问 3：上下文膨胀怎么缓解？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 只保留必要历史（摘要或裁剪旧消息）、工具返回截断 Top-k、设置 token 预算上限、大文档改为检索按需取。核心是别每轮把完整历史无脑拼接进 prompt。</p>
+</blockquote>
+<hr>
+<h3 id="q14-幻觉-事实错误如何量化-评测集维护成本与陈旧怎么办-如何说服团队-这次改动真的更好">Q14. 幻觉/事实错误如何量化？评测集维护成本与陈旧怎么办？如何说服团队&quot;这次改动真的更好&quot;？</h3>
+<p><strong>标准答案：</strong> <strong>幻觉量化</strong>：用 <strong>faithfulness</strong>（对照检索/来源文本）、事实一致性、引用准确率，借 RAGAS、NLI 类方法判断生成是否有依据；难点在开放域<strong>没有金标</strong>，judge 也可能识别不出隐蔽幻觉。<strong>评测集维护</strong>：版本化管理、定期刷新、从 bad case 回流、控制规模与标注成本，保留隐藏集防污染。<strong>说服团队</strong>：拿<strong>可复现的评测报告</strong>说话——固定评测集分数 + 多次运行的方差/置信区间 + 成本延迟 + 灰度 A/B 的线上数据，而不是&quot;我觉得这次回答更好&quot;。</p>
+<p><strong>追问 1：幻觉为什么特别难量化？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 开放域无标准事实源、错误可能很隐蔽（看似合理的细节错误），judge 也会&quot;看不出来&quot;；且生成忠实于错误检索内容时 faithfulness 反而高。所以要<strong>多指标交叉 + 人工抽查</strong>，不能单一依赖某个分数。</p>
+</blockquote>
+<p><strong>追问 2：怎么让评测结论更可信？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 固定集、多次运行报告<strong>均值与方差</strong>、holdout 验收、跨模型/人工校准 judge，并用线上灰度数据佐证。结论要能被别人<strong>复现</strong>，才有人信。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（加分题）</h2>
+<blockquote>
+<p>考察技术视野。涉及标准、平台与版本细节以官方文档为准，不确定的保守表述即可，不编造具体数字。</p>
+</blockquote>
+<h3 id="q15-2026-年-agent-评测与可观测性有哪些值得关注的趋势">Q15. 2026 年 Agent 评测与可观测性有哪些值得关注的趋势？</h3>
+<p><strong>标准答案：</strong> （考察视野，重在方向判断，不要求记住具体版本号或数字）</p>
+<ul>
+<li><strong>LLM-as-judge 成为主流，但重心转向&quot;校准&quot;</strong>：从&quot;用 judge 打分&quot;转向&quot;如何证明 judge 可信&quot;——人工校准、多评委、位置/长度偏差缓解成为标配。</li>
+<li><strong>可观测性走向标准化</strong>：如 <strong>OpenTelemetry 的 GenAI 语义约定</strong>在推进 LLM/Agent span 的统一字段；<strong>Langfuse / LangSmith / Braintrust</strong> 类平台提供 trace、评测、prompt 管理一体化（具体能力以各平台当前文档为准）。</li>
+<li><strong>evals-first 开发与质量门禁进 CI</strong>：先写评测再改 prompt，PR 触发评测，分数下降阻断合并。</li>
+<li><strong>合成数据生成评测集</strong>：用强模型批量造测试用例扩充覆盖，但需人工校验质量与去偏，不能全依赖。</li>
+<li><strong>持续评测 / 在线监控</strong>：从&quot;上线前一次性评测&quot;走向线上线下一体化、bad case 自动回流。</li>
+<li><strong>&quot;评测 Agent 的 Agent&quot;</strong>：用 Agent 自动做 judge、生成 rubric、分析失败 case；同时评测这类 meta-Agent 本身成为新课题。</li>
+</ul>
+<p><strong>追问 1：什么是&quot;质量门禁进 CI&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 把评测接入持续集成：每次 prompt/代码改动自动跑固定评测集，质量分或成本延迟越过阈值就<strong>阻断合并或发布</strong>。它把&quot;评测&quot;从事后检查变成事前防线，是 evals-first 的落地形态。</p>
+</blockquote>
+<p><strong>追问 2：合成数据生成评测集靠谱吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 能快速扩充覆盖、降低成本，尤其适合补边界和对抗场景；但合成样本可能有<strong>分布偏差、标签错误、模式单一</strong>，必须人工抽检、去重去偏、与真实样本混合使用——它是补充而非替代真实数据。</p>
+</blockquote>
+<p><strong>追问 3：采用第三方评测/可观测平台要注意什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 注意<strong>数据隐私与合规</strong>（prompt/输出是否外发）、与自有 trace 体系的<strong>数据接入与可迁移性</strong>、避免被单一平台锁定（选型以当前官方文档与自身需求为准）；核心资产——评测集、rubric、golden 数据——应掌握在自己手里。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-agent-评测定级-如何定级">Part 6：能否用 Agent 评测定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，Agent 评测与可观测性是全栈/AI 工程面试里区分度很高的探针</strong>——天然分层：知道要看效果 → 懂评测集/judge/trace 概念 → 讲得清指标体系与 judge 偏差、会用 trace 归因 → 有完整体系落地并线上定位过真实问题 → 能设计组织级质量门禁与规范。但它偏&quot;体系工程&quot;，<strong>对初中级强问 judge 偏差与组织规范只会考到背诵</strong>，结合岗位：初中级问到 Part 1/2 即可，资深与架构岗才追 Part 4/5。</p>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>知道要看效果，但说不清怎么量化、怎么复现</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂评测集、LLM-as-judge、trace 等基本概念</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清指标体系、judge 偏差、trace 定位、离在线评测</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有完整评测体系落地、线上定位过真实问题</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>能设计组织级质量门禁与评测规范、跟进可观测标准演进</td>
+</tr>
+</tbody></table></div>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;非确定/质量闭环/LLM-as-judge/trace&quot;→ 至少 L2；只会说&quot;我看了下效果、感觉不错&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：为什么传统单测失效？为什么 judge 需要校准？为什么评测集过拟合会发生？为什么成本延迟也是评测对象？trace 怎么定位根因？</p>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出&quot;我建过什么评测集、 judge 怎么校准、线上定位过什么真实问题&quot;（有具体 case，而非背概念）。</li>
+<li><strong>抽象能力</strong>：能否把零散指标统一为&quot;<strong>答案 + 轨迹 + 工具 + 系统（成本/延迟）</strong>&quot;的多维框架，把流程统一为&quot;评测集→评分→trace→回归→监控&quot;闭环。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;何时用规则不用 judge&quot;&quot;质量成本延迟怎么取舍&quot;&quot;只在最终答案打分有什么问题&quot;。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度：业务开发问到 Part 3 足够，平台/架构岗才需 Part 4/5 的组织级规范视野。</p>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到组织规范级</strong>——很多优秀工程师在团队里扎实落地过评测，但没做过组织级门禁。区分&quot;做过评测体系&quot;与&quot;听过规范名词&quot;，前者更有价值。</li>
+<li><strong>把&quot;线上真实问题定位&quot;作为 L4 分水岭</strong>：能讲出&quot;评测高分但线上差，我用 trace 定位到是检索没召回&quot;的人，一定是真做过闭环的。</li>
+<li><strong>务必问&quot;不该怎么做&quot;</strong>：只堆 judge、讲不出偏差校准、成本约束与过拟合风险的，通常停在 L2/L3——识别&quot;纸上谈兵型&quot;候选人的关键。</li>
+<li><strong>结合岗位</strong>：普通业务开发问到 Part 3 即可；AI 平台、基础架构团队才需要 Part 4/5 的深度与标准视野。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么传统单测不适用 Agent？→（输出非确定、无唯一答案、多步路径；断言变评分器）</li>
+<li>评测的基本单位？→（数据集 / 测试用例 / 评分器；对象含答案+轨迹+工具+成本延迟）</li>
+<li>可观测与评测关系？→（评测打分&quot;好不好&quot;，trace 记录&quot;哪一步、为什么&quot;，共享埋点）</li>
+<li>评测集怎么建？→（真实样本+人工标注+边界对抗+bad case 回流；代表性、去污染、holdout）</li>
+<li>评分方法？→（规则 / LLM-as-judge / 人工；能规则就别用 judge，人工校准 judge）</li>
+<li>RAG 指标？→（检索 recall@k/NDCG，生成 faithfulness / relevancy——RAGAS 拆分）</li>
+<li>Agent 指标？→（任务成功率、轨迹正确性、工具准确率、步数/成本/延迟）</li>
+<li>Tracing 原理？→（trace/span 树，每步输入输出/耗时/token；离线回归 vs 在线真实）</li>
+<li>judge 偏差与缓解？→（位置/长度/自我偏好；成对比较+随机化+多评委+人工校准）</li>
+<li>无标准答案怎么评？→（rubric 多维、pairwise 相对比较、人工校准）</li>
+<li>过拟合与三角？→（Goodhart、holdout、刷新；质量/成本/延迟联合报告、帕累托）</li>
+<li>trace 定位错误？→（检索/规划/工具/生成，找第一个输入对输出错的 span，step-level eval）</li>
+<li>A/B 与 evals-first？→（灰度+guardrail；先建评测集再改 prompt）</li>
+<li>&quot;评测高线上差&quot;排查？→（分布不符/过拟合/陈旧；线上样本回流重建）</li>
+<li>2026 新趋势？→（judge 校准、OTel GenAI 语义约定、平台化、evals-first+CI 门禁、合成数据、评测 Agent 的 Agent）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L2</li>
+<li>答到第 4–8 问 + 能讲清指标与 trace → L3</li>
+<li>答到第 9–13 问 + 能讲 judge 偏差/过拟合/三角权衡 → L4</li>
+<li>答到第 14–15 问 + 组织级规范/标准视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Agent 用普通单测断言输出就够了&quot;、&quot;评测分数高就等于线上效果好&quot;、&quot;LLM-as-judge 完全客观可信、无需校准&quot;、&quot;只看最终答案不看轨迹/成本&quot;→ 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 OpenTelemetry GenAI 语义约定相关公开资料、RAGAS 等 RAG 评测框架的公开文档、LLM-as-judge 偏差与校准相关研究、Langfuse / LangSmith / Braintrust 等可观测与评测平台的公开介绍，以及 2026 年 AI 工程评测趋势资料。涉及标准、平台能力与版本细节以官方文档为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

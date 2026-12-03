@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>没有大流量，怎么积累高并发 / 性能调优经验？</h1><time dateTime="2026-11-08">2026-11-08</time><div class="post-body"><p>面试常问高并发，但手里只有日活三位数的后台——不必干等「百万 QPS 项目」。面试官更想听的是：<strong>你有没有从慢到快完整走过一遍，每一步为什么、怎么验证。</strong></p>
+<p>下面是一套在<strong>普通 Spring Boot 项目</strong>上就能做的练习（思路参考业界常见实战分享）。</p>
+<hr>
+<h2 id="1-先制造-慢-的基线">1. 先制造「慢」的基线</h2>
+<p>默认配置：Tomcat 线程偏多、HikariCP 连接很少、业务代码未优化。用 JMeter（或 wrk）打订单列表：</p>
+<pre><code class="language-bash">jmeter -n -t order_list_test.jmx -l result.jtl -e -o report/
+</code></pre>
+<p>假设基线类似：平均 RT 数秒、吞吐几十、还有超时错误。<strong>这就是高并发经验的起点</strong>——有数字，才能谈优化。</p>
+<hr>
+<h2 id="2-别先调-tomcat-线程数">2. 别先调 Tomcat 线程数</h2>
+<p>线程不是瓶颈时，调到再大也只是在排队。用 Arthas 看方法耗时：</p>
+<pre><code class="language-bash">java -jar arthas-boot.jar
+# trace com.example.OrderController listOrders
+</code></pre>
+<p>若发现列表查询很快，时间全在 <code>fillOrderDetails</code> 的循环里——对每条订单再查用户、商品、物流，就是经典 <strong>N+1</strong>。</p>
+<h3 id="改法">改法</h3>
+<p>收集 id，批量 <code>IN</code> 查询，内存组装（注意 IN 列表过长要分批）。</p>
+<p><strong>面试可展开：</strong> N+1 识别、批量查询、MyBatis <code>&lt;foreach&gt;</code>、IN 过大对执行计划的影响。</p>
+<hr>
+<h2 id="3-第二个瓶颈-数据库连接池">3. 第二个瓶颈：数据库连接池</h2>
+<p>平均 RT 下来后，若 <strong>TP99 仍很高</strong>，看 Hikari 是否大量：</p>
+<pre><code class="language-text">Connection is not available, request timed out after ...
+</code></pre>
+<p>连接太少、并发线程来抢；超时设太长会让线程挂很久。</p>
+<p>可调：<code>maximum-pool-size</code>、更短的 <code>connection-timeout</code>（快速失败）。<br>但<strong>不是越大越好</strong>——连接过多会加重数据库内存与锁压力；需结合 CPU、DB 规格与官方池大小建议做验证。</p>
+<p><strong>面试可展开：</strong> 池化原理、为何连接数有上限、泄漏检测（<code>leak-detection-threshold</code>）。</p>
+<hr>
+<h2 id="4-热点只读-缓存">4. 热点只读：缓存</h2>
+<p>商品等变更少、读多的数据，加 Redis / <code>@Cacheable</code>，避免每次打 DB。<br>同时准备好：<strong>更新时失效缓存</strong>、并发下的一致性（删缓存与写库的竞态）、穿透/击穿等——这些才是工程题。</p>
+<p>详见 <a href="/posts/redis/redis-interview/">Redis 面试题</a>。</p>
+<hr>
+<h2 id="5-非核心逻辑异步化">5. 非核心逻辑异步化</h2>
+<p>下单：扣库存 + 建单必须同步；短信、邮件、加积分可 <code>@Async</code> 或 MQ。<br>缩短占用 Web 线程的时间 = 同样线程数可接更多请求。</p>
+<p><strong>面试可展开：</strong> 线程池拒绝策略、MQ 可靠性与幂等、事务与发消息的顺序。</p>
+<hr>
+<h2 id="6-回头看数字">6. 回头看数字</h2>
+<p>典型结果形态（示例量级，以你机器为准）：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>你要能说清的变化</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>基线</td>
+<td>RT / QPS / 错误率</td>
+</tr>
+<tr>
+<td>消 N+1</td>
+<td>RT 与 DB 次数下降</td>
+</tr>
+<tr>
+<td>调池</td>
+<td>错误率、TP99</td>
+</tr>
+<tr>
+<td>缓存</td>
+<td>读路径延迟</td>
+</tr>
+<tr>
+<td>异步</td>
+<td>核心接口 RT</td>
+</tr>
+</tbody></table></div>
+<p>全程可能用不到分布式锁、分库分表、K8s 扩容——但你讲的是<strong>完整排查链</strong>，这正是多数面试官要的「高并发经验」。</p>
+<hr>
+<h2 id="7-面试怎么讲">7. 面试怎么讲（结构）</h2>
+<ol>
+<li>基线怎么压、指标是什么  </li>
+<li>如何定位（Arthas / 慢 SQL / 池日志）  </li>
+<li>每一步改动与<strong>复测对比</strong>  </li>
+<li>代价与边界（缓存一致、异步失败补偿）  </li>
+<li>若流量再大 10 倍，下一步才会上什么（限流、拆分、读写分离……）</li>
+</ol>
+<p>百万 QPS 全国也没多少人天天碰；<strong>会把慢系统变快的人</strong>更好招。</p>
+<hr>
+<h2 id="相关">相关</h2>
+<ul>
+<li><a href="/posts/java/jvm-production-guide/">生产向 JVM</a>  </li>
+<li><a href="/posts/java/java-interview/">Java 面试场景题</a>  </li>
+<li><a href="/posts/mysql/mysql-interview/">MySQL</a> · <a href="/posts/redis/redis-interview/">Redis</a> · <a href="/posts/spring/spring-interview/">Spring</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Java volatile 与 JMM 面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>volatile 语义与 Java 内存模型（JMM）</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>volatile 的每一道题，最终都会落到&quot;可见性 + 禁止重排序 → happens-before → 内存屏障&quot;这条主线</strong>。只会背&quot;volatile 保证可见性不保证原子性&quot;却讲不清 happens-before 和内存屏障的人，基本停留在八股记忆层。
+配套：本题库与 ThreadLocal / synchronized / AQS / 线程池等共同构成&quot;Java 并发面试定级体系&quot;。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（JMM 与 happens-before）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（内存屏障与 DCL）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：VarHandle 与 JMM 演进</a></li>
+<li><a href="#part-6">Part 6：能否用 volatile/JMM 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 volatile 和 JMM 的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>volatile 是 Java 的<strong>轻量级同步机制</strong>，它有两个核心语义：① <strong>保证可见性</strong>——对一个 volatile 变量的写，立即对其他线程可见；② <strong>禁止指令重排序</strong>——通过插入内存屏障保证有序性。但它<strong>不保证复合操作的原子性</strong>（如 <code>i++</code>）。</p>
+<p>这些语义的底层依据是 <strong>JMM（Java 内存模型）</strong>。JMM 定义了线程与主内存之间的抽象关系：每个线程有自己的<strong>工作内存</strong>（寄存器/缓存的抽象），共享变量放在主内存。线程操作变量时会经历 read/load/use/assign/store/write 等原子操作。</p>
+<p>JMM 用 <strong>happens-before 规则</strong>描述操作间的可见性关系——如果一个操作 happens-before 另一个，那么前一个的结果对后一个可见，且执行顺序不能被重排。</p>
+<p>volatile 的底层是通过 JVM 在读写前后插入**内存屏障（Memory Barrier）**实现的：写后加 StoreStore+StoreLoad 屏障，读后加 LoadLoad+StoreLoad 屏障。写 volatile 相当于&quot;锁释放&quot;，读 volatile 相当于&quot;锁获取&quot;，两者构成 happens-before 配对。</p>
+<p>典型使用场景：状态标志位、DCL 单例（禁止重排）、配合 CAS 实现可见性。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 两大语义 / 不保证原子性 / JMM 工作内存 / happens-before / 内存屏障 这几点，对应入门到高级。能主动提到 happens-before 和内存屏障的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-volatile-的作用是什么-它和-synchronized-有什么区别">Q1. volatile 的作用是什么？它和 synchronized 有什么区别？</h3>
+<p><strong>标准答案：</strong>
+volatile 两大语义：</p>
+<ol>
+<li><strong>可见性</strong>：写 volatile 变量后，新值立即刷新到主内存，并使其他线程工作内存中该变量的副本失效，其他线程读时直接从主内存加载。</li>
+<li><strong>有序性（禁止指令重排序）</strong>：禁止特定类型的指令重排，保证代码执行顺序符合预期。</li>
+</ol>
+<p><strong>不保证原子性</strong>：<code>volatile int i; i++;</code> 在多线程下仍然线程不安全，因为 i++ 是&quot;读-改-写&quot;三步复合操作。</p>
+<p>与 synchronized 对比：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>volatile</th>
+<th>synchronized</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>可见性</td>
+<td>保证</td>
+<td>保证</td>
+</tr>
+<tr>
+<td>有序性</td>
+<td>保证（禁重排）</td>
+<td>保证（锁的 happens-before）</td>
+</tr>
+<tr>
+<td>原子性</td>
+<td>不保证复合操作</td>
+<td>保证临界区原子性</td>
+</tr>
+<tr>
+<td>是否阻塞</td>
+<td>不阻塞</td>
+<td>可能阻塞（重量级锁）</td>
+</tr>
+<tr>
+<td>适用范围</td>
+<td>修饰变量</td>
+<td>修饰方法/代码块</td>
+</tr>
+<tr>
+<td>开销</td>
+<td>低</td>
+<td>较高</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：volatile 能替代 synchronized 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不能。volatile 是轻量级机制，只保证可见性和有序性，无法保证复合操作的原子性。典型反例就是 <code>i++</code>。只有满足两个条件时才能用 volatile 代替锁：① 对变量的写操作不依赖当前值（如纯赋值 <code>flag = true</code>）；② 变量没有与其他状态变量共同维持不变式。</p>
+</blockquote>
+<p><strong>追问 2：volatile 适合哪些场景？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>状态标志位</strong>（<code>volatile boolean shutdown</code>，一个线程改、其他线程看）；② <strong>DCL 单例</strong>中修饰实例引用，禁止 <code>new</code> 的重排；③ 作为<strong>轻量级原子读/单写</strong>场景；④ 配合 CAS（如 AtomicInteger 内部 value 就是 volatile）实现原子更新。</p>
+</blockquote>
+<hr>
+<h3 id="q2-什么是指令重排序-为什么要重排序">Q2. 什么是指令重排序？为什么要重排序？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>指令重排序</strong>：编译器和 CPU 在不改变单线程程序执行结果的前提下，对指令执行顺序重新排列，以优化性能（提高流水线效率、利用并行性）。</li>
+<li>分三类：① <strong>编译器重排序</strong>（编译期）；② <strong>指令级并行重排序</strong>（CPU 流水线）；③ <strong>内存系统重排序</strong>（缓存/写缓冲区导致）。</li>
+<li>目的：让 CPU 执行更高效——比如把耗时长的指令后面不相关的指令提前执行，填满流水线空档。</li>
+</ul>
+<p><strong>追问 1：重排序会带来什么问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 在单线程下，重排序遵循 <strong>as-if-serial 语义</strong>（不管怎么重排，单线程执行结果不变），所以没问题。但在<strong>多线程</strong>下，重排序可能破坏线程间的逻辑依赖，导致另一线程看到&quot;不该出现的中间状态&quot;。经典案例就是 DCL 单例：不加 volatile 时，<code>new Singleton()</code> 的三步可能被重排，导致其他线程拿到&quot;未初始化完成&quot;的对象。</p>
+</blockquote>
+<p><strong>追问 2：as-if-serial 和 happens-before 有什么区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong></p>
+<ul>
+<li><strong>as-if-serial</strong>：单线程语义——不管怎么重排，单线程程序的执行结果不能被改变。编译器/JVM/CPU 都必须遵守。</li>
+<li><strong>happens-before</strong>：多线程语义——JMM 用一套规则定义多线程间操作的可见性与顺序关系。如果两个操作之间满足 happens-before，JVM 保证前一个的结果对后一个可见，且顺序不被重排。</li>
+<li>简单说：as-if-serial 保护单线程，happens-before 保护多线程。</li>
+</ul>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（JMM 与 happens-before）</h2>
+<blockquote>
+<p>这一部分是&quot;背过语义&quot;和&quot;懂内存模型&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-jmm-是什么-为什么要抽象出-工作内存-和-主内存">Q3. JMM 是什么？为什么要抽象出&quot;工作内存&quot;和&quot;主内存&quot;？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>JMM（Java Memory Model）</strong> 是一组规范，定义了<strong>线程如何通过内存进行交互</strong>，规定了共享变量的读写在多线程下的可见性、有序性、原子性保证。它不是物理结构，而是一套<strong>抽象的内存模型</strong>。</li>
+<li><strong>主内存（Main Memory）</strong>：所有共享变量都存放在这里（类比堆内存，但不完全等同）。</li>
+<li><strong>工作内存（Working Memory）</strong>：每个线程私有的抽象（类比寄存器、CPU 缓存、写缓冲区）。线程不能直接操作主内存，必须把变量从主内存读到工作内存，在工作内存中操作，再写回主内存。</li>
+<li><strong>为什么抽象</strong>：真实硬件的缓存、写缓冲区、寄存器、内存屏障机制非常复杂且各平台不同。JMM 通过抽象屏蔽硬件差异，给 Java 程序员一套<strong>统一的、跨平台的一致性保证</strong>——只要按 JMM 规则写代码，在任何平台上行为一致。</li>
+</ul>
+<p><strong>追问 1：JMM 的 8 种原子操作是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong></p>
+<ol>
+<li><strong>lock（锁定）</strong>：作用于主内存变量，标识为线程独占。</li>
+<li><strong>unlock（解锁）</strong>：释放主内存变量的锁定。</li>
+<li><strong>read（读取）</strong>：从主内存读变量到工作内存。</li>
+<li><strong>load（载入）</strong>：把 read 得到的值放入工作内存的变量副本。</li>
+<li><strong>use（使用）</strong>：把工作内存变量值传给执行引擎。</li>
+<li><strong>assign（赋值）</strong>：把执行引擎的结果赋给工作内存变量。</li>
+<li><strong>store（存储）</strong>：把工作内存变量值传到主内存。</li>
+<li><strong>write（写入）</strong>：把 store 的值写入主内存变量。
+read/load 配对完成&quot;读&quot;，store/write 配对完成&quot;写&quot;。（这是 JMM 规范层面的原子操作，面试能说出 read/load/use/assign/store/write 六大操作即可。）</li>
+</ol>
+</blockquote>
+<p><strong>追问 2：工作内存是真实存在的物理内存吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。工作内存是 JMM 的<strong>抽象概念</strong>，它对应的是 CPU 寄存器、各级缓存（L1/L2/L3）、写缓冲区、编译器优化等一系列硬件/编译优化的<strong>综合抽象</strong>。JMM 用这个抽象来描述&quot;为什么线程可能读到旧值&quot;——因为值被缓存在线程私有的工作内存里，还没刷新回主内存。</p>
+</blockquote>
+<hr>
+<h3 id="q4-happens-before-规则有哪些-完整说一遍">Q4. happens-before 规则有哪些？完整说一遍。</h3>
+<p><strong>标准答案：</strong> （能完整说出 8 条基本是 L3+）</p>
+<p>happens-before 是 JMM 判断&quot;一个操作的结果是否对另一个操作可见&quot;的依据。8 条规则：</p>
+<ol>
+<li><strong>程序顺序规则</strong>：一个线程内，前面的操作 happens-before 后面的操作。</li>
+<li><strong>监视器锁规则</strong>：对一个锁的 unlock happens-before 随后对这个锁的 lock。</li>
+<li><strong>volatile 变量规则</strong>：对一个 volatile 变量的写 happens-before 随后对这个变量的读。</li>
+<li><strong>传递性</strong>：A happens-before B，B happens-before C，则 A happens-before C。</li>
+<li><strong>start() 规则</strong>：Thread.start() happens-before 该线程的任何操作。</li>
+<li><strong>join() 规则</strong>：线程的所有操作 happens-before 其他线程检测到该线程结束（join 返回）。</li>
+<li><strong>interrupt() 规则</strong>：对线程的 interrupt() happens-before 被中断线程检测到中断。</li>
+<li><strong>对象终结规则</strong>：对象的初始化完成 happens-before 它的 finalize() 开始。</li>
+</ol>
+<p><strong>关键理解</strong>：<strong>两个操作之间如果不存在 happens-before 关系，JVM 就可以任意重排序它们</strong>——这就是线程不安全的根源。</p>
+<p><strong>追问 1：happens-before 和&quot;可见性&quot;是什么关系？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> happens-before 是 JMM 提供的<strong>可见性保证的表述</strong>。如果 A happens-before B，那么：① A 的结果对 B 可见；② A 一定在 B 之前执行（顺序保证）。注意一个关键点：<strong>happens-before 强调的是&quot;对另一个线程可见&quot;，即使实际执行时 B 可能在 A 之前被 CPU 执行（只要单线程结果不变），只要保证可见性语义即可</strong>。它是逻辑上的偏序关系，不是严格的物理时序。</p>
+</blockquote>
+<p><strong>追问 2：为什么要有 happens-before，直接说&quot;可见性&quot;不行吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为&quot;可见性&quot;太笼统，无法精确指导程序员和 JVM 实现。happens-before 提供了一套<strong>可判定的偏序规则</strong>：给定两个操作，能明确判断它们之间是否具备可见性保证。这既方便程序员推理并发程序的正确性，也方便 JVM 在编译时判断哪些重排是允许的（有 happens-before 就不能重排，没有就可以优化）——它是连接&quot;程序员语义&quot;和&quot;JVM 实现优化&quot;的桥梁。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（内存屏障与 DCL）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清内存屏障和 DCL 原理，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q5-volatile-的底层是怎么实现的-内存屏障是什么">Q5. volatile 的底层是怎么实现的？内存屏障是什么？</h3>
+<p><strong>标准答案：</strong> （能完整讲下来基本是 L3+）</p>
+<p>volatile 的可见性和有序性由 JVM 插入的**内存屏障（Memory Barrier / Memory Fence）**保证。内存屏障是一类特殊的 CPU 指令，作用有两个：① 禁止屏障两侧的特定类型指令重排；② 强制把缓存/写缓冲区的数据刷回主内存或使缓存失效。</p>
+<p>JMM 针对 volatile 的四类屏障（保守策略）：</p>
+<ul>
+<li><strong>在每个 volatile 写操作前</strong>插入 <strong>StoreStore 屏障</strong>：禁止上面的普通写与下面的 volatile 写重排，并保证前面的写刷回主内存。</li>
+<li><strong>在每个 volatile 写操作后</strong>插入 <strong>StoreLoad 屏障</strong>：禁止下面的volatile 读/写与上面的 volatile 写重排，并保证 volatile 写刷回主内存——这是开销最大的屏障。</li>
+<li><strong>在每个 volatile 读操作后</strong>插入 <strong>LoadLoad 屏障</strong>：禁止下面的普通读与上面的 volatile 读重排。</li>
+<li><strong>在每个 volatile 读操作后</strong>插入 <strong>StoreLoad 屏障</strong>（或 LoadStore）：禁止下面的普通写与上面的 volatile 读重排。</li>
+</ul>
+<p>简化记忆：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>前</th>
+<th>后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>volatile 写</td>
+<td>StoreStore</td>
+<td>StoreLoad</td>
+</tr>
+<tr>
+<td>volatile 读</td>
+<td>—</td>
+<td>LoadLoad + LoadStore</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：volatile 写和读的内存屏障逻辑，和锁有什么对应关系？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> volatile 的<strong>写</strong>语义等同于<strong>锁的释放（unlock）</strong>——都会把工作内存数据刷回主内存；volatile 的<strong>读</strong>语义等同于<strong>锁的获取（lock）</strong>——都会使工作内存失效、从主内存重新加载。所以&quot;写 volatile → 读 volatile&quot;构成一对 happens-before，和&quot;unlock → lock&quot;完全对应。这也是为什么 synchronized 和 volatile 都能保证可见性——底层都是类似的屏障机制。</p>
+</blockquote>
+<p><strong>追问 2：为什么 volatile 写之后要加 StoreLoad 屏障（开销最大）？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为要防止&quot;一个线程写了 volatile 变量后，紧接着读另一个 volatile 变量&quot;时，写操作被重排到读之后，导致可见性语义被破坏。StoreLoad 屏障同时具备 Store 和 Load 的排序能力，是最强的全屏障，能保证写立即对其他线程可见后再执行后续读。它是 volatile 写的主要性能开销来源。</p>
+</blockquote>
+<hr>
+<h3 id="q6-dcl-单例为什么要加-volatile-完整解释重排序问题">Q6. DCL 单例为什么要加 volatile？完整解释重排序问题。（高频中的高频）</h3>
+<p><strong>标准答案：</strong></p>
+<pre><code class="language-java">public class Singleton {
+    private static volatile Singleton instance;   // 关键：volatile
+    private Singleton() {}
+    public static Singleton getInstance() {
+        if (instance == null) {                    // 第一重检查：避免每次都加锁
+            synchronized (Singleton.class) {
+                if (instance == null) {            // 第二重检查：防止并发重复创建
+                    instance = new Singleton();
+                }
+            }
+        }
+        return instance;
+    }
+}
+</code></pre>
+<p><code>new Singleton()</code> 在字节码层面分三步：</p>
+<ol>
+<li><strong>分配对象内存空间</strong>（申请堆内存）。</li>
+<li><strong>初始化对象</strong>（执行构造函数，给字段赋初始值）。</li>
+<li><strong>把 instance 引用指向该内存地址</strong>（此时 instance != null）。</li>
+</ol>
+<p>不加 volatile 时，步骤 2 和 3 可能被<strong>指令重排序</strong>成 1→3→2：</p>
+<ul>
+<li>线程 A 执行到步骤 3（instance 已指向内存，但对象还没初始化完成）。</li>
+<li>线程 B 在<strong>第一重检查</strong>时看到 instance != null，直接返回，<strong>拿到的是一个尚未初始化完成的对象</strong>——调用其方法/字段可能出错（这就是 DCL 的经典 bug）。</li>
+</ul>
+<p><strong>加 volatile 后</strong>：volatile 写的内存屏障<strong>禁止步骤 3 被重排到步骤 2 之前</strong>，保证对象完全初始化后引用才可见，修复该问题。</p>
+<p><strong>追问 1：为什么单重检查不行，要双重检查？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 第一重检查（<code>if (instance == null)</code> 在锁外）是为了<strong>性能</strong>——避免每次调用都进入 synchronized 加锁（单例创建后绝大多数调用都不需要加锁）。第二重检查（锁内）是为了<strong>正确性</strong>——防止多个线程同时通过第一重检查后，在锁内重复创建对象。</p>
+</blockquote>
+<p><strong>追问 2：除了 volatile + DCL，还有哪些推荐的单例实现？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>静态内部类</strong>（<code>private static class Holder { static final Singleton INSTANCE = new Singleton(); }</code>）——利用类加载机制保证线程安全且懒加载，推荐；② <strong>枚举单例</strong>（<code>enum Singleton { INSTANCE; }</code>）——最简洁、天然防反射和反序列化破坏，Effective Java 推荐；③ 饿汉式（类加载即创建，非懒加载但简单）。</p>
+</blockquote>
+<p><strong>追问 3：为什么静态内部类能实现线程安全的懒加载？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为外部类加载时，静态内部类<strong>不会立即加载</strong>；只有在第一次调用 getInstance() 触发访问 Holder.INSTANCE 时，内部类才被加载并初始化。而 JVM 的<strong>类加载机制保证了初始化过程是线程互斥的</strong>（<code>&lt;clinit&gt;</code> 方法由 JVM 加锁执行），所以 INSTANCE 只会被创建一次，且是懒加载的。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q7-volatile-能保证-i-的原子性吗-如何用-volatile-实现原子累加">Q7. volatile 能保证 i++ 的原子性吗？如何用 volatile 实现原子累加？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>不能。<code>i++</code> 是 &quot;读 i → 加 1 → 写回 i&quot; 三步复合操作，volatile 只保证每次读写都访问主内存（可见性），但三步之间可能被其他线程打断，导致丢失更新。</li>
+<li>实现原子累加的方式：① 用 <code>AtomicInteger</code> / <code>LongAdder</code>（内部用 CAS + volatile）；② 用 synchronized 锁住累加操作；③ 用 Lock。</li>
+</ul>
+<p><strong>追问：为什么 AtomicInteger 的 value 要用 volatile 修饰，同时还要 CAS？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 两者职责不同，缺一不可：</p>
+<ul>
+<li><strong>volatile 保证可见性</strong>：一个线程 CAS 成功后，其他线程能立即看到新的 value 值。</li>
+<li><strong>CAS 保证原子性</strong>：<code>compareAndSet</code> 是 CPU 原子指令（cmpxchg），保证&quot;比较+更新&quot;这一复合操作不被打断，解决 volatile 无法保证原子性的问题。
+这正好说明 volatile 和 CAS 是互补关系——<strong>volatile 管可见，CAS 管原子</strong>，合起来才能实现线程安全的原子类。</li>
+</ul>
+</blockquote>
+<hr>
+<h3 id="q8-什么是伪共享-false-sharing-如何避免">Q8. 什么是伪共享（False Sharing）？如何避免？</h3>
+<p><strong>标准答案：</strong> （L4 区分度题）</p>
+<ul>
+<li><strong>缓存行（Cache Line）</strong>：CPU 缓存以缓存行为单位（通常 64 字节）与内存交换数据。</li>
+<li><strong>伪共享</strong>：多个线程频繁修改<strong>同一个缓存行中的不同变量</strong>，虽然逻辑上互不干扰，但因为它们在同一个缓存行，导致该缓存行在各 CPU 核心间频繁失效和同步（缓存一致性协议 MESI），性能急剧下降。</li>
+<li><strong>举例</strong>：一个类中的两个 <code>volatile long</code> 字段紧挨着，两个线程分别高频写这两个字段 → 它们在同一个 64 字节缓存行 → 互相使对方缓存失效 → 性能暴跌。</li>
+</ul>
+<p><strong>避免方式：</strong></p>
+<ol>
+<li><strong>缓存行填充</strong>：在变量前后填充无用字段，让不同变量落到不同缓存行。如 JDK 8 之前 Disruptor 用了 7 个 long 填充（<code>long p1,p2,...p7;</code>）。</li>
+<li><strong><code>@sun.misc.Contended</code> 注解</strong>：JDK 8 引入（需 <code>-XX:-RestrictContended</code>），JVM 自动做缓存行对齐填充。JDK 的 <code>LongAdder.Cell</code>、<code>Thread</code> 中的部分字段用了它。</li>
+<li>合理设计数据结构，让高频写的变量分散。</li>
+</ol>
+<p><strong>追问：为什么 JDK 8 之后 <code>@Contended</code> 更受推荐，而不是手动填充？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 手动填充依赖 JVM 的对象字段布局（可能被重排），且浪费空间、代码丑陋、难以维护。<code>@Contended</code> 由 JVM 在底层保证对齐，语义明确、可读性好。不过它属于 sun.misc 内部 API，JDK 9+ 移到 <code>jdk.internal.vm.annotation.Contended</code>，普通应用使用受限——所以业务代码里伪共享场景其实不多，主要在高性能框架（Disruptor、ConcurrentHashMap）中关注。</p>
+</blockquote>
+<hr>
+<h3 id="q9-volatile-变量-writers-to-readers-的可见性-是如何通过其他变量传递的">Q9. volatile 变量 writers-to-readers 的可见性，是如何通过其他变量传递的？（进阶 happens-before 应用）</h3>
+<p><strong>标准答案：</strong> （考察 happens-before 传递性的实际运用）</p>
+<p>这是 JMM 中一个经典模式：<strong>对一个 volatile 变量的写，会让之前所有普通写的结果，对随后读该 volatile 变量的线程可见</strong>。</p>
+<pre><code class="language-java">// 线程 A
+data = 42;              // 普通写
+ready = true;           // volatile 写
+
+// 线程 B
+if (ready) {            // volatile 读
+    assert data == 42;  // 一定能看到 data=42
+}
+</code></pre>
+<p>原理（happens-before 传递性）：</p>
+<ol>
+<li>程序顺序规则：<code>data = 42</code> happens-before <code>ready = true</code>（同一线程）。</li>
+<li>volatile 变量规则：<code>ready = true</code>（写）happens-before <code>ready</code>（读）。</li>
+<li>程序顺序规则：<code>ready</code>（读）happens-before <code>assert data == 42</code>。</li>
+<li>由<strong>传递性</strong>：<code>data = 42</code> happens-before <code>assert</code>，所以 B 一定能看到 data=42。</li>
+</ol>
+<p>这就是 volatile 的&quot;<strong>piggyback（搭便车）</strong>&quot;效应——普通写借 volatile 写的 happens-before 通道实现了跨线程可见。</p>
+<p><strong>追问：如果没有 volatile，能看到 data=42 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不保证。因为普通写 <code>data=42</code> 和另一线程的普通读之间没有 happens-before 关系，JVM 可以：① 把 data 缓存在 A 的工作内存不刷回；② 重排指令；③ B 从自己的工作内存读到旧的 data 值。这就是数据竞争的不可预测性。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-varhandle-与-jmm-演进">Part 5：2026 新趋势：VarHandle 与 JMM 演进</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野。</p>
+</blockquote>
+<h3 id="q10-varhandle-是什么-它和-volatile-unsafe-有什么关系">Q10. VarHandle 是什么？它和 volatile/Unsafe 有什么关系？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>VarHandle</strong>（JDK 9 引入，JEP 193）是 Java 对<strong>变量句柄</strong>的官方抽象，提供了一种<strong>类型安全、受支持的方式</strong>来以各种内存序（memory ordering）访问对象字段、数组元素和静态字段。</li>
+<li>它支持三类访问模式：<ol>
+<li><strong>普通访问</strong>（get/set，无可见性保证）。</li>
+<li><strong>volatile 访问</strong>（getVolatile/setVolatile，等价于 volatile 读写语义）。</li>
+<li><strong>原子访问</strong>（compareAndSet/getAndAdd 等，CAS 操作）。</li>
+<li>还有 <strong>lazySet</strong>（opaque）、<strong>acquire/release</strong> 等更细粒度的内存序。</li>
+</ol>
+</li>
+<li><strong>与 volatile 的关系</strong>：VarHandle 把 volatile 语义、CAS 语义从&quot;语言关键字/字段修饰符&quot;提升为<strong>可编程的、细粒度的操作</strong>，让开发者能在不声明字段为 volatile 的情况下，按需选择内存序。</li>
+<li><strong>与 Unsafe 的关系</strong>：VarHandle 是 <code>sun.misc.Unsafe</code> 中那些内存操作方法的<strong>官方替代品</strong>——Unsafe 是内部 API、不受支持、有兼容性风险，VarHandle 提供了安全、标准、可被 JVM 优化的替代方案。JDK 自身的 Atomic 系列、ConcurrentHashMap 等内部实现已逐步迁移到 VarHandle。</li>
+</ul>
+<p><strong>追问 1：VarHandle 的细粒度内存序有什么实际价值？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 在高性能并发场景下，&quot;全 volatile&quot;的内存屏障开销可能过大。VarHandle 允许选择更弱的、刚好满足需求的内存序（如 <code>setOpaque</code> 只保证原子性不保证可见性、<code>release/acquire</code> 单向屏障），在不牺牲正确性的前提下减少屏障开销。这是给框架开发者用的&quot;精细调优工具&quot;，普通业务代码用 volatile/Atomic 即可。</p>
+</blockquote>
+<p><strong>追问 2：JMM 在虚拟线程时代有变化吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> JMM 的<strong>核心语义没有变化</strong>——happens-before、volatile 规则对虚拟线程同样适用。变化在于：① 虚拟线程由 JVM 调度、不绑定固定平台线程，但线程间的内存可见性规则不变；② 由于虚拟线程数量巨大且短生命周期，基于 ThreadLocal 的&quot;每线程缓存&quot;模式失效（详见 ThreadLocal 题库）；③ 上下文传递更推荐 ScopedValue（JEP 506，JDK 25 转正）——它提供了比 ThreadLocal 更清晰的作用域语义，底层同样依赖 JMM 的可见性保证。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-volatile-jmm-定级-如何定级">Part 6：能否用 volatile/JMM 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，volatile/JMM 是并发模块里区分度最高的探针之一</strong>——因为它天然分层：背语义 → 懂 JMM → 懂 happens-before → 懂内存屏障 → 懂 DCL 本质 → 懂 VarHandle 演进。而且 JMM 是很多并发问题（可见性、重排、DCL、原子类）的<strong>共同理论基础</strong>，答得好说明候选人建立了体系化的理解。但注意：<strong>它偏理论，必须结合实战题验证，否则容易筛出&quot;八股背得好但没用过&quot;的人</strong>。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>知道 volatile 保可见性、不保原子性；说不清底层</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>知道 JMM 工作内存/主内存、能说出几条 happens-before 规则</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能讲清内存屏障、完整解释 DCL 为什么加 volatile、理解 happens-before 传递性</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>懂 volatile+CAS 配合、伪共享与缓存行、有实际性能优化经验</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 VarHandle/内存序/ScopedValue，能把 JMM 纳入整体并发设计</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能主动提到 happens-before/内存屏障 → 至少 L2，直接跳 Part 3；只会背&quot;可见性不保原子性&quot; → 从 Part 2 问起。</p>
+<p><strong>第二步：沿追问链下探，重点问&quot;为什么&quot;。</strong></p>
+<ul>
+<li>为什么 volatile 写后要加 StoreLoad 屏障？（最强屏障，保证写可见）</li>
+<li>DCL 不加 volatile 具体会发生什么？（1→3→2 重排，拿到半初始化对象）</li>
+<li>volatile 如何让普通写也变得可见？（happens-before 传递性，piggyback 效应）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出确切的 DCL bug 案例、伪共享调优经历、可见性问题的排查过程。</li>
+<li><strong>抽象能力</strong>：能否把 volatile、synchronized、AQS、原子类统一到&quot;<strong>happens-before + 内存屏障</strong>&quot;这一个底层模型上——这是从&quot;记语义&quot;到&quot;懂原理&quot;的分水岭。</li>
+<li><strong>权衡能力</strong>：能否说清 volatile 的开销来源（StoreLoad 屏障）、何时用 volatile 何时用锁、VarHandle 的细粒度取舍。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合实战题验证，避免筛出纯八股选手。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要停在&quot;volatile 两大语义&quot;</strong>——那是 L1 水平。真正区分度在 happens-before、内存屏障、DCL。</li>
+<li><strong>DCL 是必问题</strong>：能完整讲清 1→3→2 重排的人，JMM 一定真懂；讲不清的，多半是背的。</li>
+<li><strong>警惕&quot;八股高分低能&quot;</strong>：JMM 理论性强，务必用 Part 4 实战题（尤其是&quot;项目里遇到过可见性问题吗&quot;）验证是否真用过。</li>
+<li><strong>结合岗位</strong>：业务开发问到 Part 3 的 DCL 足够；高并发/中间件团队要问到 Part 4 伪共享、Part 5 VarHandle。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>volatile 的作用？→（可见性 + 禁重排，不保原子性）</li>
+<li>和 synchronized 区别？→（轻量不阻塞，只修饰变量，无复合原子性）</li>
+<li>什么是重排序 / as-if-serial？→（优化手段；单线程结果不变）</li>
+<li>JMM 是什么？工作内存/主内存？→（抽象模型；线程私有工作内存 vs 共享主内存）</li>
+<li>happens-before 8 条规则？→（程序顺序/监视器锁/volatile/传递性/start/join/interrupt/终结）</li>
+<li>volatile 底层？内存屏障？→（写前 StoreStore、写后 StoreLoad；读后 LoadLoad+LoadStore）</li>
+<li>DCL 为什么加 volatile？→（禁止 new 的 1→3→2 重排，防半初始化对象）</li>
+<li>静态内部类单例为何安全？→（类加载 <code>&lt;clinit&gt;</code> 由 JVM 加锁，懒加载+线程安全）</li>
+<li>volatile 能保证 i++ 吗？AtomicInteger 为何又 volatile 又 CAS？→（不能；volatile 管可见、CAS 管原子）</li>
+<li>伪共享？→（同缓存行不同变量互相失效；填充/@Contended）</li>
+<li>volatile 写让普通写可见？→（happens-before 传递性，piggyback）</li>
+<li>VarHandle / 虚拟线程下的 JMM？→（细粒度内存序替代 Unsafe；JMM 核心不变，上下文用 ScopedValue）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L1/L2</li>
+<li>答到第 5–6 问 → L2/L3</li>
+<li>答到第 7–9 问 → L3</li>
+<li>答到第 10–11 问 + 有实战 → L4</li>
+<li>答到第 12 问 + 体系化归纳 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为 volatile 能保证 i++ 原子性、讲不清 DCL 为什么要 volatile、说不出任何 happens-before 规则 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 JMM 规范（JSR-133）、《Java 并发编程实战》、JEP 193（VarHandle）、JEP 506（ScopedValue）及 2026 年 Java 面试趋势资料。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

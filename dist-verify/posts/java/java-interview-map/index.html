@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>Java 面试官地图：怎么出题、怎么定级</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。先定目标职级，再选题；不要一轮塞满所有模块。</p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>大致画像</th>
+<th>回答特征</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>能独立做 CRUD、改需求、写基础并发安全代码</td>
+<td>会用 API，机制说不清也没关系</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>能设计模块、排坑、合理用线程池 / 事务 / 缓存</td>
+<td>能讲清「为什么」，有线上/项目案例</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能定规范、容量与稳定性、跨服务取舍</td>
+<td>谈权衡、边界、度量与团队影响</td>
+</tr>
+</tbody></table></div>
+<h2 id="60-分钟推荐结构">60 分钟推荐结构</h2>
+<ol>
+<li><strong>开场 5 分钟</strong>：项目职责、技术栈、难点  </li>
+<li><strong>主线 30 分钟</strong>：集合 + 并发 + JVM（或 Spring）按级别抽题  </li>
+<li><strong>场景 15 分钟</strong>：接口慢 / 线程池打满 / 内存飙高等  </li>
+<li><strong>收尾 10 分钟</strong>：系统设计或反问；打勾定级</li>
+</ol>
+<h2 id="按级别选题">按级别选题（直接抄）</h2>
+<h3 id="面初级">面初级</h3>
+<ul>
+<li>集合：<code>ArrayList</code> / <code>HashMap</code> 基本结构  </li>
+<li>并发：<code>synchronized</code> 做什么、线程池会不会用  </li>
+<li>JVM：堆栈差一句、Young/Old 听过吗  </li>
+<li>Spring：注入方式、<code>@Transactional</code> 知道挂在哪  </li>
+<li>详见 <a href="/posts/java/java-interview/">Java 核心面试题</a> 各章「初级」</li>
+</ul>
+<h3 id="面中级">面中级</h3>
+<ul>
+<li><code>HashMap</code> 树化与扩容、<code>ConcurrentHashMap</code>  </li>
+<li>线程池七参数 + 拒绝策略 + 事故案例  </li>
+<li>volatile / 可见性、死锁怎么查  </li>
+<li>GC 日志直觉、常见 OOM  </li>
+<li>Spring 循环依赖、事务失效场景  </li>
+<li>场景：接口超时、慢 SQL、缓存穿透</li>
+</ul>
+<h3 id="面高级">面高级</h3>
+<ul>
+<li>JMM + happens-before 直觉、AQS 用途  </li>
+<li>容量：线程池 / 连接池 / JVM 参数怎么定  </li>
+<li>GC 选型（G1/ZGC）与停顿目标  </li>
+<li>分布式：幂等、一致性、限流降级  </li>
+<li>架构：拆分边界、稳定性治理</li>
+</ul>
+<h2 id="专题索引">专题索引</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>文章</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/java/java-interview/">Java 核心面试题</a></td>
+<td>主问 + 追问 + 答案要点 + 定级</td>
+</tr>
+<tr>
+<td><a href="/posts/mysql/mysql-interview/">MySQL 面试</a> · <a href="/posts/mysql/mysql-interview-map/">地图</a></td>
+<td>索引 / 事务 / 锁 / 场景</td>
+</tr>
+<tr>
+<td><a href="/posts/redis/redis-interview/">Redis 面试</a> · <a href="/posts/redis/redis-interview-map/">地图</a></td>
+<td>缓存 / 锁 / 高可用</td>
+</tr>
+<tr>
+<td><a href="/posts/spring/spring-interview/">Spring 面试</a> · <a href="/posts/spring/spring-interview-map/">地图</a></td>
+<td>IoC / AOP / 事务 / Boot</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/">设计模式面试</a> · <a href="/posts/design-patterns/patterns-interview-map/">地图</a></td>
+<td>场景选型定级</td>
+</tr>
+<tr>
+<td><a href="/posts/mq/mq-interview-map/">MQ 面试地图</a>（Kafka / RocketMQ / RabbitMQ）</td>
+<td>消息队列组卷与选型</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-deep-water/">Java 深水区</a></td>
+<td>学习路径对照</td>
+</tr>
+<tr>
+<td><a href="/posts/java/good-resources/">资料链接（含 threadandjuc）</a></td>
+<td>候选人自学 / 你备课</td>
+</tr>
+<tr>
+<td><a href="/posts/java/jvm-knowledge-map/">JVM 知识点地图</a></td>
+<td>JVM 学什么、怎么分层</td>
+</tr>
+<tr>
+<td><a href="/posts/java/jvm-production-guide/">生产向 JVM</a></td>
+<td>K8s / 流式 / 低延迟场景</td>
+</tr>
+<tr>
+<td><a href="/posts/java/high-concurrency-practice/">高并发经验怎么练</a></td>
+<td>小项目压测优化闭环</td>
+</tr>
+<tr>
+<td><a href="/posts/java/jvm-gc-basics/">JVM GC 入门</a></td>
+<td>GC 基础对齐</td>
+</tr>
+<tr>
+<td><a href="/posts/java/gc-across-languages/">多语言 GC</a></td>
+<td>横向对比加分题</td>
+</tr>
+</tbody></table></div>
+<h2 id="记录表">记录表</h2>
+<ul>
+<li><input disabled="" type="checkbox"> 集合与基础 API（初级线）  </li>
+<li><input disabled="" type="checkbox"> 并发与排障（中级线）  </li>
+<li><input disabled="" type="checkbox"> JVM / 稳定性 / 架构权衡（高级线）  </li>
+<li><input disabled="" type="checkbox"> 有真实事故与复盘，而非只背八股  </li>
+<li><input disabled="" type="checkbox"> 表达结构化，承认不知道并会查</li>
+</ul>
+<p><strong>原则：</strong> 追问看深度；给线索后仍能推进，比一次性背满分更有信号。</p>
+<h2 id="追问链">追问链</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主问（题库）</th>
+<th>初级期望</th>
+<th>中级追问</th>
+<th>高级追问</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/java/java-interview/#q1">ArrayList vs LinkedList</a></td>
+<td>数组和链表的区别</td>
+<td>扩容机制、随机访问</td>
+<td>缓存局部性，为什么 LinkedList 很少用</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q2">HashMap 原理</a></td>
+<td>数组 + 链表 + 红黑树</td>
+<td>扩容、树化阈值、hash 扰动</td>
+<td>1.7 并发死循环、容量规划</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q3">ConcurrentHashMap</a></td>
+<td>线程安全</td>
+<td>CAS + synchronized 锁桶</td>
+<td>并发扩容、size 计数</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q5">synchronized / Lock / volatile</a></td>
+<td>会用</td>
+<td>锁升级、可见性</td>
+<td>happens-before、锁选型</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q6">线程池</a></td>
+<td>会创建</td>
+<td>七个参数、拒绝策略</td>
+<td>参数怎么定、打满时的事故处理</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q7">AQS</a></td>
+<td>—</td>
+<td>state + CLH 队列</td>
+<td>自定义同步器</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q8">内存区域 / GC</a></td>
+<td>堆和栈</td>
+<td>GC 算法、收集器</td>
+<td>G1/ZGC 选型、GC 日志</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q10">类加载</a></td>
+<td>加载阶段</td>
+<td>双亲委派</td>
+<td>打破双亲委派（SPI、Tomcat）</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q6">接口变慢 / 线程池堆积</a></td>
+<td>看日志</td>
+<td>jstack、Arthas 定位</td>
+<td>根因、改进措施与预防</td>
+</tr>
+<tr>
+<td><a href="/posts/java/java-interview/#q19">幂等下单 / 缓存一致性</a></td>
+<td>—</td>
+<td>唯一键、延迟双删</td>
+<td>方案分级与对账</td>
+</tr>
+</tbody></table></div>
+<h2 id="深度手册">深度手册</h2>
+<ul>
+<li><a href="/posts/java/concurrency-handbook/">并发编程深度面试手册</a></li>
+<li><a href="/posts/java/jvm-handbook/">JVM 与性能调优深度面试手册</a></li>
+<li>上级地图：<a href="/posts/backend/backend-interview-map/">后端面试官地图</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

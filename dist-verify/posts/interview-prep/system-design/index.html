@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>系统设计面试题库：方法论 + 经典题 + 追问 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>系统设计题没有标准答案，面试官看的是：需求澄清、容量估算、架构演进、取舍和深挖的能力。每道题按「需求 → 估算 → 接口 → 数据模型 → 架构 → 深挖追问 → 代码」展开。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、方法论（答题框架）</h2>
+<h3 id="q1">1. 拿到一道系统设计题怎么答？</h3>
+<p><strong>主问：</strong> 拿到一道系统设计题怎么答？</p>
+<ol>
+<li><strong>澄清需求（3~5 分钟）</strong>：功能需求（核心功能只挑 2~3 个）、非功能需求（QPS、延迟、可用性、一致性要求、数据量）。不要上来就画架构。</li>
+<li><strong>容量估算</strong>：DAU → QPS（平均和峰值，峰值一般是平均的 2~5 倍）、存储（每条大小 × 每天条数 × 保存年限）、带宽。</li>
+<li><strong>接口设计</strong>：几个核心 API 的入参和出参。</li>
+<li><strong>数据模型</strong>：表结构 / KV 结构、分片键。</li>
+<li><strong>高层架构</strong>：先画能跑的简单版本，再逐步演进（缓存、MQ、分库分表、CDN）。</li>
+<li><strong>深挖瓶颈</strong>：热点、一致性、高可用、扩展性，主动讲取舍。</li>
+</ol>
+<h3 id="q2">2. 常用估算数字？</h3>
+<p><strong>主问：</strong> 常用估算数字？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>数字</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>一天秒数</td>
+<td>86400 ≈ 10^5</td>
+</tr>
+<tr>
+<td>1 亿 DAU 每人每天 10 次请求</td>
+<td>10^9 / 10^5 = 1 万 QPS（平均），峰值 3~5 万</td>
+</tr>
+<tr>
+<td>内存访问</td>
+<td>100 ns</td>
+</tr>
+<tr>
+<td>SSD 随机读</td>
+<td>100 μs</td>
+</tr>
+<tr>
+<td>同机房网络往返</td>
+<td>0.5 ms</td>
+</tr>
+<tr>
+<td>跨地域网络往返</td>
+<td>30~150 ms</td>
+</tr>
+<tr>
+<td>MySQL 单实例</td>
+<td>写几千 TPS，简单读 1~2 万 QPS</td>
+</tr>
+<tr>
+<td>Redis 单实例</td>
+<td>10 万 QPS</td>
+</tr>
+<tr>
+<td>Kafka 单分区</td>
+<td>几十 MB/s</td>
+</tr>
+</tbody></table></div>
+<h3 id="q3">3. 高可用、高性能、可扩展的通用手段？</h3>
+<p><strong>主问：</strong> 高可用、高性能、可扩展的通用手段？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>手段</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>高性能</td>
+<td>缓存（多级）、异步（MQ）、批量、读写分离、CDN、池化、预计算</td>
+</tr>
+<tr>
+<td>高可用</td>
+<td>冗余（多副本、多机房）、故障转移、限流熔断降级、超时重试、灰度发布</td>
+</tr>
+<tr>
+<td>可扩展</td>
+<td>无状态服务水平扩展、分库分表、服务拆分、一致性哈希</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>分布式事务（TCC / Saga / 可靠消息）、幂等、对账</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-2">二、经典设计题</h2>
+<h3 id="题1-短链系统">题1：短链系统（TinyURL）</h3>
+<p><strong>1）需求</strong></p>
+<ul>
+<li>长链生成短链；访问短链 302 跳转到长链；可选：自定义短链、过期时间、访问统计。</li>
+<li>读多写少（100:1），跳转延迟要低。</li>
+</ul>
+<p><strong>2）估算</strong></p>
+<ul>
+<li>每天生成 1 亿条 → 写 QPS ≈ 1200；读 12 万 QPS（峰值 50 万）。</li>
+<li>存 5 年：1 亿 × 365 × 5 ≈ 1800 亿条 × 500 字节 ≈ 90TB。</li>
+<li>短码长度：62 进制（a-zA-Z0-9），7 位 = 62^7 ≈ 3.5 万亿，够用。</li>
+</ul>
+<p><strong>3）接口</strong></p>
+<pre><code>POST /api/shorten   { longUrl, expireAt?, customCode? }  → { shortUrl }
+GET  /{code}        → 302 Location: longUrl
+</code></pre>
+<p><strong>4）短码生成方案（核心）</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>做法</th>
+<th>优缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>哈希（MD5 / MurmurHash 取前 7 位）</td>
+<td>长链哈希后转 62 进制</td>
+<td>同一长链生成同一短码（天然去重）；有冲突，要查库重试（加盐）</td>
+</tr>
+<tr>
+<td><strong>自增 ID + 62 进制</strong>（推荐）</td>
+<td>发号器生成全局唯一 ID，转 62 进制</td>
+<td>无冲突；ID 连续可被遍历，需要混淆（ID 乘一个大质数取模、或打乱字符表）</td>
+</tr>
+<tr>
+<td>预生成随机码</td>
+<td>离线生成大量随机码存池子，用时取出</td>
+<td>不可预测；要维护码池</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>发号器</strong>：数据库号段模式（每次取 1000 个，本地发放，双 buffer 预加载，美团 Leaf）、Redis INCR、雪花算法（太长，64 位转 62 进制有 11 位）。</li>
+</ul>
+<p><strong>5）数据模型</strong></p>
+<pre><code class="language-sql">CREATE TABLE short_link (
+  id         BIGINT PRIMARY KEY,
+  code       VARCHAR(10) NOT NULL UNIQUE,
+  long_url   VARCHAR(2048) NOT NULL,
+  url_hash   CHAR(32) NOT NULL,          -- 长链 MD5，用于同一长链去重查询
+  expire_at  DATETIME NULL,
+  created_at DATETIME NOT NULL,
+  KEY idx_hash (url_hash)
+);
+</code></pre>
+<ul>
+<li>分库分表：按 code 哈希分片（读按 code 查），1800 亿条按单表 2000 万估需要 ~1 万张表，可以 64 库 × 128 表，或用 KV 存储（HBase / Cassandra / TiKV）。</li>
+</ul>
+<p><strong>6）架构</strong></p>
+<pre><code>客户端 ─&gt; CDN / Nginx ─&gt; 跳转服务（无状态多实例）
+                              ├─ 本地缓存（Caffeine，热点短链）
+                              ├─ Redis 集群（code → longUrl）
+                              ├─ 布隆过滤器（不存在的 code 直接 404，防穿透）
+                              └─ 分库分表 MySQL / KV
+                         生成服务 ─&gt; 号段发号器 ─&gt; 写库 + 写缓存
+                         访问日志 ─&gt; Kafka ─&gt; Flink 统计 PV/UV ─&gt; ClickHouse
+</code></pre>
+<p><strong>7）深挖追问</strong></p>
+<ul>
+<li><strong>Q：301 还是 302？</strong> 301 永久重定向，浏览器会缓存，后续访问不经过服务器，减轻压力但无法统计访问量、无法修改目标；302 临时重定向，每次都经过服务器。要统计用 302。</li>
+<li><strong>Q：同一个长链多次生成，返回同一个短码吗？</strong> 看需求。要去重就按 <code>url_hash</code> 查已有记录（加缓存）；不同用户、不同过期时间通常生成不同短码。</li>
+<li><strong>Q：短码会被恶意遍历吗？</strong> 自增 ID 混淆（如 Feistel 置换或乘法逆元），使结果看起来随机且一一对应。</li>
+<li><strong>Q：热点短链（明星微博）？</strong> 本地缓存 + Redis，热点 key 多副本；CDN 边缘缓存 302（设置较短 Cache-Control）。</li>
+<li><strong>Q：过期删除？</strong> 读时判断过期返回 404，后台任务分批清理；Redis 设置 TTL。</li>
+<li><strong>Q：防滥用？</strong> 生成接口限流（按 IP / 用户）、长链域名黑名单、内容安全扫描。</li>
+</ul>
+<p><strong>8）代码：号段发号器 + 62 进制 + 混淆</strong></p>
+<pre><code class="language-java">public final class Base62 {
+    private static final char[] CHARS = &quot;0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ&quot;.toCharArray();
+
+    public static String encode(long n) {
+        if (n == 0) return &quot;0&quot;;
+        StringBuilder sb = new StringBuilder();
+        while (n &gt; 0) { sb.append(CHARS[(int) (n % 62)]); n /= 62; }
+        return sb.reverse().toString();
+    }
+
+    /** 乘法混淆：在 [0, 62^7) 空间内一一映射，连续 ID 变得不连续 */
+    private static final long SPACE = 3_521_614_606_208L;        // 62^7
+    private static final long PRIME = 1_580_030_173L;            // 与 SPACE 互质
+    public static String obfuscate(long id) {
+        long x = BigInteger.valueOf(id).multiply(BigInteger.valueOf(PRIME))
+                .mod(BigInteger.valueOf(SPACE)).longValue();      // id * PRIME mod 62^7，互质保证一一映射
+        String s = encode(x);
+        return &quot;0&quot;.repeat(Math.max(0, 7 - s.length())) + s;      // 补齐 7 位
+    }
+}
+
+/** 号段发号器：数据库 UPDATE id_segment SET max_id = max_id + step WHERE biz = ? */
+@Component
+@RequiredArgsConstructor
+public class SegmentIdGenerator {
+    private final SegmentMapper mapper;
+    private static final int STEP = 10000;
+    private long current = 0, max = 0;
+
+    public synchronized long next() {
+        if (current &gt;= max) {
+            long newMax = mapper.allocate(&quot;short_link&quot;, STEP);   // 事务内 UPDATE + SELECT，返回新的 max_id
+            current = newMax - STEP;
+            max = newMax;
+        }
+        return ++current;
+    }
+}
+</code></pre>
+<blockquote>
+<p>生产版本加双 buffer：当前号段用到 20% 时异步加载下一段，避免取号段时阻塞（美团 Leaf-segment）。<code>obfuscate</code> 里大数相乘可能溢出 long，实际实现用 <code>BigInteger</code> 或选择保证 <code>id * PRIME &lt; 2^63</code> 的参数。</p>
+</blockquote>
+<pre><code class="language-java">@RestController
+@RequiredArgsConstructor
+public class ShortLinkController {
+    private final ShortLinkService svc;
+
+    @PostMapping(&quot;/api/shorten&quot;)
+    public Map&lt;String, String&gt; shorten(@RequestBody Map&lt;String, String&gt; req) {
+        return Map.of(&quot;shortUrl&quot;, &quot;https://t.cn/&quot; + svc.create(req.get(&quot;longUrl&quot;)));
+    }
+
+    @GetMapping(&quot;/{code:[0-9a-zA-Z]{7}}&quot;)
+    public ResponseEntity&lt;Void&gt; redirect(@PathVariable String code) {
+        String url = svc.resolve(code);                               // 本地缓存 → 布隆 → Redis → DB
+        if (url == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(url)).build();
+    }
+}
+
+@Service
+@RequiredArgsConstructor
+public class ShortLinkService {
+    private final SegmentIdGenerator ids;
+    private final ShortLinkMapper mapper;
+    private final StringRedisTemplate redis;
+    private final RBloomFilter&lt;String&gt; bloom;                         // Redisson 布隆过滤器
+    private final Cache&lt;String, String&gt; local = Caffeine.newBuilder()
+            .maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(5)).build();
+
+    public String create(String longUrl) {
+        String code = Base62.obfuscate(ids.next());
+        mapper.insert(code, longUrl, DigestUtils.md5DigestAsHex(longUrl.getBytes(StandardCharsets.UTF_8)));
+        redis.opsForValue().set(&quot;sl:&quot; + code, longUrl, Duration.ofDays(7));
+        bloom.add(code);
+        return code;
+    }
+
+    public String resolve(String code) {
+        return local.get(code, c -&gt; {
+            if (!bloom.contains(c)) return null;                      // 一定不存在
+            String v = redis.opsForValue().get(&quot;sl:&quot; + c);
+            if (v != null) return v;
+            v = mapper.findLongUrl(c);
+            if (v != null) redis.opsForValue().set(&quot;sl:&quot; + c, v, Duration.ofDays(7));
+            else redis.opsForValue().set(&quot;sl:&quot; + c, &quot;&quot;, Duration.ofMinutes(1));   // 布隆误判时缓存空值
+            return v == null || v.isEmpty() ? null : v;
+        });
+    }
+}
+</code></pre>
+<hr>
+<h3 id="题2-im-即时通讯系统">题2：IM 即时通讯系统（微信、钉钉）</h3>
+<p><strong>1）需求</strong>：单聊、群聊（500 人）、消息必达不丢不重、有序、离线消息、多端同步、已读未读。</p>
+<p><strong>2）估算</strong>：DAU 1 亿，人均每天发 50 条 → 50 亿条 / 天 ≈ 6 万 QPS（峰值 20 万）；在线长连接 3000 万，单机 50 万连接需要约 60 台网关。</p>
+<p><strong>3）架构</strong></p>
+<pre><code>客户端 ──长连接──&gt; 接入网关（Netty，无业务，只管连接）
+                     │  uid → 网关节点 路由存 Redis
+                     ▼
+                  逻辑服务（消息、会话、群组、用户在线状态）──&gt; MQ ──&gt; 存储服务
+                     │                                              ├─ 消息表（按会话 ID 分片）
+                     ▼                                              └─ 用户收件箱 / 同步序号
+                  推送：查路由 → 目标网关 → 下发；离线 → APNs / 厂商推送
+</code></pre>
+<p><strong>4）核心设计</strong></p>
+<ul>
+<li><strong>消息 ID 和顺序</strong>：每个会话一个单调递增序号（<code>seq</code>，Redis INCR <code>conv:{id}:seq</code>），客户端按 seq 排序、检测空洞。</li>
+<li><strong>可靠投递（不丢）</strong>：<ol>
+<li>客户端发消息带 <code>clientMsgId</code>（客户端生成的 UUID，用于去重）；</li>
+<li>服务端落库成功后返回 ACK（含 seq），客户端收不到 ACK 就重发；</li>
+<li>服务端推送给接收方后等待接收方 ACK，超时重推；</li>
+<li>接收方按 seq 去重。</li>
+</ol>
+</li>
+<li><strong>离线消息 / 多端同步</strong>：采用<strong>拉模式</strong>：每个用户维护每个会话的已同步 seq，上线或收到&quot;有新消息&quot;通知后，拉取 <code>seq &gt; 本地最大 seq</code> 的消息。推送只发轻量通知（或消息本身作为加速），以拉为准。</li>
+<li><strong>群聊写扩散 vs 读扩散</strong>：<ul>
+<li>写扩散：每条消息写到每个成员的收件箱，读快、写放大 500 倍；</li>
+<li>读扩散：消息只写一份到群会话，成员拉取群会话的消息，写快、读时合并多个会话。</li>
+<li>实践：单聊和小群写扩散；大群读扩散。</li>
+</ul>
+</li>
+<li><strong>已读未读</strong>：单聊记录对方已读到的 seq；群聊已读回执是 O(N) 的，大群不做或只给发送者异步统计。</li>
+</ul>
+<p><strong>5）深挖追问</strong></p>
+<ul>
+<li><strong>Q：消息存储选型？</strong> 消息写多读少、按会话时间顺序查询：HBase / Cassandra（rowkey = 会话ID + seq）、或 MySQL 按会话 ID 分库分表 + 冷热分离。</li>
+<li><strong>Q：网关和逻辑服务为什么分开？</strong> 网关维持长连接，要稳定、少发版；业务逻辑经常变更。分开后业务发版不会断连接。</li>
+<li><strong>Q：怎么判断用户在线？</strong> 网关心跳续期 Redis 路由 TTL；路由不存在即离线，走离线推送。</li>
+<li><strong>Q：消息风暴（大群里所有人同时说话）？</strong> 群消息合并推送、限流发言频率、大群只推送通知不推送内容。</li>
+</ul>
+<p><strong>6）代码：消息发送（幂等 + 会话序号 + 异步推送）</strong></p>
+<pre><code class="language-java">public record SendReq(String clientMsgId, String from, String convId, String content) {}
+public record MsgAck(String clientMsgId, long seq, long serverTime) {}
+
+@Service
+@RequiredArgsConstructor
+public class MessageService {
+    private final StringRedisTemplate redis;
+    private final MessageMapper mapper;                // message(conv_id, seq, client_msg_id, from_uid, content, ts)
+    private final RocketMQTemplate mq;
+
+    public MsgAck send(SendReq r) {
+        // 1. 客户端重发去重：clientMsgId → seq，24 小时
+        String dedupKey = &quot;im:dedup:&quot; + r.from() + &quot;:&quot; + r.clientMsgId();
+        String existed = redis.opsForValue().get(dedupKey);
+        if (existed != null) return new MsgAck(r.clientMsgId(), Long.parseLong(existed), System.currentTimeMillis());
+
+        // 2. 会话内单调递增序号
+        long seq = redis.opsForValue().increment(&quot;im:conv:&quot; + r.convId() + &quot;:seq&quot;);
+        long now = System.currentTimeMillis();
+
+        // 3. 落库（conv_id + seq 唯一索引；from_uid + client_msg_id 唯一索引兜底去重）
+        try {
+            mapper.insert(r.convId(), seq, r.clientMsgId(), r.from(), r.content(), now);
+        } catch (DuplicateKeyException e) {
+            long old = mapper.findSeq(r.from(), r.clientMsgId());
+            return new MsgAck(r.clientMsgId(), old, now);
+        }
+        redis.opsForValue().set(dedupKey, String.valueOf(seq), Duration.ofHours(24));
+
+        // 4. 异步推送给会话成员（按会话 ID 顺序发送保证同一会话有序）
+        mq.syncSendOrderly(&quot;im-push&quot;, Map.of(&quot;convId&quot;, r.convId(), &quot;seq&quot;, seq), r.convId());
+        return new MsgAck(r.clientMsgId(), seq, now);
+    }
+
+    /** 客户端同步：拉取 seq 之后的消息 */
+    public List&lt;Message&gt; sync(String convId, long afterSeq, int limit) {
+        return mapper.listAfter(convId, afterSeq, Math.min(limit, 200));
+    }
+}
+</code></pre>
+<hr>
+<h3 id="题3-feed-流-朋友圈-微博时间线">题3：Feed 流 / 朋友圈 / 微博时间线</h3>
+<p><strong>1）需求</strong>：发布动态、查看关注的人的动态（按时间倒序）、点赞评论、分页。</p>
+<p><strong>2）三种模式</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>写</th>
+<th>读</th>
+<th>适合</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>推（写扩散）</td>
+<td>发帖写入所有粉丝收件箱</td>
+<td>读自己收件箱，极快</td>
+<td>粉丝少（朋友圈，好友上限 5000）</td>
+</tr>
+<tr>
+<td>拉（读扩散）</td>
+<td>只写自己发件箱</td>
+<td>拉所有关注的人发件箱合并排序</td>
+<td>关注少、大 V 多</td>
+</tr>
+<tr>
+<td><strong>推拉结合</strong>（微博）</td>
+<td>普通用户推给粉丝；大 V 只写发件箱</td>
+<td>读收件箱 + 拉关注的大 V 发件箱，合并</td>
+<td>有大 V 的社交平台</td>
+</tr>
+</tbody></table></div>
+<p><strong>3）数据结构（Redis）</strong></p>
+<ul>
+<li>发件箱 <code>outbox:{uid}</code>：ZSet，score = 发帖时间，member = postId，保留最近 1000 条。</li>
+<li>收件箱 <code>inbox:{uid}</code>：ZSet，同上，保留最近 1000 条。</li>
+<li>动态内容 <code>post:{id}</code>：Hash 或缓存 JSON；关注列表、粉丝列表存数据库 + 缓存。</li>
+</ul>
+<p><strong>4）深挖追问</strong></p>
+<ul>
+<li><strong>Q：大 V 1000 万粉丝发帖，推模式怎么办？</strong> 写扩散 1000 万次不可接受。大 V（粉丝 &gt; 10 万）不推，粉丝读时拉取；或只推给活跃粉丝（最近 7 天登录），不活跃的上线时拉。</li>
+<li><strong>Q：分页？</strong> 用时间戳游标：<code>ZREVRANGEBYSCORE inbox (lastScore -inf LIMIT 0 20</code>；推拉合并时对每个来源各取 20 条再归并。</li>
+<li><strong>Q：取关后收件箱里的旧动态？</strong> 异步清理该用户的动态（<code>ZREM</code>），或读时过滤关注关系。</li>
+<li><strong>Q：删除动态？</strong> 标记删除，读时过滤（不去扫所有粉丝收件箱）。</li>
+<li><strong>Q：收件箱数据丢了？</strong> 收件箱是可重建的派生数据：从关注列表的发件箱重新聚合。</li>
+</ul>
+<p><strong>5）代码：推拉结合</strong></p>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class FeedService {
+    private final StringRedisTemplate redis;
+    private final FollowService follow;
+    private final ThreadPoolExecutor fanoutPool;
+    private static final long BIG_V = 100_000;
+    private static final int KEEP = 1000;
+
+    public void publish(String uid, long postId, long ts) {
+        String pid = String.valueOf(postId);
+        redis.opsForZSet().add(&quot;outbox:&quot; + uid, pid, ts);
+        redis.opsForZSet().removeRange(&quot;outbox:&quot; + uid, 0, -(KEEP + 1));
+        if (follow.fansCount(uid) &gt;= BIG_V) return;                  // 大 V 不推，粉丝读时拉
+
+        fanoutPool.execute(() -&gt; {                                    // 生产上走 MQ，按粉丝分批
+            for (List&lt;String&gt; batch : follow.activeFansBatches(uid, 500)) {
+                redis.executePipelined((RedisCallback&lt;Object&gt;) c -&gt; {
+                    for (String fan : batch) {
+                        byte[] k = (&quot;inbox:&quot; + fan).getBytes(StandardCharsets.UTF_8);
+                        c.zSetCommands().zAdd(k, ts, pid.getBytes(StandardCharsets.UTF_8));
+                        c.zSetCommands().zRemRange(k, 0, -(KEEP + 1));
+                    }
+                    return null;
+                });
+            }
+        });
+    }
+
+    /** 读时间线：收件箱 + 关注的大 V 发件箱，按时间归并 */
+    public List&lt;Long&gt; timeline(String uid, double maxScoreExclusive, int size) {
+        List&lt;ZSetOperations.TypedTuple&lt;String&gt;&gt; all = new ArrayList&lt;&gt;();
+        all.addAll(fetch(&quot;inbox:&quot; + uid, maxScoreExclusive, size));
+        for (String v : follow.followingBigV(uid)) all.addAll(fetch(&quot;outbox:&quot; + v, maxScoreExclusive, size));
+        return all.stream()
+                .sorted(Comparator.comparingDouble((ZSetOperations.TypedTuple&lt;String&gt; t) -&gt; t.getScore()).reversed())
+                .map(ZSetOperations.TypedTuple::getValue).distinct().limit(size)
+                .map(Long::parseLong).toList();
+    }
+
+    /** 取 score &lt; max 的最新 size 条（时间戳是整数毫秒，max - 1 即&quot;小于&quot;） */
+    private Set&lt;ZSetOperations.TypedTuple&lt;String&gt;&gt; fetch(String key, double max, int size) {
+        var r = redis.opsForZSet().reverseRangeByScoreWithScores(key, Double.NEGATIVE_INFINITY, max - 1, 0, size);
+        return r == null ? Set.of() : r;
+    }
+}
+</code></pre>
+<blockquote>
+<p>第一页传 <code>maxScoreExclusive = Double.MAX_VALUE</code>，下一页传上一页最后一条的时间戳。</p>
+</blockquote>
+<hr>
+<h3 id="题4-秒杀系统">题4：秒杀系统</h3>
+<p><strong>1）需求</strong>：1 万件库存、100 万人在活动开始瞬间抢购；不超卖、不少卖、一人一件；系统不能被打垮。</p>
+<p><strong>2）设计原则：层层过滤，把请求挡在越前面越好</strong></p>
+<pre><code>用户 ─&gt; 前端：按钮置灰到点开放、答题/验证码（拉平峰值）、随机延迟提交
+     ─&gt; CDN：活动页静态化
+     ─&gt; 网关：限流（令牌桶，只放进库存 × N 的请求）、黑名单、风控
+     ─&gt; 秒杀服务：本地售罄标记 → Redis Lua 扣库存 + 一人一单
+     ─&gt; MQ：异步下单（削峰）
+     ─&gt; 订单服务：数据库扣库存（stock &gt; 0）+ 唯一索引
+     ─&gt; 支付超时：延迟消息取消订单，回补库存
+</code></pre>
+<p><strong>3）深挖追问</strong></p>
+<ul>
+<li><strong>Q：为什么独立部署秒杀服务？</strong> 隔离：秒杀流量不影响正常交易；可以单独扩容、单独降级。</li>
+<li><strong>Q：秒杀链接提前暴露被脚本刷？</strong> 动态秒杀地址：到点后接口才返回带签名的 token（<code>md5(uid + skuId + salt)</code>），下单时校验。</li>
+<li><strong>Q：Redis 扣完库存、MQ 发送失败？</strong> 立即回补；或者事务消息。</li>
+<li><strong>Q：怎么防黄牛？</strong> 实名、风控（设备指纹、行为分析）、限购、答题。</li>
+<li><strong>Q：怎么压测？</strong> 全链路压测（影子库、流量打标），提前预热缓存，演练降级预案。</li>
+</ul>
+<p>（Redis Lua 和 Java 实现见 Redis 题库 6.6，这里不重复）</p>
+<hr>
+<h3 id="题5-分布式-id-生成器">题5：分布式 ID 生成器</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>UUID</td>
+<td>本地生成、简单</td>
+<td>36 字符太长、无序（B+ 树页分裂）</td>
+</tr>
+<tr>
+<td>数据库自增</td>
+<td>简单、有序</td>
+<td>单点、性能低；多主可以设步长</td>
+</tr>
+<tr>
+<td>号段模式（Leaf-segment）</td>
+<td>高性能、趋势递增</td>
+<td>依赖数据库；ID 连续可被推测</td>
+</tr>
+<tr>
+<td>Redis INCR</td>
+<td>快</td>
+<td>持久化和主从切换可能重复</td>
+</tr>
+<tr>
+<td><strong>雪花算法</strong></td>
+<td>本地生成、趋势递增、高性能</td>
+<td>依赖时钟（回拨问题）、需要分配机器 ID</td>
+</tr>
+</tbody></table></div>
+<p><strong>雪花算法结构（64 位）</strong>：1 位符号 + 41 位毫秒时间戳（约 69 年）+ 10 位机器 ID（1024 台）+ 12 位序列号（每毫秒 4096 个）。</p>
+<ul>
+<li><strong>追问：时钟回拨怎么办？</strong> 回拨几毫秒：等待追上；回拨较大：报错或切换备用机器 ID；或者不依赖系统时间，用&quot;启动时间 + 自增毫秒&quot;逻辑时钟（百度 UidGenerator 借用未来时间）。</li>
+<li><strong>追问：机器 ID 怎么分配？</strong> 启动时从 ZooKeeper / Redis / 数据库注册获取（K8s 里 Pod 重建 IP 变化，不能用 IP 计算）。</li>
+</ul>
+<pre><code class="language-java">public class Snowflake {
+    private static final long EPOCH = 1735660800000L;     // 2025-01-01
+    private static final int WORKER_BITS = 10, SEQ_BITS = 12;
+    private static final long MAX_SEQ = (1L &lt;&lt; SEQ_BITS) - 1;
+    private final long workerId;
+    private long lastTs = -1, seq = 0;
+
+    public Snowflake(long workerId) {
+        if (workerId &lt; 0 || workerId &gt;= (1L &lt;&lt; WORKER_BITS)) throw new IllegalArgumentException(&quot;workerId&quot;);
+        this.workerId = workerId;
+    }
+
+    public synchronized long nextId() {
+        long ts = System.currentTimeMillis();
+        if (ts &lt; lastTs) {
+            long offset = lastTs - ts;
+            if (offset &lt;= 5) {                                  // 小回拨：等待
+                try { Thread.sleep(offset &lt;&lt; 1); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                ts = System.currentTimeMillis();
+                if (ts &lt; lastTs) throw new IllegalStateException(&quot;clock moved backwards&quot;);
+            } else {
+                throw new IllegalStateException(&quot;clock moved backwards &quot; + offset + &quot;ms&quot;);
+            }
+        }
+        if (ts == lastTs) {
+            seq = (seq + 1) &amp; MAX_SEQ;
+            if (seq == 0) {                                     // 本毫秒用完，等下一毫秒
+                while ((ts = System.currentTimeMillis()) &lt;= lastTs) Thread.onSpinWait();
+            }
+        } else {
+            seq = ThreadLocalRandom.current().nextInt(2);       // 低并发时避免末位总是 0（分表取模倾斜）
+        }
+        lastTs = ts;
+        return ((ts - EPOCH) &lt;&lt; (WORKER_BITS + SEQ_BITS)) | (workerId &lt;&lt; SEQ_BITS) | seq;
+    }
+}
+</code></pre>
+<hr>
+<h3 id="题6-分布式限流系统">题6：分布式限流系统（API 网关限流）</h3>
+<ul>
+<li><strong>需求</strong>：按用户、IP、接口多维度限流；集群总 QPS 精确；低延迟（&lt; 1ms 额外开销）。</li>
+<li><strong>方案</strong>：<ul>
+<li>单机限流（Guava / Sentinel 本地），按实例数平分阈值：简单，实例数变化时不准；</li>
+<li>集中式（Redis + Lua 令牌桶）：精确，每次请求多一次 Redis 调用；</li>
+<li><strong>混合</strong>：本地预取令牌（每次从 Redis 批量拿 100 个），平衡精确和性能。</li>
+</ul>
+</li>
+<li><strong>追问：Redis 挂了？</strong> 降级为本地限流，不能因为限流组件故障导致全部请求失败（fail-open）。</li>
+<li><strong>追问：热点参数限流（某个商品 ID 被刷）？</strong> Sentinel 热点参数规则：统计参数值的 Top N（LRU），对热点值单独限流。</li>
+</ul>
+<p>（令牌桶 Lua 和注解 AOP 实现见 Redis 题库 6.8）</p>
+<hr>
+<h3 id="题7-排行榜-点赞-计数系统">题7：排行榜 / 点赞 / 计数系统</h3>
+<ul>
+<li>实时排行榜：Redis ZSet（见 Redis 题库场景 1）。</li>
+<li>计数系统（微博转发、评论、点赞数，千亿级）：<ul>
+<li>写：Redis 计数 + 异步合并落库；</li>
+<li>存储优化：自研计数存储（Key 是 ID，Value 是多个计数压缩存储），冷数据下沉到 SSD；</li>
+<li>热点：本地聚合后批量写。</li>
+</ul>
+</li>
+<li><strong>追问：计数要求绝对准确吗？</strong> 展示类计数允许短暂误差，定期对账修正；金额类不允许，必须走数据库事务。</li>
+</ul>
+<hr>
+<h3 id="题8-分布式定时任务-延迟任务调度系统">题8：分布式定时任务 / 延迟任务调度系统</h3>
+<ul>
+<li><strong>需求</strong>：百万级定时任务、秒级精度、不重复不遗漏、可扩展。</li>
+<li><strong>方案</strong>：<ul>
+<li>任务存储：MySQL（任务表，<code>next_fire_time</code> 索引）；</li>
+<li>调度：分片调度（每个调度节点负责一部分任务，按任务 ID 哈希），节点加载未来 1 分钟要执行的任务放入<strong>时间轮</strong>；</li>
+<li>执行：投递到 MQ，执行器消费，执行结果回写；</li>
+<li>高可用：节点心跳，宕机后分片重新分配（ZK / Redis 注册）。</li>
+</ul>
+</li>
+<li><strong>追问：怎么保证不重复执行？</strong> 抢占：<code>UPDATE task SET status=&#39;RUNNING&#39;, version=version+1 WHERE id=? AND version=?</code>；执行器幂等。</li>
+<li><strong>参考</strong>：XXL-JOB（中心化调度 + 数据库锁）、ElasticJob（ZK 分片）。</li>
+</ul>
+<hr>
+<h3 id="题9-开放平台-api-网关-接口鉴权">题9：开放平台 API 网关 / 接口鉴权</h3>
+<ul>
+<li><strong>签名鉴权</strong>：<code>sign = HMAC-SHA256(appSecret, method + path + sortedParams + timestamp + nonce)</code>。</li>
+<li><strong>防重放</strong>：timestamp 5 分钟内有效 + nonce 在 Redis <code>SET NX EX 300</code> 去重。</li>
+<li><strong>其他</strong>：限流配额（按 appKey）、IP 白名单、调用量统计计费、灰度路由。</li>
+</ul>
+<pre><code class="language-java">public boolean verify(HttpServletRequest req, String body) {
+    String appKey = req.getHeader(&quot;X-App-Key&quot;);
+    long ts = Long.parseLong(req.getHeader(&quot;X-Timestamp&quot;));
+    String nonce = req.getHeader(&quot;X-Nonce&quot;);
+    String sign = req.getHeader(&quot;X-Sign&quot;);
+
+    if (Math.abs(System.currentTimeMillis() - ts) &gt; 300_000) return false;                 // 5 分钟窗口
+    if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(&quot;nonce:&quot; + appKey + &quot;:&quot; + nonce, &quot;1&quot;, Duration.ofMinutes(5))))
+        return false;                                                                         // 重放
+
+    String secret = appService.secretOf(appKey);
+    String toSign = req.getMethod() + &quot;\n&quot; + req.getRequestURI() + &quot;\n&quot; + sortedQuery(req) + &quot;\n&quot; + ts + &quot;\n&quot; + nonce + &quot;\n&quot; + body;
+    String expect = HexFormat.of().formatHex(hmacSha256(secret, toSign));
+    return MessageDigest.isEqual(expect.getBytes(StandardCharsets.UTF_8), sign.getBytes(StandardCharsets.UTF_8));   // 常量时间比较，防时序攻击
+}
+</code></pre>
+<hr>
+<h3 id="题10-附近的人-外卖派单-打车">题10：附近的人 / 外卖派单 / 打车</h3>
+<ul>
+<li><strong>位置存储</strong>：Redis GEO（GeoHash + ZSet）、ES geo_point、或 GeoHash 分格子自建索引。</li>
+<li><strong>附近查询</strong>：GeoHash 前缀匹配当前格子 + 周围 8 个格子，再精确算距离过滤（解决边界问题）。</li>
+<li><strong>打车派单</strong>：司机每 3~5 秒上报位置（写多：按城市分片，只存内存）；乘客下单后搜索附近 3km 空闲司机，按距离、评分、接单率打分，推送给 Top N 司机抢单或直接派单；用分布式锁锁定司机防止一个司机被派两单。</li>
+<li><strong>追问：位置写入 QPS 百万？</strong> 不落库，只更新内存 / Redis；轨迹数据走 Kafka 异步入时序库；按城市拆集群。</li>
+</ul>
+<hr>
+<h3 id="题11-评论系统">题11：评论系统（盖楼、热评）</h3>
+<ul>
+<li>数据模型：<code>comment(id, subject_id, root_id, parent_id, uid, content, like_count, created_at)</code>，两级结构（根评论 + 楼中楼），楼中楼只展示前 3 条。</li>
+<li>按 subject_id 分片；根评论按时间或热度（点赞数 + 时间衰减）分页，热评列表用 Redis ZSet。</li>
+<li>敏感词过滤（DFA / AC 自动机）、审核异步化。</li>
+<li>计数（评论数、楼中楼数）走计数服务。</li>
+</ul>
+<hr>
+<h3 id="题12-文件上传-网盘">题12：文件上传 / 网盘（大文件、秒传、断点续传）</h3>
+<ul>
+<li><strong>秒传</strong>：客户端计算文件哈希（MD5 / SHA-256），服务端已存在相同哈希的文件就直接引用（文件元数据和物理存储分离，引用计数）。</li>
+<li><strong>分片上传 / 断点续传</strong>：文件切成 5MB 分片，每片独立上传并记录已完成分片（Redis Set 或数据库），断线后查询已完成分片继续；全部完成后合并（对象存储的 Multipart Upload）。</li>
+<li><strong>直传对象存储</strong>：服务端签发预签名 URL，客户端直接上传 S3 / OSS，不经过应用服务器带宽。</li>
+<li><strong>追问：哈希碰撞？</strong> 用 SHA-256 碰撞概率可忽略；可以再比对文件大小和抽样内容。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、答题模板（每道题都按这个讲）</h2>
+<ol>
+<li><strong>需求澄清</strong>：功能 2~3 个，非功能：QPS、延迟、一致性、可用性。</li>
+<li><strong>估算</strong>：QPS、存储、带宽，得出&quot;单机扛不住，需要分布式&quot;的结论。</li>
+<li><strong>接口 + 数据模型</strong>：核心 API、表结构、分片键。</li>
+<li><strong>架构</strong>：先简单版，再加缓存、MQ、分片、CDN。</li>
+<li><strong>深挖</strong>：热点、一致性、高可用、扩展性、成本；每个决定都说出取舍。</li>
+</ol>
+<hr>
+<h2 id="sec-4">四、常见追问速答</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>问题</th>
+<th>回答要点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>怎么保证高可用？</td>
+<td>无状态多实例 + 负载均衡，数据多副本，多机房，限流熔断降级，监控告警</td>
+</tr>
+<tr>
+<td>缓存和数据库一致性？</td>
+<td>Cache Aside，先更新库再删缓存，删除失败重试或 binlog 异步删</td>
+</tr>
+<tr>
+<td>怎么扩容？</td>
+<td>无状态服务加机器；数据层提前规划分片，2 的幂次扩容或一致性哈希</td>
+</tr>
+<tr>
+<td>热点问题？</td>
+<td>本地缓存、热 key 多副本、请求合并、拆分计数</td>
+</tr>
+<tr>
+<td>数据一致性要求高？</td>
+<td>TCC、事务消息、对账、幂等</td>
+</tr>
+<tr>
+<td>怎么监控？</td>
+<td>指标（Prometheus）、日志（ELK）、链路追踪（SkyWalking）、业务大盘</td>
+</tr>
+<tr>
+<td>怎么做降级？</td>
+<td>开关（配置中心），区分核心和非核心链路，返回兜底数据</td>
+</tr>
+</tbody></table></div>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Spring 框架面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>Spring 核心机制（IOC / AOP / 事务 / MVC / Boot）</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>Spring 的每一道题，最终都会落到&quot;Bean 的生命周期与代理&quot;这条主线</strong>——IOC 管对象创建与装配，AOP 在生命周期某节点&quot;套一层代理&quot;，事务只是 AOP 的一个经典应用。只会配 <code>@Transactional</code> 却讲不清它为何在自调用时失效的人，基本停留在 API 记忆层。
+配套：本题库与 Java 并发 / JVM / 集合框架各套共同构成&quot;Java 后端面试定级体系&quot;，是框架栈的第一套。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答</a></li>
+<li><a href="#part-1">Part 1：基础认知题（IOC / DI / Bean 基础）</a></li>
+<li><a href="#part-2">Part 2：底层原理题（生命周期 / 循环依赖 / AOP）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（事务，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（MVC / Boot / 配置）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：Spring 6 / Boot 3–4</a></li>
+<li><a href="#part-6">Part 6：能否用 Spring 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 Spring 框架的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>Spring 是一个<strong>轻量级 Java 企业级框架</strong>，两大核心是 <strong>IOC（控制反转）和 AOP（面向切面）</strong>。</p>
+<p><strong>IOC</strong> 把对象的创建和依赖管理从代码&quot;反转&quot;给容器：以前自己 <code>new</code>，现在由容器创建 Bean 并通过 <strong>DI（依赖注入）</strong> 装配，从而<strong>解耦</strong>——面向接口、易替换、易测试。</p>
+<p><strong>AOP</strong> 把日志、事务、权限等<strong>横切关注点</strong>从业务代码剥离，通过<strong>代理</strong>在方法前后统一织入，避免重复和侵入。</p>
+<p>Spring 管理对象的基本单元是 <strong>Bean</strong>，容器负责其完整生命周期（实例化 → 属性填充 → 初始化 → 销毁）；<code>@Transactional</code>、循环依赖、BeanPostProcessor 都在这条线上。</p>
+<p>之上，Spring MVC 负责 Web 请求分发（核心 DispatcherServlet），<strong>Spring Boot</strong> 通过<strong>自动配置 + Starter + 约定优于配置</strong>极大简化搭建与部署。</p>
+</blockquote>
+<p><strong>评分要点：</strong> IOC/DI / AOP / Bean 生命周期 / MVC+Boot 几个点，对应入门到高级。能说出&quot;事务基于 AOP&quot;&quot;循环依赖三级缓存&quot;的，直接往 Part 2/3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题（IOC / DI / Bean 基础）</h2>
+<h3 id="q1-什么是-ioc-和-di-有何关系">Q1. 什么是 IOC 和 DI？有何关系？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>IOC（控制反转）</strong>：对象的创建、依赖查找与生命周期管理<strong>由调用方反转给容器</strong>。</li>
+<li><strong>DI（依赖注入）</strong>：IOC 的典型实现，容器运行期把依赖通过构造器、setter 或字段<strong>注入</strong>组件。</li>
+<li>关系：<strong>IOC 是思想/目标，DI 是实现手段</strong>。好处：解耦（面向接口）、易测试（注入 Mock）、易替换、统一生命周期管理。</li>
+</ul>
+<p><strong>追问 1：依赖注入有哪几种方式？哪种最推荐？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 构造器、setter、字段注入。<strong>推荐构造器注入</strong>：依赖可 final 不可变、创建即完整、且暴露循环依赖（构造器注入的循环依赖无法解决会直接报错，反而暴露设计问题）。</p>
+</blockquote>
+<p><strong>追问 2：BeanFactory 和 ApplicationContext 区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>BeanFactory</code> 是底层 IoC 容器，<strong>懒加载</strong> Bean、只提供基础获取能力；<code>ApplicationContext</code> 继承扩展它，<strong>启动时预加载单例</strong>，另提供事件发布、国际化、资源访问、AOP 集成。日常基本用后者。</p>
+</blockquote>
+<hr>
+<h3 id="q2-spring-bean-有哪些作用域-singleton-线程安全吗">Q2. Spring Bean 有哪些作用域？singleton 线程安全吗？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>作用域</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>singleton</strong>（默认）</td>
+<td>容器中只有一个实例</td>
+</tr>
+<tr>
+<td><strong>prototype</strong></td>
+<td>每次获取/注入都新建</td>
+</tr>
+<tr>
+<td><strong>request / session</strong></td>
+<td>每个 HTTP 请求 / 会话一个实例（需 Web 环境）</td>
+</tr>
+<tr>
+<td><strong>application / websocket</strong></td>
+<td>整个 Web 应用 / 每个 WebSocket 会话一个实例</td>
+</tr>
+</tbody></table></div>
+<p>singleton <strong>不保证线程安全</strong>：无状态 Bean（无可变成员）才天然安全，这是 Controller/Service 标准写法；有可变状态需改 prototype、用 ThreadLocal 或同步手段。</p>
+<p><strong>追问为何 prototype Bean 注入到 singleton 里&quot;看起来还是同一个&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> prototype 只在<strong>注入那一刻</strong>创建一次，之后 singleton 一直持有同一引用。要每次用都拿新的，需用 <code>@Lookup</code>、ObjectFactory/Provider 惰性获取或 <code>getBean()</code>。</p>
+</blockquote>
+<hr>
+<h3 id="q3-beanfactory-vs-factorybean-autowired-vs-resource">Q3. BeanFactory vs FactoryBean、@Autowired vs @Resource？（基础辨析）</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>BeanFactory</strong> 是 <strong>IoC 容器本身</strong>（管理所有 Bean 的顶层接口）；<strong>FactoryBean</strong> 是实现 <code>FactoryBean&lt;T&gt;</code> 的<strong>特殊 Bean</strong>，按名获取时返回其 <code>getObject()</code> 产出对象，加 <code>&amp;</code> 前缀才拿到工厂本身——用于封装复杂对象创建（如 MyBatis 的 <code>SqlSessionFactoryBean</code>）。</li>
+<li><strong>@Autowired</strong>（Spring 官方）默认<strong>按类型</strong>装配，多个再按名称，可用 <code>@Qualifier</code>/<code>@Primary</code> 消歧；<strong>@Resource</strong>（JDK 标准）默认<strong>按名称</strong>，找不到再按类型，且不支持构造器注入。</li>
+</ul>
+<p><strong>追问 1：@Autowired 遇到多个同类型 Bean 如何选择？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 先按类型找候选，再用<strong>字段名</strong>匹配 beanName；不唯一则用 <code>@Qualifier(&quot;beanName&quot;)</code> 或 <code>@Primary</code> 标记首选；失败抛 <code>NoUniqueBeanDefinitionException</code>。</p>
+</blockquote>
+<p><strong>追问 2：为何 Spring 6 / Boot 3 更推荐构造器注入？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 依赖不可变、创建即完整、暴露循环依赖；字段注入无法 final、脱离容器不可用、隐藏依赖，官方已明确不推荐。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（生命周期 / 循环依赖 / AOP）</h2>
+<blockquote>
+<p>这是&quot;会用 Spring&quot;和&quot;懂 Spring 内核&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q4-说一下一个-bean-的完整生命周期">Q4. 说一下一个 Bean 的完整生命周期。</h3>
+<p><strong>标准答案：</strong> （能完整讲下来基本是 L3）</p>
+<ol>
+<li><strong>实例化</strong> <code>createBeanInstance</code>：构造器/工厂方法创建&quot;空壳&quot;。</li>
+<li><strong>属性填充</strong> <code>populateBean</code>：依赖注入赋值。</li>
+<li><strong>Aware 回调</strong>：<code>BeanNameAware</code>/<code>BeanFactoryAware</code>/<code>ApplicationContextAware</code> 等 set 方法。</li>
+<li><strong>BPP 前置</strong> <code>postProcessBeforeInitialization</code>：<code>@PostConstruct</code> 在此由 <code>CommonAnnotationBeanPostProcessor</code> 触发。</li>
+<li><strong>初始化</strong> <code>invokeInitMethods</code>：<code>afterPropertiesSet()</code> → 自定义 init-method。</li>
+<li><strong>BPP 后置</strong> <code>postProcessAfterInitialization</code>：<strong>AOP 代理在此生成</strong>，返回可能是代理对象。</li>
+<li><strong>使用</strong>：放入单例池。</li>
+<li><strong>销毁</strong>：<code>@PreDestroy</code> → <code>DisposableBean.destroy()</code> → 自定义 destroy-method。</li>
+</ol>
+<p><strong>追问 1：AOP 代理在哪一步生成？为何不是实例化时？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 第 6 步，由 <code>AbstractAutoProxyCreator</code>（BeanPostProcessor）完成。是否代理、如何代理需完整 Bean 与类型信息，实例化时无法判断，故延迟到初始化后。</p>
+</blockquote>
+<p><strong>追问 2：@PostConstruct、afterPropertiesSet、init-method 执行顺序？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>@PostConstruct</code> → <code>afterPropertiesSet()</code> → 自定义 init-method。前者属 BPP 前置阶段，后两者在 invokeInitMethods 中依次执行。</p>
+</blockquote>
+<hr>
+<h3 id="q5-什么是循环依赖-spring-如何用三级缓存解决">Q5. 什么是循环依赖？Spring 如何用三级缓存解决？（核心区分度题）</h3>
+<p><strong>标准答案：</strong> （Spring 面试<strong>最强区分度</strong>问题之一）</p>
+<p>循环依赖：A 依赖 B、B 又依赖 A。Spring 只对<strong>单例 Bean 的 setter/字段注入</strong>能解决。三级缓存（在 <code>DefaultSingletonBeanRegistry</code>）：</p>
+<pre><code class="language-java">singletonObjects        // 一级：完全初始化好的 Bean
+earlySingletonObjects   // 二级：早期暴露（已实例化，未完成初始化）
+singletonFactories      // 三级：ObjectFactory，生成早期引用（可能含 AOP 代理）
+</code></pre>
+<p><strong>流程</strong>（A↔B）：① 实例化 A 后把 ObjectFactory 放三级 → ② A 填属性需 B，转去创建 B → ③ B 需 A，从三级取 A 的 ObjectFactory，<code>getObject()</code> 得早期引用 → ④ 放入二级、从三级移除 → ⑤ B 完成入一级 → ⑥ A 拿到 B 完成入一级，闭环打开。</p>
+<p><strong>追问 1：为什么三级缓存？二级行不行？（题眼）</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 核心是 <strong>AOP</strong>。三级缓存的 <code>ObjectFactory.getEarlyBeanReference()</code> 被调用时才决定返回<strong>原始对象还是 AOP 代理</strong>——&quot;<strong>延迟生成代理</strong>&quot;。若只有二级：暴露原始对象会导致&quot;注入 B 的是原始对象、容器里 A 却是代理&quot;的<strong>对象不一致</strong>；实例化时就生成代理又因 Bean 未初始化、无法判断切面条件。三级缓存把代理决策推迟到真正需要时，并保证代理<strong>只创建一次</strong>（唯一性）。本质是&quot;<strong>循环依赖 + AOP 代理</strong>&quot;的兼容方案。</p>
+</blockquote>
+<p><strong>追问 2：什么样的循环依赖解决不了？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>构造器注入</strong>——对象未实例化放不进三级，抛 <code>BeanCurrentlyInCreationException</code>；② <strong>prototype</strong>——不缓存；③ 多线程场景。解决不了往往意味着设计问题，应解耦。此外 Boot 2.6+ 将 <code>spring.main.allow-circular-references</code> 默认改为 <code>false</code>，启动即失败，倒逼从设计上消除。</p>
+</blockquote>
+<hr>
+<h3 id="q6-什么是-aop-通知类型有哪些-jdk-动态代理和-cglib-区别">Q6. 什么是 AOP？通知类型有哪些？JDK 动态代理和 CGLIB 区别？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>AOP（面向切面）</strong>：把日志、事务、权限等<strong>横切关注点</strong>与业务分离，通过<strong>代理</strong>在方法前后织入增强，解耦复用。概念：切面、切点、通知、连接点、织入。</li>
+<li>五种通知：<code>@Before</code>（前）、<code>@After</code>（<strong>finally</strong>）、<code>@AfterReturning</code>（正常返回后）、<code>@AfterThrowing</code>（异常后）、<code>@Around</code>（<strong>环绕</strong>，最强，需 <code>proceed()</code>）。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>JDK 动态代理</th>
+<th>CGLIB</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>原理</td>
+<td>基于<strong>接口</strong>（<code>Proxy</code>+<code>InvocationHandler</code>）</td>
+<td>基于<strong>继承</strong>，子类重写方法</td>
+</tr>
+<tr>
+<td>要求</td>
+<td>目标类<strong>必须实现接口</strong></td>
+<td>无需接口，但<strong>不能代理 final 类/方法</strong></td>
+</tr>
+<tr>
+<td>性能</td>
+<td>调用稍慢、创建快</td>
+<td>创建慢、调用快</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：Boot 默认用哪种代理？能强制吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Boot 2.0+ <strong>默认 CGLIB</strong>（<code>spring.aop.proxy-target-class=true</code>），即使实现接口，可配回 JDK。final 类/方法无法增强——这是事务/切面在 final 方法上失效的原因。</p>
+</blockquote>
+<p><strong>追问 2：多切面执行顺序如何控制？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>@Order(n)</code> 或 <code>Ordered</code> 接口，<strong>n 越小优先级越高</strong>，呈&quot;洋葱模型&quot;（先进后出）。同一切面内：<code>@Around(前) → @Before → 目标 → @Around(后) → @AfterReturning/@AfterThrowing → @After</code>。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（事务，定级主战场）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清事务传播、失效场景与 AOP 关系，直接决定 L2 还是 L3/L4。</p>
+</blockquote>
+<h3 id="q7-transactional-的传播行为和隔离级别有哪些">Q7. @Transactional 的传播行为和隔离级别有哪些？</h3>
+<p><strong>标准答案：</strong>
+7 种传播行为（解决&quot;多个事务方法互相调用时事务如何传递&quot;）：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>传播行为</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>REQUIRED</strong>（默认）</td>
+<td>有事务就加入，没有就新建</td>
+</tr>
+<tr>
+<td><strong>SUPPORTS</strong></td>
+<td>有则加入，没有则非事务执行</td>
+</tr>
+<tr>
+<td><strong>MANDATORY</strong></td>
+<td>必须在事务中，否则抛异常</td>
+</tr>
+<tr>
+<td><strong>REQUIRES_NEW</strong></td>
+<td><strong>总是新建</strong>，挂起外层，二者独立提交/回滚</td>
+</tr>
+<tr>
+<td><strong>NOT_SUPPORTED</strong></td>
+<td>非事务执行，挂起当前事务</td>
+</tr>
+<tr>
+<td><strong>NEVER</strong></td>
+<td>不能在事务中，否则抛异常</td>
+</tr>
+<tr>
+<td><strong>NESTED</strong></td>
+<td>嵌套于外层事务的<strong>保存点（savepoint）</strong>，内层回滚不影响外层</td>
+</tr>
+</tbody></table></div>
+<p>4 种隔离级别（解决并发读问题）：READ_UNCOMMITTED（脏读/不可重复读/幻读都可能）、READ_COMMITTED（避免脏读）、REPEATABLE_READ（MySQL 默认，避免脏读+不可重复读）、SERIALIZABLE（全避免）；Spring 默认 <strong>DEFAULT</strong>（用底层数据库默认级别）。</p>
+<p><strong>追问 1：REQUIRES_NEW 和 NESTED 的区别？（高频）</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>REQUIRES_NEW</code> 是<strong>全新独立事务</strong>，内外完全隔离，内层提交即生效、外层回滚不影响它。<code>NESTED</code> 是外层的<strong>子事务/保存点</strong>，内层回滚只回退到保存点，但须等外层一起提交才生效——外层回滚会连带内层。</p>
+</blockquote>
+<p><strong>追问 2：Spring 隔离级别和数据库的什么关系？不可重复读与幻读区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Spring 只把配置<strong>传递给数据库</strong>，真正实现隔离的是数据库（锁/MVCC），它是统一抽象层。不可重复读针对<strong>同一行被修改</strong>（两次读值不同）；幻读针对<strong>结果集行数变化</strong>（同条件两次查询行数不同，由 insert/delete 引起）。InnoDB 在 REPEATABLE_READ 下靠 MVCC + 间隙锁已基本解决幻读。</p>
+</blockquote>
+<hr>
+<h3 id="q8-transactional-在哪些场景下会失效">Q8. @Transactional 在哪些场景下会失效？（题眼，必考）</h3>
+<p><strong>标准答案：</strong> （系统说出 6+ 种并解释原因，基本 L4）</p>
+<ol>
+<li><strong>同类自调用</strong>：<code>m1()</code> 调本类 <code>m2()</code>，没经代理（<code>this.m2()</code>），AOP 拦截不到。</li>
+<li><strong>方法非 public</strong>：默认只拦截 public，protected/private 上的注解被忽略。</li>
+<li><strong>异常被吞掉</strong>：<code>try-catch</code> 捕获后没再抛出，拦截器感知不到，正常提交。</li>
+<li><strong>回滚规则不匹配</strong>：默认只回滚 <code>RuntimeException</code>/<code>Error</code>，<strong>受检异常不回滚</strong>，需 <code>rollbackFor = Exception.class</code>。</li>
+<li><strong>多线程调用</strong>：事务资源用 ThreadLocal 与线程绑定，跨线程拿不到同一上下文。</li>
+<li><strong>final 类/方法</strong>：CGLIB 靠继承生成子类，final 无法继承/重写。</li>
+<li><strong>Bean 未被 Spring 管理</strong>：没加 <code>@Component</code>/<code>@Service</code>，没进容器就没有代理。</li>
+<li><strong>数据库引擎不支持事务</strong>：如 MySQL 的 MyISAM。</li>
+<li><strong>传播行为设置不当</strong>：如误设 <code>NOT_SUPPORTED</code>/<code>NEVER</code>。</li>
+</ol>
+<p><strong>追问 1：自调用导致失效怎么解决？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 拆到另一个 Bean 通过代理调用（最推荐）；② 自己注入自己（<code>@Autowired</code> 当前类）通过代理调用；③ <code>AopContext.currentProxy()</code>（需 <code>exposeProxy=true</code>，侵入强）；④ AspectJ 编译/加载期织入。</p>
+</blockquote>
+<p><strong>追问 2：为什么默认不回滚受检异常？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 受检异常被视为&quot;业务预期内、可恢复&quot;（如文件未找到），通常业务显式处理，不应默认回滚；RuntimeException 多代表程序错误，默认回滚更安全。可用 <code>rollbackFor</code> 覆盖。</p>
+</blockquote>
+<hr>
+<h3 id="q9-transactional-底层原理是什么-和-aop-什么关系">Q9. @Transactional 底层原理是什么？和 AOP 什么关系？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><code>@Transactional</code> <strong>完全基于 Spring AOP</strong>：声明式事务通过代理在方法前后自动加开启/提交/回滚逻辑。</li>
+<li>核心：<code>TransactionInterceptor</code>（<code>MethodInterceptor</code>，即环绕通知）+ <code>PlatformTransactionManager</code>（如 <code>DataSourceTransactionManager</code>）。</li>
+<li>流程：① <code>@EnableTransactionManagement</code> 通过 <code>@Import</code> 注册 <code>AutoProxyCreator</code> 与 <code>TransactionInterceptor</code> → ② 解析注解生成代理 → ③ 进入 <code>TransactionInterceptor.invoke()</code>：<strong>前置</strong>按传播行为获取/创建事务，把 Connection 经 <code>TransactionSynchronizationManager</code>（<strong>ThreadLocal</strong>）绑到线程；<strong>执行</strong>目标方法；<strong>后置</strong>无异常提交、异常按规则回滚并清理资源。</li>
+<li>一句话：<strong>事务 = AOP 环绕通知 + ThreadLocal 资源绑定 + 事务管理器</strong>。</li>
+</ul>
+<p><strong>追问 1：为什么事务要用 ThreadLocal 绑定连接？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 保证同一事务的多次 DB 操作拿到<strong>同一个 Connection</strong>（否则提交/回滚无从谈起），同时避免把 connection 作参数层层传递。</p>
+</blockquote>
+<p><strong>追问 2：声明式 vs 编程式事务？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 声明式（<code>@Transactional</code>）侵入小、常用，但只到方法级、易静默失效；编程式（<code>TransactionTemplate</code>）粒度可控到代码块、失败可精确处理，适合复杂逻辑（如循环中按条提交）。生产以声明式为主，复杂场景补充编程式。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（MVC / Boot / 配置）</h2>
+<h3 id="q10-说一下-spring-mvc-请求处理流程和-dispatcherservlet-九大组件">Q10. 说一下 Spring MVC 请求处理流程和 DispatcherServlet 九大组件。</h3>
+<p><strong>标准答案：</strong>
+<strong>流程</strong>：请求 → <code>DispatcherServlet</code>（<strong>前端控制器</strong>）→ <code>HandlerMapping</code> 找 Handler 及拦截器链 → <code>HandlerAdapter</code> 执行 Controller 得 <code>ModelAndView</code> → 异常由 <code>HandlerExceptionResolver</code> 处理 → <code>ViewResolver</code> 解析视图 → View 渲染响应。</p>
+<blockquote>
+<p>注：前后端分离下 <code>@ResponseBody</code> 走 <code>HttpMessageConverter</code> 直接返回 JSON，<strong>不经过 ViewResolver</strong>。</p>
+</blockquote>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>职责</th>
+<th>组件</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>HandlerMapping</td>
+<td>URL→Handler 映射</td>
+<td>HandlerAdapter</td>
+<td>调用不同形式 Handler</td>
+</tr>
+<tr>
+<td>HandlerExceptionResolver</td>
+<td>异常处理</td>
+<td>ViewResolver</td>
+<td>逻辑视图名→View</td>
+</tr>
+<tr>
+<td>RequestToViewNameTranslator</td>
+<td>推导视图名</td>
+<td>LocaleResolver</td>
+<td>国际化 Locale</td>
+</tr>
+<tr>
+<td>ThemeResolver</td>
+<td>主题解析</td>
+<td>MultipartResolver</td>
+<td>文件上传</td>
+</tr>
+<tr>
+<td>FlashMapManager</td>
+<td>重定向参数传递</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：DispatcherServlet 和 Tomcat 什么关系？Interceptor 和 Filter 区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Tomcat 是 Servlet 容器负责通信与请求解析；DispatcherServlet 本身是 Servlet（<code>FrameworkServlet extends HttpServletBean extends HttpServlet</code>），是 MVC 的<strong>入口/中枢</strong>，Boot 中由 <code>ServletRegistrationBean</code> 自动注册、默认映射 <code>/</code>。Filter 属 Servlet 规范，在 DispatcherServlet <strong>之前</strong>执行、拿不到 Handler 信息；Interceptor 是 Spring MVC 的，在其<strong>内部</strong>（HandlerMapping 后）执行、能拿 Handler/ModelAndView。</p>
+</blockquote>
+<p><strong>追问 2：九大组件里最核心的是哪两个？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>HandlerMapping</code>（找到该用哪个 Controller 方法）和 <code>HandlerAdapter</code>（统一适配不同形式的 Handler 并调用）。HandlerAdapter 用<strong>适配器模式</strong>屏蔽了 Controller 的多种写法（注解式、实现 Controller 接口等），让 DispatcherServlet 无需关心细节。</p>
+</blockquote>
+<hr>
+<h3 id="q11-spring-boot-自动配置原理是什么">Q11. Spring Boot 自动配置原理是什么？（核心）</h3>
+<p><strong>标准答案：</strong></p>
+<ol>
+<li><code>@SpringBootApplication</code> = <code>@SpringBootConfiguration</code>（即 <code>@Configuration</code>）+ <code>@ComponentScan</code> + <strong><code>@EnableAutoConfiguration</code></strong>。</li>
+<li><code>@EnableAutoConfiguration</code> 通过 <code>@Import(AutoConfigurationImportSelector.class)</code>，读取 <code>META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</code>（<strong>Boot 2.7+ 新机制</strong>，旧版为 <code>spring.factories</code>）中的自动配置类。</li>
+<li>这些类带 <strong><code>@Conditional</code> 注解</strong>：<code>@ConditionalOnClass</code>（有某类才生效）、<code>@ConditionalOnMissingBean</code>（<strong>容器无用户 Bean 才生效</strong>）、<code>@ConditionalOnProperty</code>。</li>
+<li>效果：<strong>约定优于配置</strong>——引 Starter 就有依赖，条件满足即自动装配，少量配置即可覆盖。</li>
+</ol>
+<p><strong>追问 1：为何用户自定义 Bean 能覆盖自动配置 Bean？spring.factories 和 imports 区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 自动配置类普遍用 <code>@ConditionalOnMissingBean</code>，Spring 先处理用户 <code>@Configuration</code> 再处理自动配置，发现已有用户 Bean 则条件不成立而&quot;让位&quot;，即&quot;用户配置优先&quot;。<code>spring.factories</code> 是 Boot 2.7 前机制、混放多类扩展；2.7 起 <code>AutoConfiguration.imports</code> <strong>专列自动配置类</strong>、按行写全限定名、加载更高效，Boot 3 已移除自动配置对 spring.factories 的支持。</p>
+</blockquote>
+<p><strong>追问 2：Starter 是什么？和自动配置怎么配合？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Starter 是<strong>依赖描述符（pom）</strong>，把某功能的依赖聚合，引一个坐标即得整套依赖 + 对应自动配置（官方 <code>spring-boot-starter-*</code>，第三方 <code>*-spring-boot-starter</code>）。它只&quot;带上依赖&quot;，自动配置类由 jar 内 <code>AutoConfiguration.imports</code> 声明：引 Starter → 类进类路径 → <code>@ConditionalOnClass</code> 满足 → Bean 装配，实现&quot;加依赖即开箱即用&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q12-spring-boot-配置优先级如何">Q12. Spring Boot 配置优先级如何？</h3>
+<p><strong>标准答案：</strong> （高→低）</p>
+<p>① <strong>命令行参数</strong>（<code>--server.port=8081</code>）→ ② Java 系统属性（<code>-D</code>）→ ③ 操作系统环境变量 → ④ <code>application-{profile}</code>（jar 外 &gt; jar 内）→ ⑤ <code>application.properties</code>（jar 外 &gt; jar 内）→ ⑥ <code>@PropertySource</code> → ⑦ 默认属性。</p>
+<p>高优先级覆盖低优先级，profile 专属配置高于通用配置。</p>
+<p><strong>追问 1：application.properties 和 application.yml 同时存在谁生效？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 同位置下 <code>.properties</code> <strong>高于</strong> <code>.yml</code>（都加载、同名属性 properties 覆盖），项目不要混用。</p>
+</blockquote>
+<p><strong>追问 2：为什么要有这么复杂的配置优先级？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 为了支持&quot;<strong>同一份构建产物在不同环境用外部配置覆盖</strong>&quot;——容器化部署时常通过命令行参数或环境变量注入配置，无需改包内文件或重新打包，这是云原生实践的基础。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-spring-6-boot-3-4">Part 5：2026 新趋势：Spring 6 / Boot 3–4（加分题）</h2>
+<blockquote>
+<p>加分题，考察技术视野；细节不确定时以保守表述为准。</p>
+</blockquote>
+<h3 id="q13-spring-framework-6-x-spring-boot-3-x-4-x-有哪些重要演进">Q13. Spring Framework 6.x / Spring Boot 3.x–4.x 有哪些重要演进？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Java 基线提升</strong>：Spring 6 / Boot 3 起<strong>最低 Java 17</strong>，全面迁移到 <strong>Jakarta EE 9+</strong>（<code>javax.*</code> → <code>jakarta.*</code>）——升级最大兼容性断点。</li>
+<li><strong>AOT 与 GraalVM 原生镜像</strong>：Spring 6 内置 AOT 引擎，配合 GraalVM 编译为<strong>原生镜像</strong>，<strong>毫秒级启动、极低内存</strong>，适合 Serverless/云原生；代价是构建复杂、反射/动态代理需提前配置 hints。</li>
+<li><strong>虚拟线程支持</strong>：Boot 3.2+（需 Java 21）提供 <code>spring.threads.virtual.enabled=true</code>，让 Tomcat、异步任务用<strong>虚拟线程</strong>提升 IO 密集吞吐；不解决 CPU 密集与锁竞争。</li>
+<li><strong>ProblemDetail（RFC 7807/9457）</strong>：Spring 6 引入 <code>ProblemDetail</code> 作为 HTTP 错误响应标准格式，Boot 3.2+ 可用 <code>spring.mvc.problemdetails.enabled=true</code> 全局开启。</li>
+</ul>
+<p><strong>追问 1：Boot 2 升 Boot 3 最容易踩的坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 首推 <strong>javax → jakarta 包名迁移</strong>（Servlet、Validation、Persistence 注解全变），大量 import 需改；其次 Java 17 基线、部分属性重命名、循环依赖默认被禁。</p>
+</blockquote>
+<p><strong>追问 2：谈谈对 Spring Boot 4 的了解（保守表述）。</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Boot 4.0 已于 <strong>2025 年</strong>发布，基于 Spring Framework 7.0，延续 Java 17+ 基线，在<strong>模块化拆分、Jackson 3、可观测性</strong>等方面持续演进。答&quot;知道大方向但没在生产深入用过，需要时查官方文档&quot;是诚实可接受的——<strong>不确定的版本号/属性名不要编造</strong>，面试官更看重学习能力和诚实度。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-spring-定级-如何定级">Part 6：能否用 Spring 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，Spring 是 Java 后端面试里区分度极高的探针</strong>——天然分层：会用注解 → 懂 IOC/AOP 概念 → 懂生命周期与循环依赖 → 懂事务传播/失效原理 → 能排障与架构选型。但覆盖面极广，要<strong>聚焦核心机制（IOC/AOP/事务）深挖</strong>，别耗在记注解和配置项上。招初级问到 Part 1 即可，强问源码只会考察背诵。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会用 <code>@Autowired</code>/<code>@Component</code>/<code>@RequestMapping</code>，说不清 IOC/AOP 原理</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂 IOC/DI、作用域、AOP 通知，但讲不清三级缓存与事务失效</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能讲清生命周期、循环依赖、事务传播/隔离/原理与 AOP 关系</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>系统说全事务失效场景、懂 MVC 流程与自动配置原理，有生产排障经验</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>理解 Spring 6/Boot 3–4 演进（AOT、虚拟线程、Jakarta 迁移），能做选型与升级规划</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;IOC + AOP + Bean 生命周期 + Boot 自动配置&quot;→ 至少 L2；只会说&quot;Spring 是框架、能注入 Bean&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：为什么循环依赖要三级缓存不能二级？（AOP 代理 + 延迟决策）为什么 <code>@Transactional</code> 自调用失效？（没走代理）为什么 <code>@ConditionalOnMissingBean</code> 能让用户配置覆盖？（条件装配 + 加载顺序）</p>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出<strong>真实生产事故与排查细节</strong>（&quot;事务没回滚，最后发现 catch 了异常&quot; / &quot;循环依赖导致启动失败，最后拆了 Service&quot;），讲细节 &gt; 教科书答案。</li>
+<li><strong>抽象能力</strong>：能否把 IOC/AOP/事务统一为&quot;<strong>Bean 生命周期 + 代理增强</strong>&quot;一条主线。</li>
+<li><strong>权衡能力</strong>：能否说清&quot;什么场景不该用&quot;——构造器注入暴露循环依赖、声明式事务边界、AOT 反射限制。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位调整深度：业务开发问到 Part 3 足够，基础架构/平台再深入 Part 4–5。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到源码级</strong>——很多优秀中级没背 <code>DefaultSingletonBeanRegistry</code> 源码但理解思想。区分&quot;理解设计&quot;和&quot;背过源码&quot;，前者更有价值。</li>
+<li><strong>把&quot;循环依赖三级缓存&quot;和&quot;事务失效场景&quot;作为 L3/L4 分水岭</strong>：这两个背不出来基本到不了高级。</li>
+<li><strong>Part 5 不确定细节不算分</strong>——Boot 4 具体属性名等，考察诚实度和视野即可，不要因此压级。</li>
+<li><strong>结合岗位</strong>：纯业务 CRUD 别强问 AOT/原生镜像；云原生/平台岗才重点考察 Part 5。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Spring 核心是什么？→（IOC + AOP；IOC 是思想、DI 是实现）</li>
+<li>注入方式？作用域？→（构造器推荐；singleton 默认、线程不安全）</li>
+<li>BeanFactory vs FactoryBean？@Autowired vs @Resource？→（容器 vs 工厂 Bean；byType vs byName）</li>
+<li>Bean 生命周期？→（实例化 → 属性填充 → Aware → BPP 前置 → 初始化 → BPP 后置(AOP) → 销毁）</li>
+<li>循环依赖怎么解决？→（三级缓存；singletonFactories 的 ObjectFactory 延迟生成代理）</li>
+<li>为什么三级不能二级？→（AOP 代理的对象一致性 + 代理唯一性）</li>
+<li>AOP 通知与代理？→（五类通知；JDK 基于接口 / CGLIB 基于继承；Boot 默认 CGLIB）</li>
+<li>事务传播/隔离？→（7 种传播；REQUIRES_NEW vs NESTED；隔离交给数据库）</li>
+<li>事务失效场景？→（自调用/非 public/吞异常/受检异常/多线程/final/未托管…）</li>
+<li>@Transactional 原理？→（AOP 环绕 + TransactionInterceptor + ThreadLocal 绑连接）</li>
+<li>MVC 流程与九大组件？→（DispatcherServlet 中枢；HandlerMapping/Adapter/ViewResolver…）</li>
+<li>自动配置原理？→（@EnableAutoConfiguration + imports + @Conditional；用户配置优先）</li>
+<li>Spring 6 / Boot 3–4 演进？→（Java 17 + Jakarta、AOT/原生镜像、虚拟线程、ProblemDetail）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–9 问 → L3</li>
+<li>答到第 10–12 问 + 有生产排障细节 → L4</li>
+<li>答到第 13 问 + 体系化演进视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;@Transactional 加在任何方法上都生效&quot;、说不清 IOC 与 DI 关系、认为&quot;singleton Bean 天然线程安全&quot;、循环依赖只会说&quot;Spring 自动解决&quot;却讲不出三级缓存 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 Spring Framework / Spring Boot 官方文档、Spring 源码（DefaultSingletonBeanRegistry / AbstractAutoProxyCreator / TransactionInterceptor）、Spring Boot 3.x/4.x 发布说明及 2026 年 Java 后端面试趋势资料。题目与答案基于公开技术资料整理，用于面试评估参考；涉及 Spring Boot 4 具体细节以官方文档为准，未确认处采用保守表述。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

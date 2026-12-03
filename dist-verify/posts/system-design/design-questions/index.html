@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/system-design" data-discover="true">system-design</a></p><h1>系统设计题（primer 版）：千万用户演进、爬虫、社交网络、Top-K、键值存储</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>每题都按 primer 的四步法来答：<strong>场景和约束 → 高层设计 → 核心组件 → 扩展</strong>。题目来自 <a href="https://github.com/donnemartin/system-design-primer/blob/master/README-zh-Hans.md">system-design-primer</a>，答案用中文重写，并补充了国内常用技术的对照。站内已经有的短链、Feed 流、排行榜等题，不在这里重复，见<a href="/posts/architect/system-design-interview/">系统设计题库</a>。</p>
+<hr>
+<h3 id="q1">1. 从 1 个用户扩展到千万用户（中级～高级）</h3>
+<p><strong>主问：</strong> 一个 Web 应用从第一个用户开始，一路增长到千万用户，架构要怎样一步步演进？每一步解决什么瓶颈？</p>
+<p><strong>参考答案：</strong> 核心思路是<strong>发现瓶颈，再解决瓶颈</strong>，每一步都要有监控数据来支撑，不要一开始就把架构做满。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>用户量</th>
+<th>架构</th>
+<th>解决的瓶颈</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>1</td>
+<td>单台机器，Web 加数据库</td>
+<td>先跑起来</td>
+</tr>
+<tr>
+<td>1</td>
+<td>约 1 千</td>
+<td><strong>Web 和数据库分开部署</strong>，数据库用托管服务（如 RDS），静态资源放对象存储（S3 / OSS）</td>
+<td>互相抢资源；数据库的运维和备份</td>
+</tr>
+<tr>
+<td>2</td>
+<td>约 1 万</td>
+<td><strong>加负载均衡</strong>，部署多台 Web 服务器，<strong>改成无状态</strong>（会话放 Redis）；静态资源加 <strong>CDN</strong>；数据库做主从，主库挂了能切换</td>
+<td>单台 Web 成为单点；静态资源流量大</td>
+</tr>
+<tr>
+<td>3</td>
+<td>约 10 万</td>
+<td><strong>加缓存</strong>（Redis），缓存热点数据和会话；<strong>读写分离</strong>，增加只读从库</td>
+<td>数据库读压力大</td>
+</tr>
+<tr>
+<td>4</td>
+<td>约 100 万</td>
+<td><strong>自动扩缩容</strong>（按 CPU 和 QPS）；<strong>异步化</strong>，耗时任务（缩略图、邮件）放进队列，由工作节点处理；完善监控告警和日志收集</td>
+<td>流量有波峰波谷；同步调用太慢</td>
+</tr>
+<tr>
+<td>5</td>
+<td>约 1000 万</td>
+<td><strong>按功能拆库</strong>，再<strong>分片</strong>；高频访问的 KV 数据放 NoSQL；拆分成<strong>微服务</strong>；<strong>多可用区、多地域</strong>部署，加上 DNS 调度</td>
+<td>写入扛不住；单个机房的可用性；团队规模变大</td>
+</tr>
+</tbody></table></div>
+<p><strong>每一步都要讲的取舍：</strong></p>
+<ul>
+<li>无状态化之后，会话、上传文件都不能再存在本机。</li>
+<li>读写分离会有复制延迟。刚写完马上读的场景，要强制读主库。</li>
+<li>分片之后跨分片查询很难，所以分片键要按最主要的查询方式来选。</li>
+<li>引入微服务后，运维成本会大幅上升，所以要等团队和业务足够复杂再拆。</li>
+</ul>
+<p><strong>追问：</strong></p>
+<ol>
+<li>你怎么知道该进入下一阶段了？（监控指标：数据库 CPU 和慢查询、缓存命中率、P99 延迟、错误率；压测找出系统的拐点）</li>
+<li>每个阶段新增的单点在哪里？（负载均衡器、缓存、主库，都需要主备或集群）</li>
+<li>成本怎么控制？（预留实例加按量实例、冷热数据分层、只扩容瓶颈部分）</li>
+</ol>
+<h3 id="q2">2. 设计网页爬虫（中高级）</h3>
+<p><strong>主问：</strong> 设计一个搜索引擎用的网页爬虫，要爬取 10 亿个网页，每周更新一次，还要支持按关键词搜索。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>场景和约束：</strong> 每月抓取约 40 亿次（每周更新一遍，热门页面更频繁）；单个网页平均 500 KB；只抓 HTML，存储量约每月 2 PB；需要去重和遵守抓取规则（robots.txt）。</li>
+<li><strong>核心组件：</strong></li>
+</ol>
+<pre><code class="language-text">种子 URL → [待爬队列：按优先级 + 按域名分桶]
+         → 抓取工作节点（DNS 缓存、限速、遵守 robots）
+         → 内容解析（提取正文和链接）
+         → 去重（URL 和内容）→ 新链接回到待爬队列
+         → 存储（原始页面放对象存储，提取的文本建倒排索引）
+</code></pre>
+<ol start="3">
+<li><strong>关键设计：</strong><ul>
+<li><strong>URL 去重：</strong> 布隆过滤器做第一层过滤，再用 KV 存储做精确判断，记录已经爬过的 URL。</li>
+<li><strong>内容去重：</strong> 对网页内容算指纹（<strong>SimHash</strong>），用来识别近似重复的页面，比如镜像站和转载。</li>
+<li><strong>礼貌爬取：</strong> 同一个域名控制并发数和请求间隔，所以待爬队列要<strong>按域名分桶</strong>；遵守 robots.txt。</li>
+<li><strong>优先级：</strong> 按 PageRank 和更新频率决定抓取顺序；更新频繁的页面重新抓取的间隔更短。</li>
+<li><strong>陷阱：</strong> 动态链接会造成无限循环，所以要限制抓取深度和同一域名下的 URL 数量；URL 要做规范化处理。</li>
+<li><strong>DNS：</strong> DNS 解析是常见的性能瓶颈，要在本地缓存解析结果。</li>
+</ul>
+</li>
+<li><strong>扩展：</strong> 抓取节点可以水平扩展；待爬队列放在 Kafka 里，按域名分区；倒排索引分片（Elasticsearch / 自研）。</li>
+</ol>
+<p><strong>追问：</strong> 如何判断一个网页需要重新抓取？（看历史上内容变化的频率，并用 HTTP 的 <code>If-Modified-Since</code> 和 ETag 做条件请求，没变就不用重新下载）</p>
+<h3 id="q3">3. 社交网络的数据结构（高级）</h3>
+<p><strong>主问：</strong> 社交网络有 1 亿用户，平均每人 50 个好友。设计「查找两个人之间的最短关系链」（类似领英显示的二度、三度人脉）。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>单机：</strong> 广度优先搜索（BFS）。<strong>双向 BFS</strong>（同时从两个人开始搜索，中间相遇）能把搜索规模从 b^d 降到 2·b^(d/2)，大幅减少需要访问的节点。</li>
+<li><strong>数据规模：</strong> 1 亿用户 × 50 个好友 = 50 亿条边，一台机器的内存放不下，所以要<strong>按用户 ID 分片</strong>，存在多台机器上。</li>
+<li><strong>分布式 BFS：</strong><ul>
+<li>用一个查找服务确定「某个用户的好友列表在哪个分片」；</li>
+<li>每一层把待访问的用户按分片分组，<strong>批量</strong>请求各个分片，减少网络往返；</li>
+<li>记录已经访问过的用户，避免重复访问。</li>
+</ul>
+</li>
+<li><strong>优化：</strong><ul>
+<li>限制搜索深度（通常 3 度以内就足够了，再深没有业务意义）；</li>
+<li>提前计算并缓存二度人脉；</li>
+<li>把好友多、联系紧密的用户尽量放在同一个分片，减少跨分片访问；</li>
+<li>用图数据库（Neo4j / JanusGraph）或者专门的图计算引擎。</li>
+</ul>
+</li>
+<li><strong>数据存储：</strong> 好友关系用邻接表存储（用户 ID → 好友 ID 列表），存在 KV 存储或宽列存储里（HBase）。</li>
+</ol>
+<p><strong>追问：</strong> 超级大 V 有几千万粉丝，BFS 遍历到他会怎样？（一层就会展开出几千万个节点。处理方法：对大 V 特殊处理，比如跳过、抽样，或者单独建索引；也可以区分关注和好友两种关系）</p>
+<h3 id="q4">4. 统计某个时间窗口内的 Top-K（中高级）</h3>
+<p><strong>主问：</strong> 实时统计过去 1 小时搜索次数最多的 100 个词（热搜榜），每秒有 10 万次搜索。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>精确方案（数据量小时）：</strong> 用哈希表计数，再用一个大小为 K 的小顶堆选出前 K 个，复杂度 O(N log K)。</li>
+<li><strong>海量数据：</strong><ul>
+<li><strong>流式计算：</strong> 搜索日志写进 Kafka，用 Flink 按<strong>滑动窗口</strong>统计（窗口 1 小时，每分钟滑动一次）。每个分区先算出本地 Top-K，再合并成全局 Top-K。</li>
+<li><strong>按词分区：</strong> 同一个词路由到同一个分区，保证每个词的计数在一个地方完成，这样合并局部 Top-K 时结果才准确。</li>
+</ul>
+</li>
+<li><strong>近似算法（节省内存）：</strong><ul>
+<li><strong>Count-Min Sketch：</strong> 用多个哈希函数和一个二维数组估算每个词的频次，内存固定；只会高估、不会低估。</li>
+<li><strong>Space-Saving / Heavy Hitters：</strong> 只为前若干个候选词维护计数。</li>
+</ul>
+</li>
+<li><strong>展示：</strong> 结果写进 Redis 的 ZSet，每分钟更新；前端读缓存。</li>
+<li><strong>离线校准：</strong> 每天用批处理精确计算一次，修正实时结果的误差，同时过滤刷榜和作弊。</li>
+</ol>
+<p><strong>追问：</strong></p>
+<ol>
+<li>滑动窗口和滚动窗口有什么区别？（滚动窗口之间不重叠，滑动窗口互相重叠；滑动窗口也可以拆成多个小桶，滑动时加上新桶、减去旧桶）</li>
+<li>有人刷热搜怎么办？（按用户和 IP 去重、风控模型识别、人工审核）</li>
+</ol>
+<h3 id="q5">5. 设计分布式键值存储（高级）</h3>
+<p><strong>主问：</strong> 设计一个高可用的分布式 KV 存储（类似 Dynamo / Cassandra），支持 <code>get(key)</code> 和 <code>put(key, value)</code>。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>数据分片：</strong> <strong>一致性哈希加虚拟节点</strong>，节点增减时只需要迁移少量数据，同时数据分布更均匀。</li>
+<li><strong>复制：</strong> 每个 Key 存 N 份，存在哈希环上顺时针方向的 N 个节点上，节点最好分布在不同机架或可用区。</li>
+<li><strong>可调一致性（Quorum）：</strong> 写入要 W 个副本确认，读取要 R 个副本响应。当 <strong>W + R &gt; N</strong> 时，读写集合必然有交集，能读到最新数据。比如 N=3、W=2、R=2。如果追求低延迟，可以设 W=1 或 R=1。</li>
+<li><strong>冲突处理：</strong><ul>
+<li>用向量时钟（Vector Clock）检测并发写入产生的冲突，由客户端合并；</li>
+<li>或者简单地「最后写入者胜出」（LWW），按时间戳决定，实现简单但可能丢数据。</li>
+</ul>
+</li>
+<li><strong>故障处理：</strong><ul>
+<li><strong>临时故障：</strong> 暂时写到其他节点，节点恢复后再交还（Hinted Handoff，暗示移交）；</li>
+<li><strong>永久故障：</strong> 用 <strong>Merkle 树</strong>比较副本之间的差异，只同步不一样的部分（反熵修复）；</li>
+<li><strong>故障检测：</strong> Gossip 协议在节点之间传播状态。</li>
+</ul>
+</li>
+<li><strong>单机存储引擎：</strong> <strong>LSM-Tree</strong>：先写 WAL 日志和内存表，再刷成磁盘上的 SSTable，后台合并（Compaction）；读的时候用布隆过滤器快速判断 Key 是否存在。</li>
+</ol>
+<p><strong>追问：</strong> Dynamo 选的是 AP，如果业务需要强一致怎么办？（使用基于 Raft 或 Paxos 的 CP 系统，比如 etcd、TiKV；或者对关键操作设置 W=N 来强制同步写入）</p>
+<h3 id="q6">6. 设计 Pastebin（文本分享）（中级）</h3>
+<p><strong>主问：</strong> 设计一个 Pastebin：用户粘贴一段文本，得到一个短链接；可以设置过期时间；统计访问量。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>约束：</strong> 每月新增 1000 万条，每条平均 1 KB；读写比 10:1；读 QPS 约 40。</li>
+<li><strong>写入：</strong> 生成短码（自增 ID 转 62 进制，或者用哈希值截取再检查冲突）；文本内容放对象存储，元数据（短码、对象存储路径、过期时间、创建时间）放数据库。</li>
+<li><strong>读取：</strong> 通过短码查到元数据，读取内容；内容基本不会变，适合用 <strong>CDN 和缓存</strong>。</li>
+<li><strong>过期：</strong> 读取时检查是否过期，加上定时任务批量清理过期数据。</li>
+<li><strong>统计：</strong> 访问日志异步写进 MQ，由批处理或流计算汇总，不在读取请求里同步计数。</li>
+</ol>
+<p><strong>追问：</strong> 和短链系统有什么异同？（短码生成方式相同；Pastebin 要存内容本身，所以存储层要单独设计）</p>
+<hr>
+<h2 id="其他高频系统设计题清单">其他高频系统设计题清单</h2>
+<p>primer 里还列了很多题，下面这些是国内面试也常见的，可以用同样的四步法自己练习：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>题目</th>
+<th>关键点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>设计 Dropbox / 网盘</td>
+<td>分块、去重、同步冲突（见<a href="/posts/architect/system-design-interview/#q8">系统设计题库 · 网盘</a>）</td>
+</tr>
+<tr>
+<td>设计 Google Docs（协同编辑）</td>
+<td>OT 或 CRDT 算法、WebSocket、版本快照</td>
+</tr>
+<tr>
+<td>设计 Instagram / 图片社交</td>
+<td>图片存储和 CDN、Feed 推拉结合</td>
+</tr>
+<tr>
+<td>设计 Uber / 打车</td>
+<td>GeoHash、司机位置实时更新、派单匹配</td>
+</tr>
+<tr>
+<td>设计推荐系统</td>
+<td>召回、排序、重排、特征存储、离线和实时结合</td>
+</tr>
+<tr>
+<td>设计分布式 ID 生成器</td>
+<td>Snowflake、号段模式（见<a href="/posts/backend/backend-tiered-interview/#q6">后端分级题</a>）</td>
+</tr>
+<tr>
+<td>设计 API 限流器</td>
+<td>令牌桶和 Redis Lua（见<a href="/posts/architect/system-design-interview/#q1">系统设计题库 · 限流器</a>）</td>
+</tr>
+<tr>
+<td>设计视频网站（YouTube）</td>
+<td>转码流水线、自适应码率（HLS / DASH）、CDN</td>
+</tr>
+<tr>
+<td>设计在线聊天（WhatsApp）</td>
+<td>长连接网关、消息存储、离线推送（见<a href="/posts/architect/architect-tiered-interview/#q8">架构师分级题 · IM</a>）</td>
+</tr>
+<tr>
+<td>设计电商秒杀</td>
+<td>见<a href="/posts/architect/architect-tiered-interview/#q6">架构师分级题 · 秒杀</a></td>
+</tr>
+</tbody></table></div>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">系统设计入门导读</a></li>
+<li><a href="/posts/system-design/estimation/">估算与延迟数字</a></li>
+<li><a href="/posts/system-design/ood-questions/">面向对象设计题</a></li>
+<li><a href="/posts/system-design/solutions-code/">题解代码精讲（Java）</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

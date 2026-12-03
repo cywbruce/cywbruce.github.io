@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/typescript" data-discover="true">typescript</a></p><h1>TypeScript 面试官地图：总览、组卷与定级</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>面向<strong>面试官</strong>。TS 面试的区分点不在于会背多少工具类型，而在于：<strong>能不能用类型表达业务约束、懂不懂类型系统的规则、能不能管好工程配置和运行时边界。</strong></p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>画像</th>
+<th>定级信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>能给 props、函数补类型，项目能编译通过</td>
+<td>少用 <code>any</code>，懂 interface / type 和常用工具类型</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>能写泛型组件和工具类型，会收窄</td>
+<td>可辨识联合、<code>keyof</code> 泛型、守卫、<code>infer</code></td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能定 <code>tsconfig</code> 和团队规范，处理复杂建模</td>
+<td>变型、分布式、类型性能、契约与运行时校验</td>
+</tr>
+</tbody></table></div>
+<h2 id="45-分钟组卷">45 分钟组卷</h2>
+<ol>
+<li><strong>JS 基础 10 分钟</strong>：事件循环输出题，或 <code>this</code> / 闭包</li>
+<li><strong>类型建模 15 分钟</strong>：请求状态建模、<code>prop(obj, key)</code>、类型守卫</li>
+<li><strong>手写类型 10 分钟</strong>：按级别挑一道</li>
+<li><strong>工程 10 分钟</strong>：<code>strict</code> 治理、<code>.d.ts</code>、ESM/CJS，任选一个</li>
+</ol>
+<h2 id="模块-级别">模块 × 级别</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模块</th>
+<th>初级</th>
+<th>中级</th>
+<th>高级</th>
+<th>答案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JS 基础</td>
+<td>var/let、<code>this</code>、<code>==</code></td>
+<td>事件循环、原型链、Promise.all、深拷贝</td>
+<td>Node 事件循环、并发池、内存泄漏</td>
+<td><a href="/posts/typescript/js-fundamentals-interview/">JS 基础八股</a></td>
+</tr>
+<tr>
+<td>类型建模</td>
+<td>interface / type、any / unknown</td>
+<td>可辨识联合、<code>satisfies</code></td>
+<td>品牌类型、类型单一来源</td>
+<td><a href="/posts/typescript/typescript-interview/#sec-1">TS 提纲 · 一</a></td>
+</tr>
+<tr>
+<td>泛型与推断</td>
+<td>函数标注</td>
+<td><code>keyof</code> 约束、泛型默认值</td>
+<td>事件总线、路由参数推断</td>
+<td><a href="/posts/typescript/typescript-interview/#sec-2">TS 提纲 · 二</a></td>
+</tr>
+<tr>
+<td>类型系统原理</td>
+<td>结构类型</td>
+<td>收窄、拓宽、联合与交叉</td>
+<td>协变 / 逆变、分布式条件类型</td>
+<td><a href="/posts/typescript/typescript-type-system/">类型系统原理</a></td>
+</tr>
+<tr>
+<td>手写类型</td>
+<td>Partial / Pick / Record</td>
+<td>Omit、ReturnType、Awaited、事件名</td>
+<td>DeepReadonly、Paths、UnionToIntersection</td>
+<td><a href="/posts/typescript/typescript-handwritten-types/">手写类型 20 题</a></td>
+</tr>
+<tr>
+<td>收窄与运行时</td>
+<td><code>as</code> 和守卫的区别</td>
+<td><code>asserts</code>、zod</td>
+<td>前后端契约</td>
+<td><a href="/posts/typescript/typescript-interview/#sec-4">TS 提纲 · 四</a></td>
+</tr>
+<tr>
+<td>React + TS</td>
+<td>props、children</td>
+<td>泛型 Table、useRef</td>
+<td>团队规范、<code>as any</code> 评审</td>
+<td><a href="/posts/typescript/typescript-interview/#sec-5">TS 提纲 · 五</a></td>
+</tr>
+<tr>
+<td>工程化</td>
+<td><code>strict</code>、<code>@types</code></td>
+<td><code>.d.ts</code>、模块增强、<code>paths</code>、enum 替代</td>
+<td>ESM/CJS 发包、tsc 和 swc 分工、类型性能</td>
+<td><a href="/posts/typescript/typescript-engineering/">工程化</a></td>
+</tr>
+</tbody></table></div>
+<h2 id="学习与经验">学习与经验</h2>
+<ul>
+<li><a href="/posts/typescript/ts-js-deep-water/">TS/JS 深水区</a> · <a href="/posts/typescript/sleep-retry/">sleep 与重试</a></li>
+<li>前端整体组卷见 <a href="/posts/react/frontend-interview-map/">前端面试官地图</a></li>
+</ul>
+<h2 id="记录表">记录表</h2>
+<ul>
+<li><input disabled="" type="checkbox"> JS 基础不出错（初级线）</li>
+<li><input disabled="" type="checkbox"> 能用联合和泛型表达业务，会收窄（中级线）</li>
+<li><input disabled="" type="checkbox"> 讲得清规则和工程取舍，知道什么时候不该写复杂类型（高级线）</li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

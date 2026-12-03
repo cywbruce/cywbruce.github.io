@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/python" data-discover="true">python</a></p><h1>Python 如何快速掌握：路径与深水区</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>用已会的语言当模板横向迁移，比从头背语法快：</p>
+<pre><code class="language-text">语法 → list/dict/set → 函数式（闭包/装饰器）→ OOP → 异常
+     → 并发/异步 → CPython 原理
+</code></pre>
+<h2 id="对标-java-的深水区">对标 Java 的深水区</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Java</th>
+<th>Python</th>
+<th>要点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>HashMap</td>
+<td>dict</td>
+<td>CPython 开放寻址哈希表</td>
+</tr>
+<tr>
+<td>ArrayList</td>
+<td>list</td>
+<td>动态数组，扩容约 1.125 倍</td>
+</tr>
+<tr>
+<td>HashSet</td>
+<td>set</td>
+<td>基于 dict</td>
+</tr>
+<tr>
+<td>JVM</td>
+<td>CPython</td>
+<td><code>.pyc</code> 为字节码</td>
+</tr>
+<tr>
+<td>分代 GC</td>
+<td>引用计数 + 分代</td>
+<td>循环引用靠分代 GC</td>
+</tr>
+<tr>
+<td>线程池</td>
+<td>ThreadPoolExecutor</td>
+<td>先理解 GIL</td>
+</tr>
+<tr>
+<td>synchronized</td>
+<td>threading.Lock</td>
+<td>配合 GIL 理解「伪并行」</td>
+</tr>
+<tr>
+<td>JIT</td>
+<td>默认无；PyPy 有</td>
+<td>CPython 本身无 JIT</td>
+</tr>
+</tbody></table></div>
+<h2 id="必须啃透的四点">必须啃透的四点</h2>
+<h3 id="q1">1. GIL</h3>
+<p>多线程跑 <strong>CPU 密集</strong>往往不加速；<strong>IO 密集</strong>仍有用。要真并行算力，用 <code>multiprocessing</code> / 多进程，或把热点丢给原生扩展。</p>
+<h3 id="q2">2. 装饰器 = 高阶函数 + 闭包</h3>
+<pre><code class="language-python">def decorator(func):
+    def wrapper(*args, **kwargs):
+        print(&quot;before&quot;)
+        result = func(*args, **kwargs)
+        print(&quot;after&quot;)
+        return result
+    return wrapper
+</code></pre>
+<h3 id="q3">3. 迭代器 / 生成器</h3>
+<p>理解 <code>__iter__</code> / <code>__next__</code> 与 <code>yield</code>，这是惰性与流水线的基础。</p>
+<h3 id="q4">4. 描述符与元类</h3>
+<p><code>property</code> 底层是描述符协议；元类控制「类怎么被创建」——对标 Java 反射，但更偏「定义期钩子」。</p>
+<h2 id="验证手段">验证手段</h2>
+<pre><code class="language-python">import dis
+
+def add(a, b):
+    return a + b
+
+dis.dis(add)
+
+import gc
+print(gc.get_threshold())
+</code></pre>
+<p>书单优先：《流畅的 Python》；深挖可看 CPython <code>Objects/dictobject.c</code>。</p>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/java/gc-across-languages/">多语言 GC 对比</a>  </li>
+<li><a href="/posts/guides/language-mastery/">三语言掌握总览</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

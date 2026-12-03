@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/react" data-discover="true">react</a></p><h1>React Hook 与工具函数的区别（面试官版）</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>面试时很多人会背「Hook 以 <code>use</code> 开头」，却说不清它和普通工具函数的本质差异。本题用来筛：候选人是否真正理解 React 的状态与渲染模型。</p>
+<h2 id="一句话标准答案">一句话标准答案</h2>
+<p>工具函数负责<strong>计算和处理数据</strong>；Hook 负责<strong>把状态、副作用和生命周期接入 React 组件</strong>。<br>内部调用了 <code>useState</code> / <code>useEffect</code> / <code>useRef</code> 等，才是 Hook；只叫 <code>useXxx</code> 但仍是普通函数。</p>
+<h2 id="核心对比">核心对比（可直接当白板提纲）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>对比点</th>
+<th>React Hook / 自定义 Hook</th>
+<th>工具函数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>本质</td>
+<td>可调用其他 Hook 的特殊函数</td>
+<td>普通 JavaScript 函数</td>
+</tr>
+<tr>
+<td>状态</td>
+<td>可保存组件级状态，变更可触发重渲染</td>
+<td>本身不能驱动 React 更新</td>
+</tr>
+<tr>
+<td>生命周期</td>
+<td>可用 <code>useEffect</code> 绑定挂载 / 更新 / 卸载</td>
+<td>不自动关联组件生命周期</td>
+</tr>
+<tr>
+<td>副作用清理</td>
+<td>Effect 可返回 cleanup</td>
+<td>需手动清理（定时器、监听等）</td>
+</tr>
+<tr>
+<td>调用位置</td>
+<td>仅函数组件或自定义 Hook</td>
+<td>任意位置</td>
+</tr>
+<tr>
+<td>调用顺序</td>
+<td>必须稳定，不能放进 if / 循环 / 嵌套函数</td>
+<td>无此限制</td>
+</tr>
+<tr>
+<td>数据作用域</td>
+<td>状态绑定当前组件实例，彼此独立</td>
+<td>模块级变量会在调用者间共享</td>
+</tr>
+</tbody></table></div>
+<h2 id="三个必讲例子">三个必讲例子</h2>
+<h3 id="q1">1. 状态绑定：模块缓存 vs 组件独立状态</h3>
+<pre><code class="language-js">// 工具函数：模块级缓存，全局共享
+let cache = new Map()
+
+function getData(url) {
+  if (cache.has(url)) return cache.get(url)
+  const data = fetch(url)
+  cache.set(url, data)
+  return data
+}
+</code></pre>
+<pre><code class="language-js">// Hook：状态绑在组件实例上
+import { useRef } from &#39;react&#39;
+
+function useData(url) {
+  const cacheRef = useRef(new Map())
+  if (!cacheRef.current.has(url)) {
+    cacheRef.current.set(url, fetch(url))
+  }
+  return cacheRef.current.get(url)
+}
+</code></pre>
+<h3 id="q2">2. 能否驱动 UI 更新</h3>
+<p>普通函数改局部变量，组件不会重渲染；自定义 Hook 里 <code>setState</code> 才会触发更新。</p>
+<h3 id="q3">3. 副作用清理</h3>
+<p><code>listenResize(cb)</code> 容易泄漏；<code>useResize</code> 在 Effect cleanup 里 <code>removeEventListener</code>，卸载时由 React 执行。</p>
+<h2 id="选型口诀">选型口诀</h2>
+<ul>
+<li><strong>工具函数</strong>：格式化、校验、纯计算、防抖节流实现本身、与 UI 无关的请求封装  </li>
+<li><strong>Hook</strong>：请求与 loading、表单状态、事件监听、定时器、本地存储同步、需要重渲染的逻辑</li>
+</ul>
+<hr>
+<h2 id="面试怎么问">面试怎么问（按级别）</h2>
+<h3 id="初级">初级</h3>
+<p><strong>主问：</strong> Hook 和普通函数有什么区别？自定义 Hook 为什么要以 <code>use</code> 开头？</p>
+<p><strong>期望：</strong> 能说出 Hook 可调用其他 Hook、有调用规则；<code>use</code> 前缀是约定，便于 ESLint 检查规则。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>能在 <code>if</code> 里写 <code>useState</code> 吗？为什么？  </li>
+<li>工具函数里写 <code>useState</code> 会怎样？  </li>
+<li><code>formatDate</code> 要不要做成 Hook？</li>
+</ol>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li>Hook 能调用其他 Hook，把状态、副作用接入组件的渲染周期；普通函数做不到。<code>use</code> 前缀是约定，ESLint 靠它检查 Hooks 规则。</li>
+<li><strong>能不能在 <code>if</code> 里写 <code>useState</code>：</strong> 不能。React 按<strong>调用顺序</strong>把 state 对应到组件内部的链表，条件调用会让顺序错位。</li>
+<li><strong>工具函数里写 <code>useState</code>：</strong> 如果这个函数是在组件渲染时调用的，它实际上就成了一个没有 <code>use</code> 前缀的 Hook，lint 检查不到，非常容易出错；如果在事件处理或组件外调用，会直接报错（Invalid hook call）。</li>
+<li><strong><code>formatDate</code> 要不要做成 Hook：</strong> 不要。纯计算，不涉及状态，写成工具函数就行。</li>
+</ul>
+<p><strong>定级信号：</strong> 答出「规则 + 简单场景选型」即可过初级。</p>
+<h3 id="中级">中级</h3>
+<p><strong>主问：</strong> 什么时候写 Hook，什么时候写工具函数？如何设计一个 <code>useUser(userId)</code>？</p>
+<p><strong>期望：</strong> 能讲清「是否依赖 React 状态 / 副作用」；能写出 loading、依赖 <code>userId</code>、cleanup / 竞态意识。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>useUser</code> 里请求，组件快速切换 <code>userId</code>，如何避免旧请求覆盖新结果？  </li>
+<li>防抖是做成 <code>debounce(fn)</code> 还是 <code>useDebouncedValue</code>？两者如何组合？  </li>
+<li>自定义 Hook 返回 <code>[value, setValue]</code> 和返回对象，各有什么利弊？</li>
+</ol>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>判断标准：</strong> 是否需要 React 的状态、副作用或生命周期。需要就写 Hook，不需要就写工具函数。</li>
+<li><strong><code>useUser(userId)</code>：</strong></li>
+</ul>
+<pre><code class="language-ts">function useUser(userId: string) {
+  const [state, setState] = useState&lt;{ data?: User; loading: boolean; error?: Error }&gt;({ loading: true })
+  useEffect(() =&gt; {
+    const ac = new AbortController()
+    setState({ loading: true })
+    fetch(`/api/users/${userId}`, { signal: ac.signal })
+      .then(r =&gt; r.json())
+      .then(data =&gt; setState({ data, loading: false }))
+      .catch(e =&gt; { if (e.name !== &#39;AbortError&#39;) setState({ error: e, loading: false }) })
+    return () =&gt; ac.abort() // userId 变化或卸载时取消旧请求，避免竞态
+  }, [userId])
+  return state
+}
+</code></pre>
+<ul>
+<li><strong>防抖：</strong> <code>debounce(fn)</code> 是工具函数；<code>useDebouncedValue(value, ms)</code> 是 Hook，内部用 effect 加定时器。组合方式是在 Hook 里用 <code>useMemo</code> 包住 <code>debounce</code>，卸载时调用 <code>cancel()</code>。</li>
+<li><strong>返回数组还是对象：</strong> 返回数组 <code>[value, setValue]</code> 方便调用方自定义命名，适合只有一两个返回值的情况；返回对象字段名固定，方便扩展，适合返回值多的情况。</li>
+</ul>
+<p><strong>定级信号：</strong> 能讲竞态、依赖数组、返回值 API 设计 → 中级。</p>
+<h3 id="高级">高级</h3>
+<p><strong>主问：</strong> 团队里大量「伪 Hook」（名叫 <code>useX</code> 却没用任何 Hook）怎么治理？共享逻辑在「Hook / 工具函数 / Context / 状态库」之间如何切分？</p>
+<p><strong>期望：</strong> 谈规范、可测试性、边界：纯逻辑下沉为 utils；UI 状态进 Hook；跨树共享再上 Context / 外置 store。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>Hook 里放模块级单例（如全局 socket）有什么隐患？如何正确抽象？  </li>
+<li>自定义 Hook 导致「隐形重渲染」时你怎么排查？  </li>
+<li>和 Vue composable 对比，React Hook 的约束多在哪里？</li>
+</ol>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>治理「伪 Hook」：</strong> 用 lint 找出名字以 <code>use</code> 开头但内部没调用任何 Hook 的函数，改名成普通工具函数。代码评审时明确分层：纯逻辑放 <code>utils</code>；组件级的状态和副作用写成 Hook；跨组件树共享用 Context；全局、高频更新的状态放外部 store（Zustand、Redux 等）；服务端数据交给 React Query。</li>
+<li><strong>Hook 里放模块级单例（比如全局 socket）：</strong> 多个组件会共享同一个实例，生命周期不受组件控制，测试之间会互相污染，SSR 时还会在不同请求间泄漏数据。正确的抽象是做成一个服务对象，组件里用 Hook 订阅和退订，由引用计数决定什么时候断开连接。</li>
+<li><strong>排查「隐形重渲染」：</strong> 用 Profiler 的 &quot;why did this render&quot;，重点查 Hook 每次都返回新对象或新函数的情况；用 <code>useMemo</code> 稳定返回值，或者把状态拆细。</li>
+<li><strong>和 Vue composable 对比：</strong> Vue 的 <code>setup</code> 只执行一次，响应式自动追踪依赖，没有调用顺序限制，也没有过期闭包问题。React 的 Hook 每次渲染都会重新执行，要手动维护依赖数组，还要遵守调用顺序规则。</li>
+</ul>
+<p><strong>定级信号：</strong> 能从架构、可维护性、性能边界谈，而不是只背对比表 → 高级。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/typescript" data-discover="true">typescript</a></p><h1>TypeScript 工程化：tsconfig、声明文件、模块与编译链</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>工程化题筛的是：<strong>能不能让一个多人项目的类型系统长期可维护</strong>。光会写类型不够，还要能定配置、接好第三方库、搭好构建链。</p>
+<hr>
+<h2 id="sec-1">一、tsconfig 关键选项</h2>
+<h3 id="q1">1. strict 与关键严格选项（初级）</h3>
+<p><strong>主问：</strong> <code>strict</code> 开了之后实际打开了哪些检查？老项目怎么渐进开启？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>作用</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>strict</code></td>
+<td>总开关，包含下面几项</td>
+<td>新项目必开</td>
+</tr>
+<tr>
+<td><code>strictNullChecks</code></td>
+<td><code>null/undefined</code> 不能随便赋值</td>
+<td>核心，收益最大</td>
+</tr>
+<tr>
+<td><code>noImplicitAny</code></td>
+<td>禁止隐式 <code>any</code></td>
+<td>开</td>
+</tr>
+<tr>
+<td><code>strictFunctionTypes</code></td>
+<td>函数参数逆变检查（方法简写除外）</td>
+<td>开</td>
+</tr>
+<tr>
+<td><code>useUnknownInCatchVariables</code></td>
+<td><code>catch (e)</code> 里的 <code>e</code> 是 <code>unknown</code></td>
+<td>开</td>
+</tr>
+<tr>
+<td><code>noUncheckedIndexedAccess</code></td>
+<td><code>arr[i]</code>、<code>obj[key]</code> 带 <code>| undefined</code></td>
+<td>强烈推荐，能防越界</td>
+</tr>
+<tr>
+<td><code>exactOptionalPropertyTypes</code></td>
+<td><code>a?: string</code> 不允许显式赋 <code>undefined</code></td>
+<td>库作者考虑开</td>
+</tr>
+<tr>
+<td><code>noImplicitOverride</code></td>
+<td>子类覆盖必须写 <code>override</code></td>
+<td>有 class 继承时开</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：</strong> 老项目怎么渐进开 <code>strict</code>？
+<strong>答：</strong> 先开 <code>strict</code>，再用 <code>// @ts-expect-error</code> 或按目录 <code>include</code> 分批推进；也可以用 <code>typescript-strict-plugin</code> 让新文件强制严格；在 CI 里记录错误数，只允许下降。<strong>不要</strong>为了消灭报错就全局关掉检查。</p>
+<h3 id="q2">2. module / moduleResolution 怎么选？（中级）</h3>
+<p><strong>主问：</strong> Vite 前端、Node ESM 发包、老 CJS 项目，<code>module</code> 和 <code>moduleResolution</code> 分别怎么配？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th><code>module</code></th>
+<th><code>moduleResolution</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Vite / webpack 前端应用</td>
+<td><code>ESNext</code></td>
+<td><code>bundler</code></td>
+</tr>
+<tr>
+<td>Node 纯 ESM / 发布 npm 包</td>
+<td><code>NodeNext</code></td>
+<td><code>NodeNext</code></td>
+</tr>
+<tr>
+<td>老 CJS Node 项目</td>
+<td><code>CommonJS</code></td>
+<td><code>node10</code>（旧称 <code>node</code>）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><code>bundler</code>：允许省略扩展名，支持 <code>package.json</code> 的 <code>exports</code>，适合有打包器的场景。</li>
+<li><code>NodeNext</code>：严格遵守 Node 规则，ESM 里导入必须写 <code>.js</code> 扩展名（即使源文件是 <code>.ts</code>），并按 <code>package.json</code> 的 <code>&quot;type&quot;</code> 判断文件是 ESM 还是 CJS。</li>
+</ul>
+<h3 id="q3">3. paths 配了但运行时报找不到模块（中级）</h3>
+<p><strong>主问：</strong> 配了 <code>paths</code> / <code>baseUrl</code>，类型检查通过，运行时却报找不到模块，为什么？怎么修？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>isolatedModules</code></td>
+<td>保证每个文件能单独转译。swc、esbuild、babel 需要它；会禁止跨文件的 <code>const enum</code>，要求类型导出写成 <code>export type</code></td>
+</tr>
+<tr>
+<td><code>verbatimModuleSyntax</code></td>
+<td>（TS 5）原样保留 <code>import type</code>，替代旧的 <code>importsNotUsedAsValues</code></td>
+</tr>
+<tr>
+<td><code>noEmit</code></td>
+<td>只做检查不产出 JS，由打包器负责转译</td>
+</tr>
+<tr>
+<td><code>skipLibCheck</code></td>
+<td>跳过 <code>.d.ts</code> 检查，能大幅提速，几乎都开</td>
+</tr>
+<tr>
+<td><code>esModuleInterop</code></td>
+<td>允许 <code>import x from &#39;cjs-lib&#39;</code></td>
+</tr>
+<tr>
+<td><code>paths</code> / <code>baseUrl</code></td>
+<td>路径别名。<strong>只影响类型解析</strong>，运行时还要打包器或 <code>tsconfig-paths</code> 配合</td>
+</tr>
+</tbody></table></div>
+<p><strong>答：</strong> <code>tsc</code> 不会改写 import 路径。别名需要在 Vite（<code>resolve.alias</code>）或 Node（<code>tsconfig-paths</code>、子路径 <code>imports</code>）里再配一遍。</p>
+<hr>
+<h2 id="sec-2">二、声明文件 <code>.d.ts</code></h2>
+<h3 id="q4">4. @types 与 declare module（初级）</h3>
+<p><strong>主问：</strong> 第三方库没有类型时，类型从哪里来？<code>@types/xxx</code> 和自己写 <code>declare module</code> 怎么选？</p>
+<pre><code class="language-text">库自带 types（package.json &quot;types&quot; / &quot;exports&quot;.types）
+  → DefinitelyTyped：@types/xxx
+  → 自己写 declare module
+</code></pre>
+<pre><code class="language-ts">// global.d.ts —— 无类型的第三方模块兜底
+declare module &#39;legacy-lib&#39; {
+  export function foo(x: string): number
+}
+
+// 非 TS 资源
+declare module &#39;*.svg&#39; {
+  const src: string
+  export default src
+}
+
+// 全局变量（如注入的配置）
+declare global {
+  interface Window {
+    __APP_CONFIG__: { apiBase: string }
+  }
+}
+export {} // 让文件成为模块，declare global 才生效
+</code></pre>
+<h3 id="q5">5. 模块增强 Module Augmentation（中级）</h3>
+<p><strong>主问：</strong> 如何给第三方库（如 axios config）补字段，而不去 fork？和「声明新模块」有什么区别？</p>
+<pre><code class="language-ts">// 给 axios 的 config 加自定义字段
+import &#39;axios&#39;
+declare module &#39;axios&#39; {
+  interface AxiosRequestConfig {
+    skipAuth?: boolean
+  }
+}
+</code></pre>
+<p>依赖的是 <strong>interface 声明合并</strong>。这也是「对外扩展点用 <code>interface</code>」的主要原因。</p>
+<pre><code class="language-ts">/// &lt;reference types=&quot;vite/client&quot; /&gt;
+interface ImportMetaEnv {
+  readonly VITE_API_BASE: string
+}
+</code></pre>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>declare module</code> 写在有顶层 <code>import</code> 的文件里，和写在没有 import 的文件里有什么区别？（前者是<strong>增强</strong>已有模块，后者是<strong>声明</strong>一个新模块）</li>
+<li><code>@types/xxx</code> 和库版本不一致怎么办？（锁定版本；用 <code>patch-package</code> 或本地增强兜底；推动上游自带类型）</li>
+</ol>
+<hr>
+<h2 id="sec-3">三、ESM 与 CJS 互操作</h2>
+<h3 id="q6">6. ESM / CJS 发包与双包风险（高级）</h3>
+<p><strong>主问：</strong> 发布一个同时支持 ESM 和 CJS 的包，<code>exports</code> 怎么写？什么是双包风险？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>点</th>
+<th>ESM</th>
+<th>CJS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>语法</td>
+<td><code>import / export</code></td>
+<td><code>require / module.exports</code></td>
+</tr>
+<tr>
+<td>加载</td>
+<td>静态、异步，可 tree-shake</td>
+<td>动态、同步</td>
+</tr>
+<tr>
+<td>顶层 <code>await</code></td>
+<td>支持</td>
+<td>不支持</td>
+</tr>
+<tr>
+<td><code>this</code> 顶层</td>
+<td><code>undefined</code></td>
+<td><code>module.exports</code></td>
+</tr>
+<tr>
+<td><code>__dirname</code></td>
+<td>没有，用 <code>import.meta.url</code></td>
+<td>有</td>
+</tr>
+</tbody></table></div>
+<p><strong>坑：</strong></p>
+<ul>
+<li>ESM 可以 <code>import</code> CJS（得到 default）；CJS 不能直接 <code>require</code> ESM（Node 22 以后逐步支持 <code>require(esm)</code>，以前只能用动态 <code>import()</code>）。</li>
+<li><strong>双包风险</strong>：同一个库的 ESM 和 CJS 两份都被加载，导致单例状态不一致。</li>
+<li>发包时用 <code>exports</code> 条件导出：</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;module&quot;,
+  &quot;exports&quot;: {
+    &quot;.&quot;: {
+      &quot;types&quot;: &quot;./dist/index.d.ts&quot;,
+      &quot;import&quot;: &quot;./dist/index.js&quot;,
+      &quot;require&quot;: &quot;./dist/index.cjs&quot;
+    }
+  }
+}
+</code></pre>
+<p><code>types</code> 条件要放在<strong>最前面</strong>。发包前可以用 <code>arethetypeswrong</code>（attw）检查。</p>
+<hr>
+<h2 id="sec-4">四、编译链：谁检查，谁转译</h2>
+<h3 id="q7">7. tsc 与 swc / esbuild 怎么分工？（高级）</h3>
+<p><strong>主问：</strong> 为什么生产构建常用 esbuild/swc 转译，另开 <code>tsc --noEmit</code> 做检查？<code>const enum</code> 和装饰器元数据为什么容易踩坑？</p>
+<pre><code class="language-text">tsc            ：类型检查 + 转译 + 产出 .d.ts（慢，但唯一完整的检查器）
+swc / esbuild  ：只擦除类型、转译（很快，不做类型检查）
+babel          ：@babel/preset-typescript，同样只擦除类型
+</code></pre>
+<p><strong>主流做法：</strong> 打包器（Vite 用 esbuild，Next 用 swc）负责转译，<code>tsc --noEmit</code> 单独跑类型检查（CI 加编辑器）。产出声明文件用 <code>tsc --emitDeclarationOnly</code>，或者 <code>tsup</code>、<code>rollup-plugin-dts</code>。</p>
+<p><strong>本站就是这样：</strong> <code>vite build</code> 只负责转译，类型检查需要单独执行 <code>tsc --noEmit</code>（或 <code>vue-tsc</code> / <code>tsc -b</code>）。</p>
+<p><strong>追问：</strong> 为什么 esbuild 不支持 <code>const enum</code> 跨文件内联，也不支持装饰器元数据（<code>emitDecoratorMetadata</code>）？
+<strong>答：</strong> 两者都需要<strong>跨文件的类型信息</strong>，而单文件转译器没有。所以要开 <code>isolatedModules</code>，在写代码阶段就把这类用法拦下来。</p>
+<hr>
+<h2 id="sec-5">五、enum 的坑与替代</h2>
+<h3 id="q8">8. 为什么不推荐 enum？替代方案是什么？（中级）</h3>
+<p><strong>主问：</strong> 数字 <code>enum</code> / <code>const enum</code> 有哪些坑？团队更推荐什么写法？</p>
+<pre><code class="language-ts">enum Color { Red, Green }     // 产出运行时对象，数字枚举有反向映射 Color[0] === &#39;Red&#39;
+const enum Dir { Up, Down }   // 内联常量，但和 isolatedModules 冲突
+</code></pre>
+<p><strong>问题：</strong> 数字枚举能接受任意 <code>number</code>（较新版本已收紧）、有运行时代码体积、<code>const enum</code> 发包有坑、不能被 Node 的类型擦除模式（<code>--experimental-strip-types</code>）直接执行。</p>
+<p><strong>推荐替代：</strong></p>
+<pre><code class="language-ts">const Color = { Red: &#39;red&#39;, Green: &#39;green&#39; } as const
+type Color = (typeof Color)[keyof typeof Color] // &#39;red&#39; | &#39;green&#39;
+</code></pre>
+<hr>
+<h2 id="sec-6">六、Monorepo 与项目引用</h2>
+<h3 id="q9">9. Monorepo 里如何共享 TS 与 UI 包类型？（高级）</h3>
+<p><strong>主问：</strong> Project References、共享 <code>tsconfig.base</code>、UI 包的 <code>peerDependencies</code> / <code>exports.types</code> 你会怎么定？</p>
+<ul>
+<li><strong>Project References</strong>：<code>composite: true</code> 加上 <code>references: [{ path: &#39;../pkg&#39; }]</code>，再用 <code>tsc -b</code> 做增量构建。适合大仓按包拆分检查。</li>
+<li>共享 <code>tsconfig.base.json</code>，各个包通过 <code>extends</code> 继承。</li>
+<li>共享 UI 包：<code>react</code> 放进 <code>peerDependencies</code>，避免出现两份 React 导致 Hooks 报错；类型入口通过 <code>exports.types</code> 暴露。</li>
+<li>内部包有两种方案：<ul>
+<li>「源码直连」：<code>exports</code> 指向 <code>.ts</code>，由打包器编译。开发体验好，但要求消费方能编译 TS。</li>
+<li>「构建产物」：发布前先编出 <code>dist</code>。更规范，但开发时要 watch。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="sec-7">七、类型检查性能排查</h2>
+<h3 id="q10">10. 类型检查变慢怎么排查？（高级）</h3>
+<p><strong>主问：</strong> <code>tsc</code> 变慢时你怎么定位？常见元凶和优化手段有哪些？</p>
+<pre><code class="language-bash">tsc --noEmit --extendedDiagnostics   # 看检查耗时、实例化次数、内存
+tsc --noEmit --generateTrace trace   # 生成 trace，配合 @typescript/analyze-trace
+</code></pre>
+<p><strong>常见元凶：</strong></p>
+<ul>
+<li>巨大的联合类型（上千成员）和它们之间的交叉</li>
+<li>深递归的条件类型（比如 <code>Paths&lt;T&gt;</code> 作用在大对象上）</li>
+<li>复杂泛型被反复推断（把中间结果抽成具名 <code>type</code>，结果可以被缓存）</li>
+<li><code>include</code> 范围太大，把 <code>node_modules</code> 或产物目录也扫了进来</li>
+</ul>
+<p><strong>优化：</strong> 显式标注函数返回类型；用 <code>interface extends</code> 代替大型交叉 <code>&amp;</code>（interface 的关系会被缓存）；开 <code>skipLibCheck</code> 和 <code>incremental</code>。</p>
+<hr>
+<h2 id="sec-8">八、类型测试与质量门禁</h2>
+<h3 id="q11">11. 如何给类型写测试、管住 any？（中级～高级）</h3>
+<p><strong>主问：</strong> 你会怎么给工具类型 / 公共 API 做类型测试？<code>@ts-expect-error</code> 和 <code>@ts-ignore</code> 怎么选？CI 里跑什么？</p>
+<pre><code class="language-ts">import { expectTypeOf } from &#39;vitest&#39;
+expectTypeOf(prop({ a: 1 }, &#39;a&#39;)).toEqualTypeOf&lt;number&gt;()
+
+// @ts-expect-error —— 断言「这里必须报错」，如果不报错，这行本身会报错
+prop({ a: 1 }, &#39;b&#39;)
+</code></pre>
+<ul>
+<li>用 <code>@ts-expect-error</code>，不要用 <code>@ts-ignore</code>（后者在不再需要时也不会提醒）。</li>
+<li>ESLint 加 <code>@typescript-eslint/no-explicit-any</code>、<code>no-floating-promises</code>（需要类型信息）、<code>consistent-type-imports</code>。</li>
+<li>CI 流程：<code>tsc --noEmit</code> → <code>eslint</code> → 单测（含类型测试）。</li>
+</ul>
+<hr>
+<h2 id="面试官速查">面试官速查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>主问</th>
+<th>过线标准</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td><code>strict</code> 有什么用？<code>@types</code> 是什么？</td>
+<td>知道严格模式、会装类型包</td>
+</tr>
+<tr>
+<td>中级</td>
+<td><code>.d.ts</code> 与模块增强、<code>paths</code> 运行时问题、enum 替代方案</td>
+<td>能独立接入无类型库</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>ESM/CJS 发包、tsc 与 swc 分工、monorepo、类型性能</td>
+<td>能定团队规范，并能排查构建和类型问题</td>
+</tr>
+</tbody></table></div>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/typescript/typescript-interview/">TypeScript 面试提纲</a></li>
+<li><a href="/posts/typescript/typescript-handwritten-types/">手写工具类型 20 题</a></li>
+<li><a href="/posts/typescript/ts-js-deep-water/">TS/JS 深水区</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

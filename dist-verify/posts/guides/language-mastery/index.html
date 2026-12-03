@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/guides" data-discover="true">guides</a></p><h1>如何高效掌握一门语言：Java / Python / TypeScript</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>语法相似度可以很高，<strong>运行时哲学</strong>完全不同。用同一套层次去挖，迁移最快。</p>
+<h2 id="五层框架">五层框架（语言无关）</h2>
+<pre><code class="language-text">语法层 → 数据结构层 → 运行时/执行引擎 → 并发模型 → 工程化生态
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层次</th>
+<th>核心问题</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>语法</td>
+<td>怎么写</td>
+<td>if / for / class</td>
+</tr>
+<tr>
+<td>数据结构</td>
+<td>内置结构怎么实现</td>
+<td>HashMap / dict / Map</td>
+</tr>
+<tr>
+<td>运行时</td>
+<td>代码怎么被执行</td>
+<td>JVM / CPython / V8</td>
+</tr>
+<tr>
+<td>并发</td>
+<td>怎么处理并发</td>
+<td>线程池 / GIL / 事件循环</td>
+</tr>
+<tr>
+<td>工程化</td>
+<td>怎么做大项目</td>
+<td>Maven / pip / npm</td>
+</tr>
+</tbody></table></div>
+<h2 id="高效四板斧">高效四板斧</h2>
+<ol>
+<li><strong>自底向上验证</strong>：写代码 → 猜行为 → 工具验证 → 对源码  </li>
+<li><strong>对标学习</strong>：用已掌握语言当模板横向类比  </li>
+<li><strong>看字节码 / 运行时</strong>：<code>javap</code> / <code>dis.dis</code> / DevTools  </li>
+<li><strong>刻意练深水区</strong>：并发、内存、类型系统专项突破</li>
+</ol>
+<h2 id="三语言深水区对照">三语言深水区对照</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Java</th>
+<th>Python</th>
+<th>TypeScript/JS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>执行</td>
+<td>字节码 + JVM JIT</td>
+<td>CPython 解释字节码</td>
+<td>编译擦除后 V8 JIT</td>
+</tr>
+<tr>
+<td>并发</td>
+<td>多线程真并行</td>
+<td>多线程受 GIL 限制</td>
+<td>单线程 + 事件循环</td>
+</tr>
+<tr>
+<td>类型</td>
+<td>静态强类型</td>
+<td>动态强类型</td>
+<td>编译期静态 + 运行时动态</td>
+</tr>
+<tr>
+<td>内存</td>
+<td>JVM 分代 GC</td>
+<td>引用计数 + 分代</td>
+<td>V8 分代 GC</td>
+</tr>
+<tr>
+<td>独有深水区</td>
+<td>JVM、JUC</td>
+<td>GIL、元类、装饰器</td>
+<td>事件循环、原型链、类型体操</td>
+</tr>
+</tbody></table></div>
+<p>概念映射：</p>
+<pre><code class="language-text">HashMap     → dict        → Map
+线程池      → GIL + 协程   → 事件循环
+JVM         → CPython     → V8
+synchronized → Lock(+GIL) → 通常不需要（单线程）
+</code></pre>
+<h2 id="专题文章">专题文章（按目录放好了）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>语言 / 主题</th>
+<th>文章</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Java</td>
+<td><a href="/posts/java/java-deep-water/">Java 深水区</a></td>
+</tr>
+<tr>
+<td>Python</td>
+<td><a href="/posts/python/python-deep-water/">Python 深水区</a></td>
+</tr>
+<tr>
+<td>TS/JS</td>
+<td><a href="/posts/typescript/ts-js-deep-water/">TS/JS 深水区</a></td>
+</tr>
+<tr>
+<td>GC 横向</td>
+<td><a href="/posts/java/gc-across-languages/">多语言 GC</a></td>
+</tr>
+<tr>
+<td>TS 实操</td>
+<td><a href="/posts/typescript/sleep-retry/">sleep 与重试</a></td>
+</tr>
+</tbody></table></div>
+<h2 id="刻意练习">刻意练习</h2>
+<ol>
+<li>手写简化版 HashMap / dict / Map，搞懂冲突  </li>
+<li>手写微型线程池或协程调度直觉  </li>
+<li>读一次 GC 日志或 <code>gc.get_threshold()</code>  </li>
+<li>对异步代码「先猜输出，再跑验证」</li>
+</ol>
+<h2 id="一句话">一句话</h2>
+<ul>
+<li><strong>Java</strong>：重量级但安全，JVM 托管一切  </li>
+<li><strong>Python</strong>：简洁，但要懂 GIL 枷锁  </li>
+<li><strong>JavaScript</strong>：单线程，用异步化解等待</li>
+</ul>
+<p>理解这个差异，比背完语法更接近「精通」。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

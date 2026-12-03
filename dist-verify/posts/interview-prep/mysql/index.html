@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>MySQL 面试题库：原理 + 主从搭建 + 场景设计 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 MySQL 8.0 + InnoDB 为准。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、索引</h2>
+<h3 id="q1">1. InnoDB 为什么用 B+ 树做索引？</h3>
+<p><strong>主问：</strong> InnoDB 为什么用 B+ 树做索引？
+<strong>答</strong>：</p>
+<ul>
+<li>磁盘 IO 是瓶颈，B+ 树矮胖：非叶子节点只存键和指针，一个 16KB 页能放上千个键，3 层就能存约 2000 万行（1170 × 1170 × 16），一次查询最多 3 次 IO（根节点常驻内存，通常 1~2 次）。</li>
+<li>数据只在叶子节点，叶子节点之间双向链表相连，范围查询和排序只需顺序遍历。</li>
+<li><strong>追问：为什么不用 B 树？</strong> B 树非叶子节点也存数据，一页放的键少，树更高；范围查询要中序遍历回溯。</li>
+<li><strong>追问：为什么不用哈希？</strong> 哈希只支持等值查询，不支持范围、排序、最左前缀。InnoDB 有&quot;自适应哈希索引&quot;，自动对热点页建哈希，用户不能手动建。</li>
+<li><strong>追问：为什么不用红黑树 / 跳表？</strong> 二叉树太高，IO 次数多；跳表层数也高、节点分散不利于按页读取。Redis 在内存里所以选跳表。</li>
+</ul>
+<h3 id="q2">2. 聚簇索引和二级索引？回表、覆盖索引？</h3>
+<p><strong>主问：</strong> 聚簇索引和二级索引？回表、覆盖索引？
+<strong>答</strong>：</p>
+<ul>
+<li><strong>聚簇索引</strong>：主键索引的叶子节点存整行数据，一张表只有一个。没有主键就用第一个非空唯一索引，再没有就用隐藏的 6 字节 row_id。</li>
+<li><strong>二级索引</strong>：叶子节点存索引列 + 主键值。</li>
+<li><strong>回表</strong>：通过二级索引查到主键，再去聚簇索引取整行。</li>
+<li><strong>覆盖索引</strong>：查询的列都在二级索引里，不需要回表（Extra 显示 <code>Using index</code>）。</li>
+<li><strong>追问：主键为什么推荐自增？</strong> 顺序插入只在最右页追加，不会页分裂；UUID 随机插入导致频繁页分裂、空间碎片、写放大。而且二级索引都存主键，主键越短越省空间。</li>
+<li><strong>追问：分布式场景用什么主键？</strong> 雪花算法（趋势递增的 long），既全局唯一又基本有序。</li>
+<li><strong>追问：索引下推（ICP）？</strong> 5.6 引入。联合索引 <code>(name, age)</code> 查 <code>name LIKE &#39;张%&#39; AND age = 20</code>，没有 ICP 时按 name 匹配后逐条回表再判断 age；有 ICP 时在存储引擎层先用索引里的 age 过滤，减少回表（Extra：<code>Using index condition</code>）。</li>
+</ul>
+<h3 id="q3">3. 联合索引最左前缀原则？</h3>
+<p><strong>主问：</strong> 联合索引最左前缀原则？
+<strong>答</strong>：联合索引 <code>(a, b, c)</code> 先按 a 排序，a 相同按 b，再按 c。所以必须从最左列开始用：<code>a</code>、<code>a,b</code>、<code>a,b,c</code> 能用；<code>b</code>、<code>b,c</code> 不能用（8.0.13 起有 Skip Scan，a 区分度低时可以跳跃扫描，但不要依赖）。</p>
+<ul>
+<li><strong>追问：<code>a = 1 AND b &gt; 2 AND c = 3</code> 能用到几列？</strong> a、b 能用；b 是范围查询，之后的 c 在 b 的范围内无序，不能用于定位（但可以被索引下推过滤）。<code>&gt;=</code>、<code>BETWEEN</code>、<code>LIKE &#39;x%&#39;</code> 遇到等值边界时 8.0 也能部分利用。</li>
+<li><strong>追问：<code>WHERE b = 1 AND a = 2</code> 能用吗？</strong> 能，优化器会调整顺序。</li>
+<li><strong>追问：联合索引列顺序怎么排？</strong> 等值查询的列在前、范围在后；区分度高的在前；考虑排序和分组（<code>ORDER BY</code> 列放在等值列之后可以避免 filesort）。</li>
+</ul>
+<h3 id="q4">4. 索引失效的场景？</h3>
+<p><strong>主问：</strong> 索引失效的场景？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>例子</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>对索引列用函数或运算</td>
+<td><code>WHERE DATE(create_time) = &#39;2026-11-28&#39;</code></td>
+<td>改成范围 <code>&gt;= &#39;2026-11-28&#39; AND &lt; &#39;2026-11-29&#39;</code></td>
+</tr>
+<tr>
+<td>隐式类型转换</td>
+<td><code>phone</code> 是 varchar，<code>WHERE phone = 138xxx</code></td>
+<td>字符串和数字比较时会把字符串转数字，相当于用了函数</td>
+</tr>
+<tr>
+<td>左模糊</td>
+<td><code>LIKE &#39;%abc&#39;</code></td>
+<td>B+ 树按前缀有序</td>
+</tr>
+<tr>
+<td>不满足最左前缀</td>
+<td>联合索引 <code>(a,b)</code> 只查 b</td>
+<td></td>
+</tr>
+<tr>
+<td>OR 一边没索引</td>
+<td><code>a = 1 OR d = 2</code></td>
+<td>要么全表，要么 index merge</td>
+</tr>
+<tr>
+<td>字符集不同的关联</td>
+<td>utf8 和 utf8mb4 表 join</td>
+<td>隐式转换</td>
+</tr>
+<tr>
+<td>优化器认为全表更快</td>
+<td>区分度低、回表量大（一般超过约 20~30%）</td>
+<td>基于成本</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：<code>!=</code>、<code>IS NULL</code>、<code>NOT IN</code> 一定失效吗？</strong> 不一定，取决于成本估算，<code>IS NULL</code> 通常可以用索引。</li>
+<li><strong>追问：怎么确认？</strong> <code>EXPLAIN</code> 看 <code>type</code>（const &gt; eq_ref &gt; ref &gt; range &gt; index &gt; ALL）、<code>key</code>、<code>rows</code>、<code>Extra</code>（Using filesort、Using temporary 要优化）；8.0 用 <code>EXPLAIN ANALYZE</code> 看实际执行耗时；<code>optimizer_trace</code> 看为什么选这个索引。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、事务与锁</h2>
+<h3 id="q5">5. 事务的 ACID 是怎么实现的？</h3>
+<p><strong>主问：</strong> 事务的 ACID 是怎么实现的？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>特性</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>原子性</td>
+<td>undo log：记录反向操作，回滚时用</td>
+</tr>
+<tr>
+<td>持久性</td>
+<td>redo log：WAL，先写日志再写数据页，崩溃后重放</td>
+</tr>
+<tr>
+<td>隔离性</td>
+<td>MVCC + 锁</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>由上面三者共同保证，加上约束</td>
+</tr>
+</tbody></table></div>
+<h3 id="q6">6. redo log、undo log、binlog 区别？两阶段提交？</h3>
+<p><strong>主问：</strong> redo log、undo log、binlog 区别？两阶段提交？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>redo log</th>
+<th>undo log</th>
+<th>binlog</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>层级</td>
+<td>InnoDB 引擎</td>
+<td>InnoDB 引擎</td>
+<td>Server 层，所有引擎</td>
+</tr>
+<tr>
+<td>内容</td>
+<td>物理日志（某页某偏移改成什么）</td>
+<td>逻辑日志（反向操作）</td>
+<td>逻辑日志（SQL 或行变更）</td>
+</tr>
+<tr>
+<td>写法</td>
+<td>循环写，固定大小</td>
+<td>随事务产生</td>
+<td>追加写</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>崩溃恢复</td>
+<td>回滚、MVCC</td>
+<td>主从复制、数据恢复</td>
+</tr>
+</tbody></table></div>
+<p><strong>两阶段提交</strong>：</p>
+<ol>
+<li>写 redo log，状态 prepare；</li>
+<li>写 binlog；</li>
+<li>redo log 改为 commit。</li>
+</ol>
+<p>崩溃恢复时：redo 是 commit 直接提交；redo 是 prepare 就看 binlog 是否完整，完整则提交、不完整则回滚。保证 redo 和 binlog 一致，否则主从数据会不一致。</p>
+<ul>
+<li><strong>追问：<code>innodb_flush_log_at_trx_commit</code> 和 <code>sync_binlog</code>？</strong> 双 1 配置最安全：每次提交都 fsync redo 和 binlog。<code>flush_log_at_trx_commit=2</code> 写 OS 缓存，每秒刷盘，MySQL 崩溃不丢、操作系统崩溃丢 1 秒。</li>
+<li><strong>追问：为什么有了 redo 还要写数据页？</strong> redo 是循环写，空间有限；checkpoint 推进前脏页必须刷到磁盘。</li>
+<li><strong>追问：WAL 为什么快？</strong> 日志顺序写，数据页随机写；先写日志、数据页由后台慢慢刷。</li>
+<li><strong>追问：双写缓冲（doublewrite）解决什么？</strong> 16KB 页写到一半崩溃（部分写），redo 无法在损坏的页上重放，所以先把页写到双写区再写数据文件。</li>
+</ul>
+<h3 id="q7">7. 隔离级别和 MVCC？</h3>
+<p><strong>主问：</strong> 隔离级别和 MVCC？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>隔离级别</th>
+<th>脏读</th>
+<th>不可重复读</th>
+<th>幻读</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>读未提交</td>
+<td>有</td>
+<td>有</td>
+<td>有</td>
+</tr>
+<tr>
+<td>读已提交 RC</td>
+<td>无</td>
+<td>有</td>
+<td>有</td>
+</tr>
+<tr>
+<td>可重复读 RR（默认）</td>
+<td>无</td>
+<td>无</td>
+<td>快照读无，当前读靠间隙锁</td>
+</tr>
+<tr>
+<td>串行化</td>
+<td>无</td>
+<td>无</td>
+<td>无</td>
+</tr>
+</tbody></table></div>
+<p><strong>MVCC 原理</strong>：</p>
+<ul>
+<li>每行有隐藏列 <code>trx_id</code>（最后修改的事务 ID）和 <code>roll_pointer</code>（指向 undo log 中的旧版本），旧版本串成版本链。</li>
+<li><strong>ReadView</strong>：<code>m_ids</code>（创建时活跃的事务）、<code>min_trx_id</code>、<code>max_trx_id</code>（下一个要分配的 ID）、<code>creator_trx_id</code>。</li>
+<li>可见性判断：<code>trx_id &lt; min_trx_id</code> 可见；<code>&gt;= max_trx_id</code> 不可见；在 m_ids 中不可见（未提交），否则可见；不可见就沿版本链往前找。</li>
+<li><strong>RC 和 RR 的区别</strong>：RC 每次 SELECT 生成新 ReadView；RR 只在事务第一次 SELECT 时生成，后面复用。</li>
+<li><strong>追问：RR 能完全解决幻读吗？</strong> 不能完全。快照读靠 MVCC 不会幻读；当前读（<code>SELECT ... FOR UPDATE</code>、UPDATE）靠临键锁。但&quot;先快照读、再 UPDATE 了别的事务新插入的行、再快照读&quot;会看到新行（因为 UPDATE 后那行的 trx_id 变成自己的）。</li>
+<li><strong>追问：为什么很多公司用 RC？</strong> 并发更高（没有间隙锁、死锁少），binlog 用 row 格式就不会有主从不一致问题；不可重复读在多数业务里可以接受。</li>
+</ul>
+<h3 id="q8">8. InnoDB 有哪些锁？</h3>
+<p><strong>主问：</strong> InnoDB 有哪些锁？</p>
+<ul>
+<li><strong>行锁</strong>：记录锁（Record）、间隙锁（Gap，锁区间不含记录，防插入）、临键锁（Next-Key = 记录 + 前面的间隙，RR 下默认加锁单位）。</li>
+<li><strong>表级</strong>：意向锁（IS/IX，快速判断表里有没有行锁）、自增锁、元数据锁 MDL。</li>
+<li><strong>加锁规则（RR）</strong>：唯一索引等值查询命中记录 → 退化成记录锁；未命中 → 间隙锁；非唯一索引 → 临键锁 + 间隙锁；<strong>没有走索引 → 全表所有记录加锁（相当于锁表）</strong>。</li>
+<li><strong>追问：行锁锁的是什么？</strong> 锁的是索引。所以 UPDATE 的 WHERE 条件没有索引，会锁全表，这是线上事故高发点。</li>
+<li><strong>追问：MDL 锁导致的事故？</strong> 有长事务或慢查询在读表时执行 <code>ALTER TABLE</code>，DDL 等待 MDL 写锁，后面所有对这张表的查询都被阻塞，表&quot;卡死&quot;。解决：DDL 前检查长事务，设置 <code>lock_wait_timeout</code>，用 gh-ost / pt-osc 或 8.0 的 Online DDL（<code>ALGORITHM=INSTANT</code> 加列）。</li>
+</ul>
+<h3 id="q9">9. 死锁怎么排查和避免？</h3>
+<p><strong>主问：</strong> 死锁怎么排查和避免？</p>
+<ul>
+<li><strong>排查</strong>：<code>SHOW ENGINE INNODB STATUS</code> 看 <code>LATEST DETECTED DEADLOCK</code>；开启 <code>innodb_print_all_deadlocks</code> 记录到错误日志。InnoDB 自动检测死锁，回滚代价小的事务。</li>
+<li><strong>典型例子</strong>：事务 A 按 1、2 顺序更新，B 按 2、1 顺序更新；或两个事务在同一个间隙加了间隙锁后都要插入（间隙锁之间不冲突，但插入意向锁和间隙锁冲突）。</li>
+<li><strong>避免</strong>：固定加锁顺序（按 ID 排序后批量更新）、缩小事务、走索引、降为 RC、业务重试。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、性能与架构</h2>
+<h3 id="q10">10. 慢 SQL 怎么优化？</h3>
+<p><strong>主问：</strong> 慢 SQL 怎么优化？</p>
+<ol>
+<li>开慢日志 <code>slow_query_log</code>、<code>long_query_time=1</code>，<code>pt-query-digest</code> 分析 Top SQL。</li>
+<li><code>EXPLAIN</code> 看执行计划，加合适索引、避免失效。</li>
+<li>SQL 改写：避免 <code>SELECT *</code>、大 IN 拆分、子查询改 join、<code>COUNT(*)</code>（走最小的二级索引）。</li>
+<li><strong>深分页</strong>：<code>LIMIT 1000000, 10</code> 要扫描 100 万行再丢弃。改成：<ul>
+<li>游标：<code>WHERE id &gt; 上次最大 id ORDER BY id LIMIT 10</code>；</li>
+<li>延迟关联：<code>SELECT t.* FROM t JOIN (SELECT id FROM t WHERE ... ORDER BY id LIMIT 1000000, 10) x USING(id)</code>（子查询走覆盖索引）。</li>
+</ul>
+</li>
+<li>表结构：大字段拆表、冷热分离、合适的字段类型。</li>
+<li>架构：读写分离、缓存、分库分表、ES 做复杂查询。</li>
+</ol>
+<h3 id="q11">11. COUNT(*)、COUNT(1)、COUNT(列) 区别？</h3>
+<p><strong>主问：</strong> COUNT(*)、COUNT(1)、COUNT(列) 区别？
+<code>COUNT(*)</code> 和 <code>COUNT(1)</code> 一样，统计行数，优化器选最小的索引；<code>COUNT(列)</code> 不统计 NULL。InnoDB 因为 MVCC 不同事务看到的行数不同，不能像 MyISAM 存总行数，大表 COUNT 慢，可以用 Redis 计数或汇总表。</p>
+<h3 id="q12">12. 主从复制原理？延迟怎么办？</h3>
+<p><strong>主问：</strong> 主从复制原理？延迟怎么办？
+<strong>原理</strong>：主库写 binlog → 从库 IO 线程拉取写入 relay log → SQL 线程重放（5.7+ 多线程并行复制，按组提交或 WRITESET 并行）。</p>
+<ul>
+<li><strong>复制方式</strong>：异步（默认，主库宕机可能丢）、半同步（至少一个从库收到 relay log 才返回，<code>after_sync</code> 无损）、组复制 MGR（Paxos，强一致）。</li>
+<li><strong>binlog 格式</strong>：statement（可能主从不一致，如 <code>NOW()</code>、<code>LIMIT</code> 无序）、row（记录行变更，安全，体积大）、mixed。推荐 row。</li>
+<li><strong>延迟原因</strong>：大事务（一次删除 100 万行）、从库配置低、从库有慢查询、单线程重放。</li>
+<li><strong>读写分离下延迟怎么处理？</strong><ul>
+<li>写后立刻读的请求强制走主库（比如注解或 ThreadLocal 标记）；</li>
+<li>写完记录 GTID，读从库前等 <code>WAIT_FOR_EXECUTED_GTID_SET</code>；</li>
+<li>关键业务读主库，非关键接受延迟；</li>
+<li>拆大事务、开并行复制。</li>
+</ul>
+</li>
+</ul>
+<h3 id="q13">13. 分库分表？</h3>
+<p><strong>主问：</strong> 分库分表？</p>
+<ul>
+<li><strong>什么时候分</strong>：单表 2000 万行左右（或 B+ 树超过 3 层、单表数据 &gt; 10GB）考虑分表；并发连接、写入瓶颈考虑分库。先考虑归档、读写分离、缓存。</li>
+<li><strong>垂直拆分</strong>：按业务拆库；大字段拆表。<strong>水平拆分</strong>：按分片键哈希或范围。</li>
+<li><strong>分片键选择</strong>：查询最多的维度，比如订单按 user_id（用户查自己订单一个库搞定）。</li>
+<li><strong>追问：按 user_id 分片，商家要查自己的订单？</strong> 异构一份按商家 ID 分片的数据（binlog 同步），或同步到 ES。</li>
+<li><strong>追问：用订单号查订单怎么知道在哪个库？</strong> 基因法：订单号中嵌入 user_id 的后几位（分片基因），按订单号也能算出分片。</li>
+<li><strong>追问：扩容？</strong> 一开始就按 2 的幂次分（比如 32 个表），扩容时一个库拆成两个只需迁移一半；或者一致性哈希；在线迁移：双写 → 全量迁移 → 校验 → 切读 → 停旧写。</li>
+<li><strong>追问：分库后的问题？</strong> 分布式事务、跨库 join（冗余字段 / 应用层组装）、全局 ID、分页排序（各库取 Top N 归并，深分页更慢）、全局唯一约束。</li>
+<li><strong>中间件</strong>：ShardingSphere-JDBC（客户端）、ShardingSphere-Proxy / MyCat（代理）。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、docker-compose 搭建一主两从（GTID + 半同步可选）</h2>
+<pre><code class="language-yaml"># docker-compose.yml
+x-mysql: &amp;mysql
+  image: mysql:8.0
+  environment:
+    MYSQL_ROOT_PASSWORD: root123
+    TZ: Asia/Shanghai
+  networks: [db]
+
+services:
+  mysql-master:
+    &lt;&lt;: *mysql
+    ports: [&quot;3306:3306&quot;]
+    command: &gt;
+      --server-id=1 --log-bin=mysql-bin --binlog-format=ROW
+      --gtid-mode=ON --enforce-gtid-consistency=ON
+      --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+    volumes: [&quot;./data/master:/var/lib/mysql&quot;, &quot;./init/master.sql:/docker-entrypoint-initdb.d/init.sql&quot;]
+  mysql-slave1:
+    &lt;&lt;: *mysql
+    ports: [&quot;3307:3306&quot;]
+    command: &gt;
+      --server-id=2 --log-bin=mysql-bin --binlog-format=ROW --relay-log=relay-bin
+      --gtid-mode=ON --enforce-gtid-consistency=ON --read-only=ON --super-read-only=ON
+      --replica-parallel-workers=4 --replica-preserve-commit-order=ON
+    volumes: [&quot;./data/slave1:/var/lib/mysql&quot;]
+    depends_on: [mysql-master]
+  mysql-slave2:
+    &lt;&lt;: *mysql
+    ports: [&quot;3308:3306&quot;]
+    command: &gt;
+      --server-id=3 --log-bin=mysql-bin --binlog-format=ROW --relay-log=relay-bin
+      --gtid-mode=ON --enforce-gtid-consistency=ON --read-only=ON --super-read-only=ON
+      --replica-parallel-workers=4 --replica-preserve-commit-order=ON
+    volumes: [&quot;./data/slave2:/var/lib/mysql&quot;]
+    depends_on: [mysql-master]
+
+networks:
+  db: {}
+</code></pre>
+<pre><code class="language-sql">-- init/master.sql：复制账号
+CREATE USER &#39;repl&#39;@&#39;%&#39; IDENTIFIED WITH mysql_native_password BY &#39;repl123&#39;;
+GRANT REPLICATION SLAVE ON *.* TO &#39;repl&#39;@&#39;%&#39;;
+CREATE DATABASE IF NOT EXISTS demo;
+</code></pre>
+<pre><code class="language-bash">docker compose up -d
+# 两个从库分别执行（GTID 自动定位，不用找 binlog 文件和位点）
+for s in mysql-slave1 mysql-slave2; do
+docker exec -i $(docker ps -qf name=$s) mysql -uroot -proot123 -e &quot;
+CHANGE REPLICATION SOURCE TO SOURCE_HOST=&#39;mysql-master&#39;, SOURCE_USER=&#39;repl&#39;, SOURCE_PASSWORD=&#39;repl123&#39;, SOURCE_AUTO_POSITION=1;
+START REPLICA;&quot;
+done
+
+docker exec -it $(docker ps -qf name=mysql-slave1) mysql -uroot -proot123 -e &quot;SHOW REPLICA STATUS\G&quot; \
+  | grep -E &quot;Replica_IO_Running|Replica_SQL_Running|Seconds_Behind_Source&quot;
+</code></pre>
+<ul>
+<li><strong>追问：开启半同步？</strong> 主库 <code>INSTALL PLUGIN rpl_semi_sync_source SONAME &#39;semisync_source.so&#39;; SET GLOBAL rpl_semi_sync_source_enabled=1;</code> 从库装 <code>semisync_replica</code> 并开启，重启 IO 线程。超时（<code>rpl_semi_sync_source_timeout</code>）会退化为异步。</li>
+<li><strong>追问：演示延迟？</strong> 在主库执行一个大事务（比如 <code>INSERT ... SELECT</code> 几百万行），观察 <code>Seconds_Behind_Source</code>。</li>
+<li><strong>追问：复制报错（主键冲突）停了？</strong> GTID 模式下注入空事务跳过：<code>SET GTID_NEXT=&#39;uuid:N&#39;; BEGIN; COMMIT; SET GTID_NEXT=&#39;AUTOMATIC&#39;; START REPLICA;</code>，之后用 pt-table-checksum 校验。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、场景设计题</h2>
+<h3 id="场景1-库存扣减防超卖">场景1：库存扣减防超卖</h3>
+<p><strong>方案对比</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>SQL</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>悲观锁</td>
+<td><code>SELECT stock FROM sku WHERE id=? FOR UPDATE</code> 后再更新</td>
+<td>串行，安全，并发低</td>
+</tr>
+<tr>
+<td>乐观锁（版本号）</td>
+<td><code>UPDATE sku SET stock=stock-1, version=version+1 WHERE id=? AND version=?</code></td>
+<td>冲突多时失败率高</td>
+</tr>
+<tr>
+<td>条件更新（推荐）</td>
+<td><code>UPDATE sku SET stock=stock-?, WHERE id=? AND stock&gt;=?</code></td>
+<td>一条语句原子，影响行数 0 表示库存不足</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：热点商品同一行更新排队，TPS 上不去？</strong> 行锁串行。方案：Redis 预扣 + MQ 异步落库；库存拆成多行（<code>sku_stock_bucket</code> 10 个桶，随机扣一个，扣完换桶）；合并请求（一批请求合成一次 UPDATE）；阿里 AliSQL 的热点行排队补丁。</li>
+<li><strong>追问：为什么条件更新不会超卖？</strong> UPDATE 是当前读，会加行锁，且 <code>stock &gt;= ?</code> 在加锁后判断，并发的第二个事务等锁释放后读到最新值。</li>
+</ul>
+<h3 id="场景2-订单表数据量过亿">场景2：订单表数据量过亿</h3>
+<ol>
+<li>先归档：3 个月前已完成订单迁到历史库（或 TiDB / ClickHouse），在线表只留热数据。</li>
+<li>分库分表：按 user_id 分 8 库 × 32 表，订单号嵌入用户基因。</li>
+<li>商家维度、运营后台复杂查询：binlog 同步到 ES 或商家维度的分片表。</li>
+<li>全局 ID：雪花算法（含基因位）。</li>
+</ol>
+<ul>
+<li><strong>追问：怎么平滑迁移到分库分表？</strong> 双写（以老库为准）→ 历史数据迁移 → 数据校验（全量对比 + 增量对账）→ 灰度切读 → 切写以新库为准 → 下线老库。每一步可回滚。</li>
+</ul>
+<h3 id="场景3-账户余额转账">场景3：账户余额转账（防并发、防重复）</h3>
+<pre><code class="language-sql">BEGIN;
+-- 1. 幂等：转账流水号唯一索引
+INSERT INTO transfer_log(req_no, from_uid, to_uid, amount, status) VALUES (?, ?, ?, ?, &#39;INIT&#39;);
+-- 2. 按 uid 从小到大的顺序加锁，避免两人互转死锁
+UPDATE account SET balance = balance - ? WHERE uid = ? AND balance &gt;= ?;   -- 影响 0 行则回滚：余额不足
+UPDATE account SET balance = balance + ? WHERE uid = ?;
+UPDATE transfer_log SET status=&#39;SUCCESS&#39; WHERE req_no = ?;
+COMMIT;
+</code></pre>
+<ul>
+<li><strong>追问：跨库转账（两个账户在不同分片）？</strong> TCC（冻结余额 → 确认 / 取消）、可靠消息最终一致（扣款成功发事务消息，对方加款）、Seata。</li>
+<li><strong>追问：金额用什么类型？</strong> <code>DECIMAL(18,2)</code> 或以分为单位的 <code>BIGINT</code>，绝不用 float/double。</li>
+</ul>
+<h3 id="场景4-大表加字段-加索引不停服">场景4：大表加字段 / 加索引不停服</h3>
+<ul>
+<li>8.0 <code>ALTER TABLE t ADD COLUMN c INT, ALGORITHM=INSTANT;</code> 只改元数据，秒级（只能加在最后，8.0.29 起任意位置）。</li>
+<li>加索引用 Online DDL（<code>ALGORITHM=INPLACE, LOCK=NONE</code>），期间允许读写，但会产生大量 IO、可能导致主从延迟。</li>
+<li>超大表或老版本用 <strong>gh-ost</strong>（基于 binlog，无触发器，可暂停、限速）或 pt-online-schema-change（触发器）。</li>
+<li><strong>追问：注意什么？</strong> 先检查长事务（MDL），低峰期执行，监控主从延迟，准备回滚方案。</li>
+</ul>
+<h3 id="场景5-评论-社交关注列表的分页">场景5：评论 / 社交关注列表的分页</h3>
+<ul>
+<li>按时间倒序翻页：<code>WHERE post_id=? AND id &lt; #{lastId} ORDER BY id DESC LIMIT 20</code>，索引 <code>(post_id, id)</code>。</li>
+<li>不要用 <code>LIMIT offset</code>；需要跳页的场景限制最大页数。</li>
+<li><strong>追问：要显示总数？</strong> 计数存 Redis 或计数表，不要实时 COUNT。</li>
+</ul>
+<h3 id="场景6-数据误删恢复">场景6：数据误删恢复</h3>
+<ul>
+<li>binlog 是 row 格式时，用 <code>mysqlbinlog --base64-output=decode-rows -v</code> 找到误操作，用 binlog2sql / MyFlash 生成反向 SQL 闪回。</li>
+<li>或用全量备份（xtrabackup）恢复到临时实例，再重放 binlog 到误操作前一个 GTID，导出数据。</li>
+<li><strong>追问：怎么预防？</strong> 生产账号禁用无 WHERE 的 UPDATE/DELETE（<code>sql_safe_updates</code>），DDL 和数据变更走审核平台，延迟从库（<code>SOURCE_DELAY=3600</code>）作为后悔药。</li>
+</ul>
+<h3 id="场景7-唯一约束-软删除冲突">场景7：唯一约束 + 软删除冲突</h3>
+<ul>
+<li>用户名唯一，又要软删除（<code>deleted=1</code>），删除后重新注册同名会冲突。</li>
+<li>方案：唯一索引 <code>(username, deleted_at)</code>，未删除时 <code>deleted_at = 0</code>，删除时写删除时间戳；或删除时把 username 改成 <code>username#id</code>。</li>
+</ul>
+<hr>
+<h2 id="sec-6">六、Java 实现（Spring Boot 3 + MyBatis + 读写分离）</h2>
+<h3 id="s6-1">6.1 库存条件更新 + 乐观锁重试</h3>
+<pre><code class="language-java">@Mapper
+public interface SkuMapper {
+    @Update(&quot;UPDATE sku SET stock = stock - #{n} WHERE id = #{id} AND stock &gt;= #{n}&quot;)
+    int deduct(@Param(&quot;id&quot;) long id, @Param(&quot;n&quot;) int n);
+
+    @Select(&quot;SELECT id, price, version FROM sku WHERE id = #{id}&quot;)
+    Sku get(long id);
+
+    @Update(&quot;UPDATE sku SET price = #{price}, version = version + 1 WHERE id = #{id} AND version = #{version}&quot;)
+    int updatePrice(@Param(&quot;id&quot;) long id, @Param(&quot;price&quot;) BigDecimal price, @Param(&quot;version&quot;) int version);
+}
+
+@Service
+@RequiredArgsConstructor
+public class SkuService {
+    private final SkuMapper mapper;
+
+    public boolean deduct(long skuId, int n) {
+        return mapper.deduct(skuId, n) == 1;    // 0 表示库存不足
+    }
+
+    /** 乐观锁：冲突重试 3 次 */
+    public boolean changePrice(long id, BigDecimal price) {
+        for (int i = 0; i &lt; 3; i++) {
+            Sku s = mapper.get(id);
+            if (mapper.updatePrice(id, price, s.version()) == 1) return true;
+        }
+        return false;
+    }
+}
+</code></pre>
+<h3 id="s6-2">6.2 转账：幂等 + 固定加锁顺序</h3>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class TransferService {
+    private final AccountMapper accountMapper;
+    private final TransferLogMapper logMapper;
+
+    @Transactional(rollbackFor = Exception.class)
+    public void transfer(String reqNo, long from, long to, long amountFen) {
+        try {
+            logMapper.insert(reqNo, from, to, amountFen);   // req_no 唯一索引
+        } catch (DuplicateKeyException e) {
+            return;                                          // 重复请求，幂等返回
+        }
+        // 按 uid 顺序先锁住两行，避免 A→B 和 B→A 同时发生时死锁
+        long first = Math.min(from, to), second = Math.max(from, to);
+        accountMapper.lockById(first);    // SELECT ... FOR UPDATE
+        accountMapper.lockById(second);
+
+        if (accountMapper.decrease(from, amountFen) == 0) {   // WHERE balance &gt;= ?
+            throw new BizException(&quot;余额不足&quot;);
+        }
+        accountMapper.increase(to, amountFen);
+        logMapper.markSuccess(reqNo);
+    }
+}
+</code></pre>
+<blockquote>
+<p>面试点：<code>@Transactional</code> 默认只回滚 RuntimeException，所以写 <code>rollbackFor = Exception.class</code>；同类内部方法调用不走代理，事务失效（Spring 文档会讲）。</p>
+</blockquote>
+<h3 id="s6-3">6.3 读写分离：AbstractRoutingDataSource</h3>
+<pre><code class="language-java">public final class DbContext {
+    private static final ThreadLocal&lt;String&gt; KEY = new ThreadLocal&lt;&gt;();
+    public static void master() { KEY.set(&quot;master&quot;); }
+    public static void slave()  { KEY.set(&quot;slave&quot;); }
+    public static String get()  { return KEY.get(); }
+    public static void clear()  { KEY.remove(); }
+}
+
+public class RoutingDataSource extends AbstractRoutingDataSource {
+    private final AtomicInteger idx = new AtomicInteger();
+    private final List&lt;String&gt; slaves;
+    public RoutingDataSource(List&lt;String&gt; slaves) { this.slaves = slaves; }
+
+    @Override
+    protected Object determineCurrentLookupKey() {
+        // 在事务中一律走主库（事务内可能先写后读）
+        if (TransactionSynchronizationManager.isActualTransactionActive()) return &quot;master&quot;;
+        if (&quot;slave&quot;.equals(DbContext.get())) {
+            return slaves.get(Math.floorMod(idx.getAndIncrement(), slaves.size()));   // 轮询从库
+        }
+        return &quot;master&quot;;
+    }
+}
+
+@Target(ElementType.METHOD) @Retention(RetentionPolicy.RUNTIME)
+public @interface ReadOnly {}
+
+@Aspect @Component @Order(Ordered.HIGHEST_PRECEDENCE)   // 必须在事务切面之前执行
+public class ReadOnlyAspect {
+    @Around(&quot;@annotation(ReadOnly)&quot;)
+    public Object around(ProceedingJoinPoint pjp) throws Throwable {
+        DbContext.slave();
+        try { return pjp.proceed(); } finally { DbContext.clear(); }
+    }
+}
+
+@Configuration
+public class DataSourceConfig {
+    @Bean @ConfigurationProperties(&quot;app.ds.master&quot;) DataSource master() { return DataSourceBuilder.create().type(HikariDataSource.class).build(); }
+    @Bean @ConfigurationProperties(&quot;app.ds.slave1&quot;) DataSource slave1() { return DataSourceBuilder.create().type(HikariDataSource.class).build(); }
+    @Bean @ConfigurationProperties(&quot;app.ds.slave2&quot;) DataSource slave2() { return DataSourceBuilder.create().type(HikariDataSource.class).build(); }
+
+    @Bean @Primary
+    DataSource dataSource(DataSource master, DataSource slave1, DataSource slave2) {
+        var r = new RoutingDataSource(List.of(&quot;slave1&quot;, &quot;slave2&quot;));
+        r.setTargetDataSources(Map.of(&quot;master&quot;, master, &quot;slave1&quot;, slave1, &quot;slave2&quot;, slave2));
+        r.setDefaultTargetDataSource(master);
+        r.afterPropertiesSet();
+        // 用 LazyConnectionDataSourceProxy 包一层：真正执行 SQL 时才取连接，路由判断才准确
+        return new LazyConnectionDataSourceProxy(r);
+    }
+}
+</code></pre>
+<pre><code class="language-yaml">app:
+  ds:
+    master: { jdbc-url: &quot;jdbc:mysql://localhost:3306/demo&quot;, username: root, password: root123 }
+    slave1: { jdbc-url: &quot;jdbc:mysql://localhost:3307/demo&quot;, username: root, password: root123 }
+    slave2: { jdbc-url: &quot;jdbc:mysql://localhost:3308/demo&quot;, username: root, password: root123 }
+</code></pre>
+<blockquote>
+<p>生产上更常用 ShardingSphere-JDBC 的读写分离（还支持 <code>HintManager.setWriteRouteOnly()</code> 强制走主库）。</p>
+</blockquote>
+<h3 id="s6-4">6.4 深分页：游标分页 + 延迟关联</h3>
+<pre><code class="language-java">@Mapper
+public interface CommentMapper {
+    /** 游标分页：lastId 为 null 时取第一页 */
+    @Select(&quot;&quot;&quot;
+        &lt;script&gt;
+        SELECT id, post_id, uid, content, created_at FROM comment
+        WHERE post_id = #{postId}
+        &lt;if test=&quot;lastId != null&quot;&gt; AND id &amp;lt; #{lastId} &lt;/if&gt;
+        ORDER BY id DESC LIMIT #{size}
+        &lt;/script&gt;&quot;&quot;&quot;)
+    List&lt;Comment&gt; page(@Param(&quot;postId&quot;) long postId, @Param(&quot;lastId&quot;) Long lastId, @Param(&quot;size&quot;) int size);
+
+    /** 延迟关联：必须支持跳页的后台场景 */
+    @Select(&quot;&quot;&quot;
+        SELECT c.* FROM comment c
+        JOIN (SELECT id FROM comment WHERE post_id = #{postId} ORDER BY id DESC LIMIT #{offset}, #{size}) t
+        ON c.id = t.id ORDER BY c.id DESC&quot;&quot;&quot;)
+    List&lt;Comment&gt; pageByOffset(@Param(&quot;postId&quot;) long postId, @Param(&quot;offset&quot;) int offset, @Param(&quot;size&quot;) int size);
+}
+</code></pre>
+<h3 id="s6-5">6.5 批量插入（rewriteBatchedStatements）</h3>
+<pre><code class="language-java">// JDBC URL 加 &amp;rewriteBatchedStatements=true，驱动会把多条 INSERT 合并成一条多值 INSERT
+@Transactional
+public void batchInsert(List&lt;Order&gt; list) {
+    try (SqlSession session = sqlSessionFactory.openSession(ExecutorType.BATCH, false)) {
+        OrderMapper m = session.getMapper(OrderMapper.class);
+        for (int i = 0; i &lt; list.size(); i++) {
+            m.insert(list.get(i));
+            if (i % 1000 == 999) session.flushStatements();   // 每 1000 条发送一次
+        }
+        session.flushStatements();
+        session.commit();
+    }
+}
+</code></pre>
+<h3 id="s6-6">6.6 分库分表：ShardingSphere-JDBC 配置</h3>
+<pre><code class="language-yaml"># 8 库 × 4 表，按 user_id 分片；order_no 嵌入用户基因后也能路由
+dataSources:
+  ds_0: { dataSourceClassName: com.zaxxer.hikari.HikariDataSource, jdbcUrl: &quot;jdbc:mysql://db0:3306/order&quot;, username: root, password: root123 }
+  # ... ds_1 ~ ds_7
+rules:
+- !SHARDING
+  tables:
+    t_order:
+      actualDataNodes: ds_${0..7}.t_order_${0..3}
+      databaseStrategy:
+        standard: { shardingColumn: user_id, shardingAlgorithmName: db_mod }
+      tableStrategy:
+        standard: { shardingColumn: user_id, shardingAlgorithmName: tb_mod }
+      keyGenerateStrategy: { column: id, keyGeneratorName: snowflake }
+  shardingAlgorithms:
+    db_mod: { type: INLINE, props: { algorithm-expression: &quot;ds_${user_id % 8}&quot; } }
+    tb_mod: { type: INLINE, props: { algorithm-expression: &quot;t_order_${(user_id.intdiv(8)) % 4}&quot; } }
+  keyGenerators:
+    snowflake: { type: SNOWFLAKE }
+</code></pre>
+<blockquote>
+<p>表的分片用 <code>user_id / 8 % 4</code> 而不是 <code>user_id % 4</code>：否则 <code>user_id % 8 = 1</code> 的数据，表下标只会是 1 或 3（数据倾斜）。</p>
+</blockquote>
+<h3 id="s6-7">6.7 代码亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>代码点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>stock &gt;= n</code> 条件更新</td>
+<td>当前读 + 行锁，原子防超卖</td>
+</tr>
+<tr>
+<td>乐观锁版本号重试</td>
+<td>冲突少的场景</td>
+</tr>
+<tr>
+<td>转账固定加锁顺序 + 流水号唯一索引</td>
+<td>防死锁、防重复</td>
+</tr>
+<tr>
+<td>事务中强制主库 + LazyConnectionDataSourceProxy</td>
+<td>读写分离的路由时机</td>
+</tr>
+<tr>
+<td>切面 <code>@Order</code> 高于事务</td>
+<td>先决定数据源，再开启事务</td>
+</tr>
+<tr>
+<td>游标分页 / 延迟关联</td>
+<td>深分页</td>
+</tr>
+<tr>
+<td><code>rewriteBatchedStatements</code></td>
+<td>批量插入提速</td>
+</tr>
+<tr>
+<td><code>user_id / 8 % 4</code></td>
+<td>分库分表避免数据倾斜</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-7">七、答题模板</h2>
+<ol>
+<li><strong>索引</strong>：B+ 树、聚簇、回表、最左前缀、失效。</li>
+<li><strong>事务</strong>：三大日志、两阶段提交、MVCC、锁。</li>
+<li><strong>优化</strong>：EXPLAIN、慢日志、深分页。</li>
+<li><strong>架构</strong>：主从、读写分离延迟、分库分表。</li>
+<li><strong>场景</strong>：超卖、转账、大表 DDL、误删恢复。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

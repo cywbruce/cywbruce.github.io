@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>TypeScript 面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>TypeScript 类型系统本质与类型编程能力</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>TS 的每道题最终都落到&quot;类型是一套编译期约束系统、会被完全擦除、且本身图灵完备可编程&quot;这条主线</strong>。只会写 <code>interface</code>、满屏 <code>any</code> 却讲不清类型何时拓宽、条件类型为何分发的人，基本停留在 API 记忆层。配套：与 Java 并发/集合/技术栈等套题共同构成&quot;全栈工程师面试定级体系&quot;，可独立使用，按 L1–L5 统一标尺定级。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（类型本质与收窄）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（类型编程，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（工程配置与类型体操的度）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势（satisfies、const 参数、Go 编译器）</a></li>
+<li><a href="#part-6">Part 6：能否用 TypeScript 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 TypeScript 的理解。</strong>（标准答法 30 秒，五个得分点）</p>
+<blockquote>
+<p>TypeScript 是 JavaScript 的<strong>超集</strong>，在 JS 之上加了一套<strong>静态类型系统</strong>，任何合法 JS 都是合法 TS。
+它的类型系统是<strong>结构化类型（structural typing）</strong>：兼容由&quot;结构/成员&quot;决定，而非像 Java 那样由名字决定，即&quot;鸭子类型&quot;。
+类型是<strong>编译期的约束（值的集合）</strong>：<code>tsc</code> 在编译期做静态检查，编译后<strong>类型信息被完全擦除，只输出纯 JS</strong>——TS 不生成运行时代码，也不做运行时检查。
+收益是 <strong>IDE 提示、编译期排错、安全重构和团队协作契约</strong>，适合大型项目。
+更进一步，类型系统<strong>图灵完备</strong>，可用条件类型/<code>infer</code>/映射类型做&quot;类型编程&quot;；但复杂类型有可读性与编译性能代价，必要时用 <code>any</code>/断言作&quot;逃生舱&quot;。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 超集 / 结构化类型 / 编译期检查且擦除 / 静态约束 / 类型可编程与逃生舱五点。能说出&quot;类型擦除&quot;&quot;结构化类型&quot;的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-typescript-是什么-和-javascript-什么关系-为什么要学它">Q1. TypeScript 是什么？和 JavaScript 什么关系？为什么要学它？</h3>
+<p><strong>标准答案：</strong> TS 是 JS 的<strong>带类型超集</strong>：语法兼容 JS，额外增加类型注解、接口、泛型等<strong>只在编译期存在</strong>的语法。流程是 <code>.ts</code> →（tsc/Babel/esbuild 转译）→ <code>.js</code> → 浏览器或 Node 运行，<strong>运行时看到的是纯 JS</strong>。收益：① 编译期报错而非上线后；② IDE 精准补全；③ 重命名等重构更安全；④ 类型即文档、团队协作契约。</p>
+<p><strong>追问 1：TS 是&quot;强类型&quot;还是&quot;静态类型&quot;？运行时会检查类型吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 是<strong>静态类型</strong>（编译期检查）；&quot;强/弱&quot;定义模糊，一般不用于描述 TS。关键是<strong>运行时零检查</strong>——类型注解被擦除后，<code>let a: number = &#39;x&#39;</code> 只能在编译期被拦，绕过编译（<code>any</code> 或 JS 直调）后运行不报错。</p>
+</blockquote>
+<p><strong>追问 2：<code>.ts</code> 能直接丢进浏览器跑吗？TS 生成运行时代码吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不能，必须编译/转译。<strong>TS 不生成运行时代码</strong>——注解、接口、断言全部擦除；唯一例外是 <code>enum</code>、命名空间、装饰器等少数&quot;有运行时语义&quot;的语法（见 Part 4）。这就是&quot;类型零成本&quot;的由来。</p>
+</blockquote>
+<hr>
+<h3 id="q2-结构化类型-structural-typing-和名义类型-nominal-typing-有何区别">Q2. 结构化类型（structural typing）和名义类型（nominal typing）有何区别？</h3>
+<p><strong>标准答案：</strong> <strong>结构化类型</strong>只看<strong>结构（成员名与类型）是否匹配</strong>，不看名字，即&quot;鸭子类型&quot;，TS 主要采用；<strong>名义类型</strong>由<strong>声明的名字/继承关系</strong>决定（Java/C#），结构相同但名字不同的类互不兼容。</p>
+<pre><code class="language-ts">interface Point { x: number; y: number }
+interface Vec2  { x: number; y: number }
+const p: Point = { x: 1, y: 2 };
+const v: Vec2 = p; // OK：结构相同即可赋值
+</code></pre>
+<p><strong>追问 1：TS 里能否实现&quot;名义类型&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 可以：① 类的私有字段（<code>#x</code>/<code>private</code>）——结构相同但私有字段来自不同声明则不兼容；② <code>unique symbol</code> 作标记；③ <strong>品牌类型</strong> <code>type UserId = string &amp; { __brand: &#39;UserId&#39; }</code>，让 <code>UserId</code> 与裸 <code>string</code> 不兼容。</p>
+</blockquote>
+<p><strong>追问 2：结构化类型有什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 语义不同但结构相同的类型会被误赋值，如 <code>UserId</code> 与 <code>OrderId</code> 都是 <code>string</code>，可随意互换埋下&quot;用错 ID&quot;隐患。这正是大项目引入 branded type 的原因。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（类型本质与收窄）</h2>
+<blockquote>
+<p>&quot;会写类型注解&quot;和&quot;懂类型系统&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-类型是什么-怎么理解-类型是值的集合-约束-编译期与运行时的关系">Q3. &quot;类型是什么&quot;？怎么理解&quot;类型是值的集合/约束&quot;？编译期与运行时的关系？</h3>
+<p><strong>标准答案：</strong> 类型可看作<strong>值的集合</strong>（约束）：<code>string</code> 是所有字符串集合，<code>42</code> 是单值集合，<code>never</code> 是<strong>空集</strong>，<code>unknown</code> 是<strong>全集</strong>（top type）。类型检查是<strong>编译期静态分析</strong>，不运行程序就推导并验证约束。编译后类型<strong>全部擦除</strong>，所以类型只能覆盖&quot;编译期可静态判定&quot;的部分，运行时动态数据（接口返回、用户输入）不在保护范围。</p>
+<p><strong>追问 1：<code>never</code> 与 <code>unknown</code> 对应什么集合？在类型运算中是什么角色？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>never</code> 是空集（bottom，可赋给任何类型，代表&quot;永不存在的值&quot;）；<code>unknown</code> 是全集（top，任何值可赋给它，但不能直接使用）。运算上 <code>A | never = A</code>，<code>A &amp; unknown = A</code>。</p>
+</blockquote>
+<p><strong>追问 2：类型被擦除，TS 能防止运行时错误吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 只能防编译期可静态推断的部分。对系统边界的不可信数据，必须用<strong>运行时</strong>校验库（Zod、io-ts）或类型守卫校验后再收窄为 TS 类型——&quot;类型只覆盖编译期，边界另行校验&quot;是核心实践。</p>
+</blockquote>
+<hr>
+<h3 id="q4-any-unknown-never-void-的区别-为何-unknown-比-any-安全">Q4. <code>any</code> / <code>unknown</code> / <code>never</code> / <code>void</code> 的区别？为何 <code>unknown</code> 比 <code>any</code> 安全？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>含义</th>
+<th>关键特性</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>any</code></td>
+<td>任意类型</td>
+<td><strong>跳过检查</strong>、有传染性，逃生舱也是漏洞源</td>
+</tr>
+<tr>
+<td><code>unknown</code></td>
+<td>未知类型</td>
+<td>top type，<strong>安全版 any</strong>：使用前必须收窄</td>
+</tr>
+<tr>
+<td><code>never</code></td>
+<td>不存在的值</td>
+<td>bottom type，用于<strong>穷尽检查</strong>、联合排除</td>
+</tr>
+<tr>
+<td><code>void</code></td>
+<td>无返回值</td>
+<td>表示&quot;不关心返回值&quot;，无 <code>return</code> 时推断为 void</td>
+</tr>
+</tbody></table></div>
+<p><code>unknown</code> 更安全，因为它<strong>强制先证明类型再用</strong>，把错误从运行时提前到编译期；<code>any</code> 直接放弃检查。</p>
+<p><strong>追问 1：为何 <code>unknown</code> 必须先收窄？怎么收窄？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 编译器不知真实类型，直接 <code>.toFixed()</code> 会报错。须用 <code>typeof</code>/<code>instanceof</code>/真值/<code>in</code>/类型谓词/断言收窄成具体类型后才可操作——这层&quot;强制确认&quot;正是它安全的根源。</p>
+</blockquote>
+<p><strong>追问 2：<code>never</code> 在实战怎么用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>穷尽检查</strong>：<code>switch</code> 的 <code>default</code> 写 <code>const _x: never = value</code>，漏处理分支就报错；② <strong>联合排除</strong>：<code>Exclude&lt;&#39;a&#39;|&#39;b&#39;,&#39;a&#39;&gt;</code> 中命中分支返回 <code>never</code> 被联合忽略（见 Q8 分布式条件类型）。</p>
+</blockquote>
+<p><strong>追问 3：<code>void</code> 和 <code>undefined</code> 区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 严格模式下不完全等价：返回 <code>undefined</code> 的函数可赋给期望 <code>() =&gt; void</code> 的位置（void 允许忽略返回值），但返回非 undefined 的函数不能赋给 <code>() =&gt; undefined</code>。<code>void</code> 表达&quot;不关心返回什么&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q5-字面量类型-类型拓宽-widening-as-const-类型收窄-narrowing-是什么">Q5. 字面量类型、类型拓宽（widening）、<code>as const</code>、类型收窄（narrowing）是什么？</h3>
+<p><strong>标准答案：</strong> <strong>字面量类型</strong>是 <code>&quot;hi&quot;</code>、<code>42</code>、<code>true</code> 这类单值类型。<strong>拓宽</strong>：<code>let x = &#39;hi&#39;</code> 推断为 <code>string</code>，<code>const x = &#39;hi&#39;</code> 推断为 <code>&quot;hi&quot;</code>（const 不拓宽），但 <code>const o = { a: &#39;hi&#39; }</code> 的 <code>o.a</code> 仍拓宽为 <code>string</code>（const 只锁引用不锁属性）。<strong><code>as const</code></strong>：const 断言，递归加 <code>readonly</code> 且字面量不拓宽。<strong>收窄</strong>：在控制流中把宽类型缩为窄类型，手段有 <code>typeof</code>、<code>instanceof</code>、真值守卫、<code>in</code>、<strong>可辨识联合</strong>、类型谓词 <code>x is T</code>。</p>
+<pre><code class="language-ts">const cfg = { method: &#39;GET&#39; } as const; // cfg.method: &#39;GET&#39;（非 string）
+</code></pre>
+<p><strong>追问 1：<code>as const</code> 和 <code>const</code> 声明区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>const</code> 只锁<strong>引用</strong>不可重赋值，对象属性仍可变、仍拓宽；<code>as const</code> 作用于<strong>值本身</strong>，递归只读并保留字面量，常用于不可变配置、元组、联合类型的来源。</p>
+</blockquote>
+<p><strong>追问 2：可辨识联合为何是收窄利器？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 给联合每个成员一个共同<strong>字面量判别字段</strong>（如 <code>kind: &#39;circle&#39;|&#39;square&#39;</code>），<code>switch(kind)</code> 时 TS 精确收窄到对应成员、安全访问专有属性；配合 <code>default</code> 的 <code>never</code> 穷尽检查，漏分支即报错——这是建模标签联合/状态机的标准范式。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（类型编程，定级主战场）</h2>
+<blockquote>
+<p><strong>全题题眼</strong>——能否把类型当&quot;可编程的约束系统&quot;用，直接决定 L2 还是 L3/L4。
+主线：<strong>泛型=参数化，条件类型=分支，infer=解构，映射类型=遍历</strong>。</p>
+</blockquote>
+<h3 id="q6-泛型的本质-泛型约束-extends-和默认值有何用">Q6. 泛型的本质？泛型约束 <code>extends</code> 和默认值有何用？</h3>
+<p><strong>标准答案：</strong> 泛型是<strong>类型参数化</strong>：把类型当参数延迟到调用时确定，从而<strong>不丢失类型关联地复用代码</strong>；函数、接口、类都可泛型化。与 <code>any</code> 的本质区别：泛型<strong>保留输入输出的类型关系</strong>（传 <code>string</code> 返 <code>string</code>），<code>any</code> 丢失一切关联——泛型是&quot;类型安全的多态&quot;。</p>
+<pre><code class="language-ts">function identity&lt;T&gt;(x: T): T { return x; }
+interface Box&lt;T&gt; { value: T }
+</code></pre>
+<p><strong>追问 1：<code>extends</code> 约束解决什么问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 限制参数形态以安全访问属性，如 <code>function len&lt;T extends { length: number }&gt;(x: T)</code> 保证 <code>T</code> 有 <code>length</code>，否则编译期拦截，比 <code>any</code> 安全。</p>
+</blockquote>
+<p><strong>追问 2：泛型默认值与 <code>keyof</code> 约束？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>&lt;T = string&gt;</code> 提供默认值；<code>&lt;K extends keyof T&gt;</code> 把参数限制为 <code>T</code> 的键集合，是写 <code>get&lt;T,K extends keyof T&gt;(o:T,k:K): T[K]</code> 类型安全取属性函数的基础。</p>
+</blockquote>
+<hr>
+<h3 id="q7-常用工具类型-partial-pick-omit-exclude-returntype-等-的实现原理">Q7. 常用工具类型（Partial/Pick/Omit/Exclude/ReturnType 等）的实现原理？</h3>
+<p><strong>标准答案：</strong> （能现场手写几个基本是 L3+）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>工具类型</th>
+<th>作用</th>
+<th>核心实现</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Partial&lt;T&gt;</code></td>
+<td>全部可选</td>
+<td><code>{ [P in keyof T]?: T[P] }</code></td>
+</tr>
+<tr>
+<td><code>Required&lt;T&gt;</code></td>
+<td>全部必填</td>
+<td><code>{ [P in keyof T]-?: T[P] }</code></td>
+</tr>
+<tr>
+<td><code>Pick&lt;T,K&gt;</code></td>
+<td>挑出指定键</td>
+<td><code>{ [P in K]: T[P] }</code></td>
+</tr>
+<tr>
+<td><code>Omit&lt;T,K&gt;</code></td>
+<td>排除指定键</td>
+<td><code>Pick&lt;T, Exclude&lt;keyof T, K&gt;&gt;</code></td>
+</tr>
+<tr>
+<td><code>Record&lt;K,T&gt;</code></td>
+<td>键到值映射</td>
+<td><code>{ [P in K]: T }</code></td>
+</tr>
+<tr>
+<td><code>Exclude&lt;T,U&gt;</code></td>
+<td>从 T 去掉 U</td>
+<td><code>T extends U ? never : T</code></td>
+</tr>
+<tr>
+<td><code>Extract&lt;T,U&gt;</code></td>
+<td>取属于 U 的</td>
+<td><code>T extends U ? T : never</code></td>
+</tr>
+<tr>
+<td><code>NonNullable&lt;T&gt;</code></td>
+<td>去 null/undefined</td>
+<td><code>T extends null | undefined ? never : T</code></td>
+</tr>
+<tr>
+<td><code>ReturnType&lt;T&gt;</code></td>
+<td>取返回值</td>
+<td><code>T extends (...a:any[]) =&gt; infer R ? R : never</code></td>
+</tr>
+<tr>
+<td><code>Parameters&lt;T&gt;</code></td>
+<td>取参数元组</td>
+<td><code>T extends (...a:infer P) =&gt; any ? P : never</code></td>
+</tr>
+</tbody></table></div>
+<p>底层只依赖四件事：<strong><code>keyof</code>、映射类型、条件类型、<code>infer</code></strong>。</p>
+<p><strong>追问 1：<code>Partial</code> 为何能&quot;加问号&quot;？<code>-?</code> 是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 映射类型 <code>[P in keyof T]</code> 遍历所有键，<code>?</code> 是映射的<strong>修饰符</strong>给属性加可选，<code>-?</code> 移除可选；同理 <code>readonly</code>/<code>-readonly</code> 控制只读。</p>
+</blockquote>
+<p><strong>追问 2：<code>Exclude</code> 为何能&quot;排除&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 依赖<strong>分布式条件类型</strong>：<code>&#39;a&#39; extends &#39;a&#39;|&#39;b&#39; ? never : T</code> 命中返回 <code>never</code>、未命中返回自身，<code>never</code> 在联合中被忽略，剩下的即&quot;不属于 U 的部分&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q8-条件类型-infer-分布式条件类型是什么-如何关闭分发">Q8. 条件类型、<code>infer</code>、分布式条件类型是什么？如何关闭分发？</h3>
+<p><strong>标准答案：</strong> <strong>条件类型</strong> <code>T extends U ? X : Y</code>，类型层面的三元，是类型编程的&quot;分支&quot;。<strong><code>infer</code></strong> 在条件类型中声明&quot;待推断类型变量&quot;以<strong>解构/提取</strong>类型，如 <code>ReturnType</code> 的 <code>infer R</code>。<strong>分布式条件类型</strong>：当 <code>T</code> 是<strong>裸类型参数</strong>且出现在 <code>extends</code> 左侧，联合会<strong>逐成员分发</strong>再联合。</p>
+<pre><code class="language-ts">type ToArray&lt;T&gt; = T extends unknown ? T[] : never;
+type A = ToArray&lt;string | number&gt;; // string[] | number[]（分发）
+</code></pre>
+<p><strong>追问 1：什么是&quot;裸类型参数&quot;？如何关闭分发？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>T extends ...</code> 中 <code>T</code> 未被包裹才分发；用元组包一层 <code>[T] extends [U]</code> 即关闭，整体作为一个判断，得 <code>(string|number)[]</code>。这是区分真高手的经典追问。</p>
+</blockquote>
+<p><strong>追问 2：<code>infer</code> 在 <code>ReturnType</code> 里做了什么？能多层吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>infer R</code> 声明占位变量，匹配成功后绑定为真实返回类型。可嵌套、可递归——<code>Awaited&lt;T&gt;</code> 就是递归 <code>infer</code> + 条件类型，一层层剥掉 Promise 拿到最内层值类型。</p>
+</blockquote>
+<p><strong>追问 3：为何说条件类型是类型编程核心？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 它提供分支，配合 <code>infer</code>（解构）、映射类型（遍历）、递归（循环），让类型系统图灵完备，能写任意复杂的&quot;类型级计算&quot;——即&quot;类型体操&quot;的由来与边界（见 Q13）。</p>
+</blockquote>
+<hr>
+<h3 id="q9-映射类型-keyof-typeof-模板字面量-递归类型-uniontointersection-怎么手写">Q9. 映射类型、<code>keyof</code>/<code>typeof</code>、模板字面量、递归类型、<code>UnionToIntersection</code> 怎么手写？</h3>
+<p><strong>标准答案：</strong> （L4 分水岭，考察综合类型编程）</p>
+<ul>
+<li><code>keyof</code> 取键联合、<code>typeof</code> 取值类型，是从&quot;值世界&quot;通往&quot;类型世界&quot;的桥梁。</li>
+<li><strong>映射类型</strong> <code>{ [K in keyof T]: ... }</code> 遍历键并变换，可配合 <code>as</code> 重映射键名；<strong>模板字面量类型</strong> <code>`on${Capitalize&lt;K&gt;}`</code> 在类型层拼接字符串生成派生键。</li>
+<li><strong>递归类型</strong>（<code>DeepReadonly</code>）与<strong>联合转交叉</strong>（借函数参数的<strong>逆变</strong>推断交叉）：</li>
+</ul>
+<pre><code class="language-ts">type DeepReadonly&lt;T&gt; = { readonly [K in keyof T]:
+  T[K] extends object ? DeepReadonly&lt;T[K]&gt; : T[K] };
+type UnionToIntersection&lt;U&gt; =
+  (U extends unknown ? (arg: U) =&gt; void : never) extends
+  ((arg: infer I) =&gt; void) ? I : never;
+// UnionToIntersection&lt;{a:1}|{b:2}&gt; =&gt; {a:1} &amp; {b:2}
+</code></pre>
+<p><strong>追问 1：<code>UnionToIntersection</code> 为何绕一层函数参数？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 在<strong>逆变位置</strong>（函数参数）对多个候选 <code>infer</code> 推断得到的是<strong>交叉类型</strong>（协变位置得联合）。先用分布式条件把联合成员变成各自函数签名，再统一 <code>infer</code>，即可把联合&quot;合&quot;成交叉——类型体操最经典技巧之一。</p>
+</blockquote>
+<p><strong>追问 2：递归类型有什么限制？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 递归深度有上限，过深报 &quot;Type instantiation is excessively deep&quot;；TS 4.5 起对部分尾递归做了优化。生产要克制层级，避免类型实例化爆炸拖慢编译。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（工程配置与类型体操的度）</h2>
+<h3 id="q10-interface-和-type-有何区别-什么是声明合并">Q10. <code>interface</code> 和 <code>type</code> 有何区别？什么是声明合并？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th><code>interface</code></th>
+<th><code>type</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>声明合并</td>
+<td><strong>支持</strong>（同名自动合并）</td>
+<td>不支持（重复声明报错）</td>
+</tr>
+<tr>
+<td>描述范围</td>
+<td>对象/类结构</td>
+<td>任意类型：联合/交叉/元组/字面量/映射</td>
+</tr>
+<tr>
+<td>扩展</td>
+<td><code>extends</code>/<code>implements</code></td>
+<td>用交叉 <code>&amp;</code> 模拟</td>
+</tr>
+<tr>
+<td>场景</td>
+<td>对象建模、公共 API、库类型</td>
+<td>联合交叉、工具类型、复杂运算</td>
+</tr>
+</tbody></table></div>
+<p><strong>声明合并</strong>：多个同名 <code>interface</code> 合并成一个，常用于扩展第三方库类型。</p>
+<pre><code class="language-ts">declare global { interface Window { myGlobal: string } }
+</code></pre>
+<p><strong>追问 1：何时用 interface、何时用 type？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 描述对象/类、需 <code>implements</code> 或将来可能被合并扩展（尤其写库）用 <code>interface</code>；表达联合、交叉、条件类型等复杂类型用 <code>type</code>。团队应统一约定、避免混用。</p>
+</blockquote>
+<p><strong>追问 2：声明合并的用途与风险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用途是给第三方类型&quot;打补丁&quot;（如给 Express 的 <code>Request</code> 加字段）；风险是同名合并可能意外叠加成员、且只在同一作用域生效，滥用会让类型来源难追踪。</p>
+</blockquote>
+<hr>
+<h3 id="q11-tsconfig-json-有哪些关键配置-strict-家族包含什么">Q11. <code>tsconfig.json</code> 有哪些关键配置？<code>strict</code> 家族包含什么？</h3>
+<p><strong>标准答案：</strong> <strong>输出相关</strong>：<code>target</code>（目标 JS 版本）、<code>module</code>（模块规范）、<code>moduleResolution</code>（解析策略，如 <code>bundler</code>/<code>node16</code>）、<code>outDir</code>、<code>noEmit</code>（只检查不产出）、<code>declaration</code>（生成 <code>.d.ts</code>）。<strong><code>strict</code> 家族</strong>（<code>strict:true</code> 一次打开）：<code>noImplicitAny</code>、<code>strictNullChecks</code>、<code>strictFunctionTypes</code>、<code>strictBindCallApply</code>、<code>strictPropertyInitialization</code>、<code>noImplicitThis</code>、<code>alwaysStrict</code>。<strong>路径</strong>：<code>paths</code>+<code>baseUrl</code> 配别名（需构建工具同步解析）。</p>
+<p><strong>追问 1：<code>strictNullChecks</code> 开启后的直接影响？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>null</code>/<code>undefined</code> 不再能赋给任意类型，必须显式处理（<code>?.</code>、<code>??</code>、类型守卫）。它是 TS 从&quot;能跑&quot;到&quot;可靠&quot;的关键开关，成熟项目几乎必开。</p>
+</blockquote>
+<p><strong>追问 2：<code>noEmit</code> 和 <code>declaration</code> 各用在哪？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>noEmit</code> 让 tsc 只检查、由 Babel/esbuild/Vite 转译（追求速度）；<code>declaration</code> 用于<strong>发布库</strong>时产出 <code>.d.ts</code> 供使用者获得提示。二者常配合 <code>emitDeclarationOnly</code>。</p>
+</blockquote>
+<hr>
+<h3 id="q12-d-ts-types-declare-module-三斜线指令是什么-enum-与-const-enum-有何坑">Q12. <code>.d.ts</code>、<code>@types</code>、<code>declare module</code>、三斜线指令是什么？<code>enum</code> 与 <code>const enum</code> 有何坑？</h3>
+<p><strong>标准答案：</strong> <strong><code>.d.ts</code></strong> 只含类型声明无实现，给无类型 JS 库描述类型；<strong><code>@types/xxx</code></strong> 是 DefinitelyTyped 社区声明包，<code>tsc</code> 自动加载 <code>node_modules/@types</code>；<strong><code>declare module &#39;x&#39;</code></strong> 为模块写环境声明；<strong>三斜线指令</strong> <code>/// &lt;reference path=&quot;...&quot; /&gt;</code> 显式引入声明依赖（现代多用 <code>types</code>/<code>include</code> 替代）。<strong><code>enum</code></strong> 会生成<strong>运行时对象</strong>；<strong><code>const enum</code></strong> 编译期<strong>内联</strong>为字面量、不生成对象。</p>
+<p><strong>追问 1：<code>enum</code> 有什么坑？更推荐的替代？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 普通 enum 生成额外运行时代码；<code>const enum</code> 在 <code>isolatedModules</code>、<code>preserveConstEnums</code> 或经 Babel 转译时行为不一致（可能无法内联或产出对象），<strong>库作者慎用</strong>。推荐 <code>as const</code> 对象 + 联合类型：<code>const E = { A:&#39;a&#39;, B:&#39;b&#39; } as const; type E = typeof E[keyof E]</code>，零运行时开销且纯类型。</p>
+</blockquote>
+<p><strong>追问 2：给完全没类型的 JS 库接类型，流程？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 先查 <code>@types</code>；没有就写 <code>.d.ts</code>（<code>declare module</code> 声明导出、<code>export</code> 描述成员），放 <code>types/</code> 并通过 <code>typeRoots</code>/<code>include</code> 引入；必要时 <code>declare global</code> 扩展全局。给开源库补类型是常见贡献方式。</p>
+</blockquote>
+<hr>
+<h3 id="q13-类型体操的-度-在哪-何时用-any-断言逃生-复杂类型代价">Q13. 类型体操的&quot;度&quot;在哪？何时用 <code>any</code>/断言逃生？复杂类型代价？</h3>
+<p><strong>标准答案：</strong> <strong>该写复杂类型</strong>：公共 API、核心业务不变量、库类型定义——类型能真正防错、价值高。<strong>该逃生</strong>：第三方库无类型、动态/边界数据、原型阶段——用 <code>any</code>/<code>unknown</code>/<code>as</code> 把不确定性<strong>隔离在最小范围</strong>，边界处尽快用守卫转为精确类型。<strong>代价</strong>：① 拖慢编译、IDE 卡顿（类型实例化爆炸）；② 错误信息冗长；③ 团队上手门槛与维护成本上升。类型安全是手段不是目的。</p>
+<p><strong>追问 1：为何复杂类型会拖慢编译？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 条件类型分发、深层递归、大联合的笛卡尔积让编译器大量实例化，复杂度可爆炸式增长，表现为 tsc 变慢、VS Code 卡顿、&quot;excessively deep&quot;报错。</p>
+</blockquote>
+<p><strong>追问 2：怎么让&quot;逃生舱&quot;不失控？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 优先 <code>unknown</code> 而非 <code>any</code>（强制边界校验）；用 ESLint <code>no-explicit-any</code> 约束扩散；把断言集中在数据入口并写注释；对关键路径写<strong>类型测试</strong>（<code>expectType</code>/<code>tsd</code>）防类型回归。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（加分题）</h2>
+<blockquote>
+<p>考察技术视野。涉及版本细节以官方文档为准，不确定的保守表述即可。</p>
+</blockquote>
+<h3 id="q14-satisfies-const-类型参数-noinfer-各解决什么问题">Q14. <code>satisfies</code>、const 类型参数、<code>NoInfer</code> 各解决什么问题？</h3>
+<p><strong>标准答案：</strong> <strong><code>satisfies</code>（TS 4.9）</strong>：校验表达式是否符合某类型，<strong>同时保留精确推断</strong>——不像注解会拓宽、也不像 <code>as</code> 绕过检查。<strong>const 类型参数（TS 5.0）</strong>：<code>function f&lt;const T&gt;(x: T)</code> 让 <code>T</code> 推断为字面量而非拓宽，相当于把 <code>as const</code> 用在泛型参数上，适合配置、路由定义。<strong><code>NoInfer&lt;T&gt;</code>（TS 5.4）</strong>：阻止某位置参与 <code>T</code> 的推断，让推断更可控（只从第一个参数推断，避免被第二个带偏成联合）。</p>
+<pre><code class="language-ts">const routes = { home: &#39;/&#39;, about: &#39;/about&#39; } satisfies Record&lt;string, string&gt;;
+// 既校验形状，又保留 &#39;/&#39;、&#39;/about&#39; 的字面量类型
+</code></pre>
+<p><strong>追问 1：<code>satisfies</code> 与 <code>as</code>、类型注解的核心区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>: Type</code> 注解按目标类型<strong>拓宽</strong>并只做赋值兼容检查；<code>as Type</code> 是断言、<strong>绕过检查</strong>可能掩盖错误；<code>satisfies Type</code> <strong>既检查又保留精确类型</strong>。三者语义不同，高频辨析点。</p>
+</blockquote>
+<p><strong>追问 2：const 类型参数的典型场景？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 需保留对象键/值字面量类型时，如路由表、表单 schema、状态字典。过去要逐值加 <code>as const</code>，现在 <code>&lt;const T&gt;</code> 一处声明即可。</p>
+</blockquote>
+<hr>
+<h3 id="q15-tsc-的-go-编译器-typescript-7-进展如何-ts-5-x-7-有哪些演进">Q15. <code>tsc</code> 的 Go 编译器（TypeScript 7）进展如何？TS 5.x→7 有哪些演进？</h3>
+<p><strong>标准答案：</strong> （考察视野，不要求背所有版本号，但关键节点答错是减分项）</p>
+<ul>
+<li><strong>Go 编译器已正式落地（项目代号 Corsa）</strong>： Anders Hejlsberg 于 2025-03 宣布将编译器用 Go 原生重写（预览期二进制名 <code>tsgo</code>、包名 <code>@typescript/native-preview</code>）。关键节点：<strong>TS 6.0（2026-03）是最后一个 JS 版编译器</strong>，作为迁移&quot;桥接版&quot;；<strong>TS 7.0 已于 2026-07-08 正式稳定</strong>，Go 编译器成为 <code>typescript</code> 包里的默认 <code>tsc</code>。官方基准显示大型项目 <strong>8–12x 提速</strong>（如 VS Code 全量构建 125.7s→10.6s）、内存下降、编辑器响应大幅改善；7.0 是<strong>移植而非重写类型系统</strong>，语义与 6.0 保持一致。** breaking changes**：<code>strict: true</code>、<code>module: esnext</code>、<code>types: []</code> 改为默认，移除 <code>target: es5</code>、<code>baseUrl</code>、amd/umd/systemjs 等旧选项。注意：7.0 尚未暴露稳定的<strong>编程式 API</strong>（ts-morph、typescript-eslint、Vue/Svelte 的模板工具链短期仍需留在 6.0），官方以 npm alias 并存过渡，稳定 API 留到 7.1。答&quot;仍是预览、尚未取代 tsc&quot;是<strong>过时答案</strong>。</li>
+<li><strong>TS 5.x 系列铺垫</strong>：5.0 引入 const 类型参数与标准化装饰器（TC39）、5.4 引入 <code>NoInfer</code>；<code>moduleResolution</code> 持续完善（<code>bundler</code>/<code>node16</code>/<code>nodenext</code>）；<code>--erasableSyntaxOnly</code> 支持&quot;纯类型可擦除&quot;场景。</li>
+<li><strong>Node 类型剥离运行已稳定</strong>：Node <strong>22.18.0（2025-07）默认开启</strong>类型剥离，<strong>v25.2.0 已稳定</strong>（不再是实验特性），可直接 <code>node file.ts</code> 运行；但仅支持&quot;可擦除语法&quot;，<code>enum</code>/<code>namespace</code> 等有运行时语义的语法需用 <code>--erasableSyntaxOnly</code> 规避。它与 tsc 是不同路径——一个弱化编译、一个优化编译，2026 年已不是&quot;实验性&quot;方向。</li>
+</ul>
+<p><strong>追问 1：既然 TS 7 已稳定，升级时最大的坑是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 两类坑。① <strong>默认行为变化</strong>：<code>strict</code>/<code>module: esnext</code>/<code>types: []</code> 变默认、<code>es5</code>/<code>baseUrl</code>/amd/umd 等被移除，老项目 tsconfig 需实打实迁移而非升个版本号。② <strong>生态工具链没跟上</strong>：依赖编译器编程式 API 的 typescript-eslint、ts-morph 代码生成、Vue/Svelte/Astro 模板工具（Volar 等）短期仍需留在 6.0，官方方案是 npm alias 让 <code>tsc</code> 跑 7.0、工具继续消费 6.0。能答出&quot;语言语义没变、变的是编译器和默认配置、工具链要分批迁&quot;是 L5 视野。</p>
+</blockquote>
+<p><strong>追问 2：为何&quot;类型剥离&quot;方向值得关注？它与 Go 编译器提速矛盾吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不矛盾，是两条路线：Go 编译器<strong>优化编译过程</strong>（更快但仍有编译），Node 类型剥离<strong>弱化编译本身</strong>（直接擦除注解运行、少一层构建、启动更快）。剥离只支持可擦除语法——这解释了为何官方反复强调&quot;避免 enum/namespace 这类有运行时语义的语法&quot;，并推出 <code>--erasableSyntaxOnly</code>。能点出这个区别、并说清&quot;生产构建仍需 tsc 做完整类型检查&quot;是加分项。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-typescript-定级-如何定级">Part 6：能否用 TypeScript 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，TS 是前端/全栈面试里区分度最高的探针之一</strong>——天然分层：会写注解 → 懂擦除与结构化 → 会泛型与工具类型 → 能手写条件类型/<code>infer</code>/递归 → 懂工程配置与类型体操取舍 → 跟进演进。但类型编程偏难，<strong>对初中级强问类型体操只会考到背诵</strong>，结合岗位：初中级问到 Part 1/2 即可，类型编程题留给中高级。</p>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会写接口/注解，知道是 JS 超集；说不清类型擦除、结构化</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂类型擦除、结构化、any/unknown/never、拓宽与收窄</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清泛型与工具类型原理、条件类型/分发/infer/映射，能手写常用工具类型</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>能写 <code>UnionToIntersection</code> 等复杂类型，懂 tsconfig/声明文件/enum 取舍，能把控类型体操的度</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 satisfies/const 参数/Go 编译器等演进，能在团队层面制定类型规范与工程选型</td>
+</tr>
+</tbody></table></div>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说&quot;编译期检查、类型擦除、结构化类型&quot;→ 至少 L2；只会说&quot;TS 是 JS 加类型、更规范&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：为什么 <code>unknown</code> 比 <code>any</code> 安全？条件类型为何&quot;分发&quot;、裸类型参数是什么、如何关闭？为什么 <code>UnionToIntersection</code> 要绕函数参数？</p>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否结合真实项目讲出&quot;用类型解决了什么具体问题/踩过什么坑&quot;（边界数据校验、<code>as</code> 滥用导致的 bug）。</li>
+<li><strong>抽象能力</strong>：能否把零散工具类型统一为&quot;<strong>keyof + 映射 + 条件 + infer</strong>&quot;四件套。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;何时不该写复杂类型&quot;、何时用 <code>unknown</code> 替代 <code>any</code>、enum 的替代方案。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度：业务开发问到 Part 3 足够，基础架构/库作者才需 Part 4 的类型体操深度。</p>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到类型体操级</strong>——很多优秀工程师日常够用、没练过复杂类型但理解本质。区分&quot;理解类型系统&quot;与&quot;背过体操题&quot;，前者更有价值。</li>
+<li><strong>把&quot;手写工具类型/<code>UnionToIntersection</code>&quot;作为 L4 分水岭</strong>：能现场推导的人，一定是真懂条件类型与变型的。</li>
+<li><strong>务必问&quot;不该用&quot;</strong>：只堆复杂类型、讲不出代价与逃生策略的，通常停在 L2/L3——识别&quot;炫技型&quot;候选人的关键。</li>
+<li><strong>结合岗位</strong>：业务前端问到 Part 3 即可；TS 库作者、基础架构团队需要 Part 4 深度。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>TS 是什么？→（JS 超集，编译期静态类型，编译后擦除为纯 JS）</li>
+<li>结构化 vs 名义？→（看结构/成员，鸭子类型；名义手段：<code>#</code>、<code>unique symbol</code>、brand）</li>
+<li>类型是什么？编译期 vs 运行时？→（值的集合/约束；边界需运行时校验）</li>
+<li>any/unknown/never/void？→（unknown 是安全版 any，须先收窄；never 穷尽/排除）</li>
+<li>拓宽与收窄？→（<code>as const</code> 锁字面量；typeof/instanceof/真值/可辨识联合收窄）</li>
+<li>泛型本质？→（类型参数化，保留关联；<code>extends</code> 约束、默认值、<code>keyof</code> 约束）</li>
+<li>工具类型怎么实现？→（keyof + 映射 + 条件 + infer 四件套）</li>
+<li>条件类型/分发/infer？→（<code>T extends U?X:Y</code>；裸参数分发，<code>[T]</code> 关闭；infer 解构）</li>
+<li>手写 <code>UnionToIntersection</code>？→（函数参数逆变位置 infer 得交叉）</li>
+<li>interface vs type？→（声明合并；对象 vs 任意类型）</li>
+<li>tsconfig / .d.ts / enum？→（strict 家族、noEmit/declaration；const enum 陷阱与 as const 替代）</li>
+<li>类型体操的度？→（公共 API 才值得；边界用 unknown；复杂类型拖慢编译）</li>
+<li>新趋势？→（satisfies 校验不拓宽、const 参数、NoInfer、Go 编译器提速约 10 倍目标/预览阶段）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–8 问 + 能手写工具类型 → L3</li>
+<li>答到第 9–12 问 + 能写复杂类型、懂取舍 → L4</li>
+<li>答到第 13 问 + 团队级规范/选型视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;TS 会在运行时做类型检查&quot;、&quot;类型注解会被编译进 JS&quot;、&quot;any 和 unknown 差不多&quot;、说不清结构化类型、认为&quot;类型体操越多越专业&quot;→ 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 TypeScript 官方文档与发布说明（satisfies 4.9、const 类型参数 5.0、NoInfer 5.4 等）、TypeScript 原生 Go 移植官方公告与社区 tsgo 进展、DefinitelyTyped、Node.js 类型剥离相关文档，以及 2026 年前端/全栈面试趋势资料。涉及版本细节以官方发布为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

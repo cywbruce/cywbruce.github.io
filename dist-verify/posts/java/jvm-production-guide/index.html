@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>生产向 JVM：排障、调优与三类场景</h1><time dateTime="2026-11-08">2026-11-08</time><div class="post-body"><p>接 <a href="/posts/java/jvm-knowledge-map/">JVM 知识点地图</a>。本文面向<strong>排障与调优</strong>，原则是：<strong>指标驱动、先定位后改参、可回滚</strong>。</p>
+<hr>
+<h2 id="sec-1">一、生产级常盯的细分方向</h2>
+<ol>
+<li><strong>堆与停顿目标</strong>：吞吐优先还是延迟优先；G1 / ZGC 选型  </li>
+<li><strong>元空间与类加载泄漏</strong>：动态生成类、热部署失控  </li>
+<li><strong>直接内存 / Netty</strong>：堆外打满但堆很「健康」  </li>
+<li><strong>线程与栈</strong>：线程爆炸、死锁、池化不当  </li>
+<li><strong>JIT 与启动/预热</strong>：冷启动、高峰前预热  </li>
+<li><strong>容器与 cgroup</strong>：Limit 与 <code>-Xmx</code> / <code>MaxRAMPercentage</code> 一致  </li>
+<li><strong>观测</strong>：GC 日志、JFR、APM、红线告警  </li>
+<li><strong>变更治理</strong>：参数进配置中心/镜像，灰度，禁止人肉乱改线上</li>
+</ol>
+<hr>
+<h2 id="sec-2">二、生产环境常见教训</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>教训</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>盲加 <code>-Xmx</code></td>
+<td>堆变大可能拉长单次 GC，或触发宿主机内存竞争；要配观测</td>
+</tr>
+<tr>
+<td>无界队列 + 线程池</td>
+<td>易 OOM 或假死；池与队列必须有界、有拒绝策略</td>
+</tr>
+<tr>
+<td><code>ThreadLocal</code> 不清理</td>
+<td>线程池复用下典型泄漏</td>
+</tr>
+<tr>
+<td>大对象 / 大缓存进堆</td>
+<td>老年代打满、频繁 Full / Mixed 压力大</td>
+</tr>
+<tr>
+<td>容器里按「宿主机内存」设堆</td>
+<td>超过 Limit 被杀（OOMKilled），表现为「莫名重启」</td>
+</tr>
+<tr>
+<td>只看平均 RT</td>
+<td>要看 P99/P999 与 GC 停顿是否重合</td>
+</tr>
+<tr>
+<td>调参无对照实验</td>
+<td>每次只改一组变量，保留回滚与压测对比</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-3">三、工具链（够用即可）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>工具</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>jstat -gcutil</code></td>
+<td>GC 与各区占比趋势</td>
+</tr>
+<tr>
+<td><code>jstack</code> / Arthas <code>thread</code></td>
+<td>阻塞、死锁、热点栈</td>
+</tr>
+<tr>
+<td><code>jmap</code> / <code>jcmd GC.heap_dump</code></td>
+<td>堆转储，MAT 析泄漏</td>
+</tr>
+<tr>
+<td><code>jcmd VM.native_memory</code></td>
+<td>开启 NMT 后看本地内存</td>
+</tr>
+<tr>
+<td>JFR</td>
+<td>低开销事件画像</td>
+</tr>
+<tr>
+<td>Arthas</td>
+<td>线上动态 trace / watch（慎用生产变更）</td>
+</tr>
+<tr>
+<td>GC 日志 + 可视化</td>
+<td>确认停顿模式</td>
+</tr>
+</tbody></table></div>
+<p>流程建议：业务指标异常 → 是否 GC/线程/内存 → 证据（日志/转储）→ 假设 → 小步变更 → 验证。</p>
+<hr>
+<h2 id="sec-4">四、场景 A：K8s / 容器中的 JVM</h2>
+<h3 id="关键认知">关键认知</h3>
+<ul>
+<li>容器有 <strong>memory limit</strong>；进程总占用（堆 + 元空间 + 直接内存 + 线程栈 + 代码缓存等）超过 Limit 会被杀。  </li>
+<li>现代 JDK 支持容器感知（<code>UseContainerSupport</code> 等，版本以你用的 JDK 为准）。  </li>
+<li>优先用 <strong>百分比</strong> 而非拍脑袋绝对值，例如：</li>
+</ul>
+<pre><code class="language-text">-XX:MaxRAMPercentage=75.0
+-XX:InitialRAMPercentage=50.0
+</code></pre>
+<p>具体比例要给堆外留余量（直接内存、线程、本地库）。</p>
+<h3 id="实践要点">实践要点</h3>
+<ol>
+<li>Limit ≈ 你允许的进程上限；堆只占其中一部分。  </li>
+<li>设好 GC 日志与 heap dump on OOM 路径（注意磁盘与权限）。  </li>
+<li>就绪/存活探针不要在 Full GC 长停顿时误杀——结合停顿目标与探针超时。  </li>
+<li>同工作负载的多副本，堆与 GC 配置尽量一致，避免「随机慢实例」。  </li>
+<li>资源 <code>request/limit</code> 与 JVM 配置一起进 Git，随镜像发布。</li>
+</ol>
+<hr>
+<h2 id="sec-5">五、场景 B：实时数据流（Kafka 消费等）</h2>
+<h3 id="特征">特征</h3>
+<p>分配速率高、对象短命多、偶发大消息、消费线程与业务线程争用 CPU。</p>
+<h3 id="原则">原则</h3>
+<ol>
+<li><strong>减少分配</strong>：复用缓冲区、避免每条消息大额临时对象、注意 JSON 反序列化垃圾。  </li>
+<li><strong>控制并行度</strong>：分区数、消费者并发与 CPU 核匹配；不要靠无限加线程。  </li>
+<li><strong>GC 选择</strong>：延迟敏感用低停顿收集器（如 ZGC，视 JDK 与运维成熟度）；吞吐型批处理可偏 G1/吞吐收集器。  </li>
+<li><strong>背压</strong>：队列有界；处理不过来就降速/丢弃策略明确，避免堆被撑爆。  </li>
+<li><strong>观察</strong>：消费滞后、GC 停顿、反序列化 CPU 是否同升。</li>
+</ol>
+<hr>
+<h2 id="sec-6">六、场景 C：大规模延迟敏感服务</h2>
+<h3 id="目标">目标</h3>
+<p>P99/P999 稳定，GC 停顿可控（按业务定预算，例如数毫秒～数十毫秒级，不要空喊「5ms」却无测量）。</p>
+<h3 id="sec-6-原则">原则</h3>
+<ol>
+<li><strong>先定 SLA</strong>：停顿预算、堆大小、机器规格。  </li>
+<li><strong>选型</strong>：低延迟优先考虑 ZGC（大堆、多核常见）；G1 调停顿目标也要靠日志验证。  </li>
+<li><strong>减少巨型对象与缓存无界增长</strong>；本地缓存设上限。  </li>
+<li><strong>线程与锁</strong>：避免停顿之外的锁竞争伪装成「GC 问题」。  </li>
+<li><strong>变更</strong>：GC 相关参数走灰度；用压测 + 线上百分位对比。  </li>
+<li><strong>协同</strong>：下游超时、重试放大与 GC 叠加会雪崩——限流与舱壁同样重要。</li>
+</ol>
+<hr>
+<h2 id="sec-7">七、调优优先级（别颠倒）</h2>
+<pre><code class="language-text">业务算法 / SQL / 远程调用
+  → 分配与对象生命周期
+    → 线程池与连接池
+      → 堆大小与 GC 选型/目标
+        → 边角 JVM 开关
+</code></pre>
+<p>多数「慢」不是缺一个神秘 <code>-XX</code>，而是 <strong>N+1、池耗尽、缓存不合理</strong>。可对照 <a href="/posts/java/high-concurrency-practice/">没有大流量也能练高并发</a>。</p>
+<hr>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/java/jvm-knowledge-map/">JVM 知识点地图</a>  </li>
+<li><a href="/posts/java/jvm-gc-basics/">JVM GC 入门</a>  </li>
+<li><a href="/posts/java/java-interview/">Java 面试 · JVM</a>  </li>
+<li><a href="/posts/java/good-resources/">资料链接</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -479,6 +479,16 @@ Arthas `trace java.util.HashMap getNode '#cost>10'` 显示该方法 P99 达 42ms
 - L4：能讲真实细节才算——报出 `mqadmin consumerProgress`、同一消息 `reconsumeTimes=2`、37 笔重复发货、`order_id` 3 条记录，以及"4 队列加到 10 消费者无效"的扩容坑。
 - L5：能用事务消息（Half Message + 回查）或本地消息表做"本地事务与发消息"的最终一致，并讲清 CAP 与可靠性/吞吐的取舍。
 
+**加练场景（MQ 案例延伸，对应题库 Q13）：Kafka 积压 100 万条**
+> **速记锚点**：先问能不能丢 → 拉 lag 定位根因 → 可丢重置 offset、不可丢临时 topic 搬运 → 扩分区再扩消费者 → 补监控限流。
+
+- 真实细节：大促生产突增 + 消费者逐条 RPC 下游，lag 从 0 涨到 1,032,447；`kafka-consumer-groups.sh --describe` 见 `LOG-END-OFFSET - CURRENT-OFFSET` 持续拉大；12 分区只起了 3 个消费者。
+- 单条 20ms ≈ 50 条/秒，单实例消化 100 万要 5 个多小时；扩到 12 实例 + 批量 200 条/次，十几分钟追平。
+- 不可丢的订单消息走临时 topic（12 → 60 分区）搬运：极简程序只 poll+send 不查库，按 key 哈希保局部顺序，追平后切回原链路；可丢的埋点直接 `--reset-offsets --to-latest --execute`。
+- 面试官主问："100 万条积压你到场怎么处理？" 追问："扩消费者前为什么要先扩分区？""加消费者把下游 DB 打挂了怎么办？"
+- 定级：只说加实例/重置 → L2；先问业务+拉 lag → L3；临时 topic 搬运+数字换算+下游保护 → L4；上升到 lag 告警/压测水位/限流降级 → L5。一票否决：不问能不能丢就重置 offset、以为加分区不影响 key 顺序。
+
+
 ### 案例 15｜Elasticsearch（对应题库：`Elasticsearch-面试题库.md`）
 
 > **速记锚点**：term 不分词、match 先分词；主分片数是路由公式的模数，改了数据就找不到，所以只能 reindex + alias 切流。

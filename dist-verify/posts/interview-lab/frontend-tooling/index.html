@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>前端工程化面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>前端工程化（模块化 / 构建工具 / 包管理 / 编译转译 / 产物性能 / 工程规范）</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>工程化的每道题，最终都会落到&quot;输入是模块化的源码，输出是能在浏览器高效加载、可缓存、可协作维护的产物&quot;这条主线</strong>。只会配 <code>vite.config</code> 却讲不清 ESM 与构建流程的人，基本停留在工具 API 记忆层。
+配套：本题库可作为全栈 / 前端面试定级体系的独立一套使用，自带 L1–L5 定级表与面试官速查表。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（模块化与构建内核）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（题眼，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：Rust 工具链与 bundleless</a></li>
+<li><a href="#part-6">Part 6：能否用前端工程化定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对前端工程化的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>前端工程化是指用<strong>工程手段</strong>把&quot;写页面&quot;变成&quot;可协作、可维护、高性能交付&quot;的过程，核心解决<strong>模块化、构建、包管理、转译、产物性能</strong>五大问题。</p>
+<p><strong>模块化</strong>是地基：早期用 CommonJS / AMD / UMD，现在以 <strong>ESM</strong> 为主流，因为它静态可分析，能支撑 Tree Shaking。</p>
+<p><strong>构建工具</strong>负责把源码转成浏览器可运行的产物：Webpack 是&quot;一切皆模块&quot;的打包器，Vite 则利用<strong>原生 ESM + esbuild 预构建</strong>让 dev 阶段免打包、秒级启动。</p>
+<p><strong>包管理</strong>上 npm / yarn / pnpm 解决依赖安装与版本锁定，pnpm 用<strong>硬链接 + 符号链接 + 内容寻址存储</strong>大幅省磁盘、杜绝幽灵依赖。</p>
+<p><strong>编译转译</strong>层用 Babel / SWC / esbuild 把新语法降级并按需注入 polyfill；TypeScript 提供类型与擦除式编译。</p>
+<p>最终落到<strong>产物与性能</strong>：code splitting、动态 import、<code>contenthash</code> 长缓存、gzip/brotli、source map，再配合 ESLint / CI 形成闭环。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 模块化（ESM）/ 构建（Webpack vs Vite）/ 包管理（pnpm）/ 转译（Babel·SWC）/ 产物性能（分割·缓存）五个点，对应入门到高级。能讲清 ESM 静态特性与 Vite 免打包原理的，直接往 Part 3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-为什么需要前端工程化-它主要解决哪些问题">Q1. 为什么需要前端工程化？它主要解决哪些问题？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>早期前端是&quot;HTML + jQuery 脚本&quot;堆砌，应用变大后暴露出<strong>全局污染、依赖混乱、重复劳动、无类型检查、无压缩优化</strong>等问题。</li>
+<li>工程化就是把软件工程方法引入前端，目标可归纳为：<ul>
+<li><strong>模块化</strong>：把代码拆成高内聚模块，解决命名冲突与依赖管理。</li>
+<li><strong>自动化</strong>：自动完成编译、压缩、测试、部署，减少手工重复。</li>
+<li><strong>规范化</strong>：统一代码风格（ESLint/Prettier）、提交规范（Husky）、目录约定。</li>
+<li><strong>性能</strong>：打包压缩、按需加载、缓存策略，优化加载与运行。</li>
+</ul>
+</li>
+<li>本质：<strong>用工具链把开发体验与线上性能同时提上去</strong>，而不是&quot;为了用工具而用工具&quot;。</li>
+</ul>
+<p><strong>追问 1：工程化和&quot;构建工具&quot;是一回事吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。构建工具（Webpack/Vite）只是工程化的一环。工程化是<strong>体系</strong>：涵盖模块化规范、包管理、编译、代码规范、测试、CI/CD、部署、监控等。构建工具主要解决&quot;源码→产物&quot;这一段。</p>
+</blockquote>
+<p><strong>追问 2：dev 和 prod 环境的构建目标有什么不同？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> dev 追求<strong>快启动、快热更新、源码可调试</strong>（source map 完整、不压缩、保留 devTools）；prod 追求<strong>体积最小、加载最快、缓存友好</strong>（压缩混淆、Tree Shaking、contenthash、去掉或单独上传 source map）。二者配置必须区分，典型用 <code>mode</code> 或 <code>import.meta.env.DEV/PROD</code> 注入差异。</p>
+</blockquote>
+<hr>
+<h3 id="q2-commonjs-和-esm-的核心差异是什么">Q2. CommonJS 和 ESM 的核心差异是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>CommonJS (CJS)</th>
+<th>ES Module (ESM)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>设计时代</td>
+<td>Node 早期，运行时模块规范</td>
+<td>ES2015 语言级规范，编译期静态</td>
+</tr>
+<tr>
+<td>加载时机</td>
+<td><strong>运行时</strong>加载，<code>require</code> 可在任意位置、条件调用</td>
+<td><strong>编译期</strong>静态解析，<code>import</code> 必须在顶层</td>
+</tr>
+<tr>
+<td>导出本质</td>
+<td><code>module.exports</code> 多为<strong>值拷贝</strong>（导出时拷贝一份）</td>
+<td><code>export</code> 是<strong>实时绑定</strong>（live binding，引用原值）</td>
+</tr>
+<tr>
+<td>循环依赖</td>
+<td>加载一半就返回<strong>当前已导出的部分</strong>，可能拿不完整</td>
+<td>依赖图先解析完成，配合实时绑定更可控</td>
+</tr>
+<tr>
+<td>适用</td>
+<td>Node 服务端、老生态</td>
+<td>浏览器 + 现代 Node，Tree Shaking 的基础</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>关键差异：<strong>CJS 是运行时、动态、值拷贝；ESM 是编译期、静态、实时绑定</strong>。</li>
+</ul>
+<p><strong>追问 1：为什么说 ESM 的导入是&quot;实时绑定&quot;？给个例子。</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ESM 导入的是变量的<strong>只读引用</strong>，不是值快照。例如 <code>counter.js</code> 里 <code>export let count = 1</code> 并定时 <code>count++</code>；<code>main.js</code> 里 <code>import { count }</code>，每次访问都读到<strong>最新值</strong>。而 CJS 若 <code>module.exports = count</code>（基本类型）是拷贝，后续变化不会同步；导出的若是对象则共享引用，这是二者容易混淆之处。</p>
+</blockquote>
+<p><strong>追问 2：Node.js 里 ESM 和 CJS 能互相引用吗？有什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 有条件支持。ESM 可 <code>import</code> CJS（CJS 的 <code>module.exports</code> 作为默认导出）；CJS 用 <code>require()</code> 加载 ESM 在较新 Node 版本才有限支持。<code>package.json</code> 的 <code>type: &quot;module&quot;</code> 决定 <code>.js</code> 按哪种解析，混用要注意：ESM 相对导入必须写全扩展名（如 <code>./a.js</code>），且 ESM 中没有 <code>require</code>/<code>__dirname</code>。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（模块化与构建内核）</h2>
+<blockquote>
+<p>这是&quot;会配工具&quot;和&quot;懂原理&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-esm-为什么是趋势-tree-shaking-的前提是什么-main-module-exports-有何区别">Q3. ESM 为什么是趋势？Tree Shaking 的前提是什么？main / module / exports 有何区别？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>ESM 是趋势的原因</strong>：① 语言级标准，浏览器和 Node 统一；② <strong>静态结构</strong>（import/export 必须在顶层、依赖可静态分析），是 Tree Shaking、依赖预构建的基础；③ 实时绑定 + 循环依赖处理更优；④ 天然支持按需加载 <code>import()</code>。</li>
+<li><strong>Tree Shaking 前提</strong>：<ol>
+<li>必须用 <strong>ESM</strong>——CJS 的动态 <code>require</code> 无法静态确定依赖关系。</li>
+<li>模块<strong>无副作用</strong>或副作用被正确声明：打包器通过 <code>package.json</code> 的 <code>sideEffects</code> 字段判断，<code>sideEffects: false</code> 表示整包无副作用，未引用的导出可安全删除；否则保守保留。</li>
+<li>生产模式开启压缩（Terser/esbuild minify）才能真正&quot;摇掉&quot;死代码。</li>
+</ol>
+</li>
+<li><strong>字段区别</strong>（解析优先级大致为 exports &gt; module &gt; main）：</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+<th>指向</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>main</code></td>
+<td>CommonJS 入口（Node/老打包器）</td>
+<td>CJS 产物</td>
+</tr>
+<tr>
+<td><code>module</code></td>
+<td>社区约定，指向 ESM 入口（非官方标准但广泛支持）</td>
+<td>ESM 产物，利于 Tree Shaking</td>
+</tr>
+<tr>
+<td><code>exports</code></td>
+<td>现代正式方案，按条件暴露子路径、封装内部文件，优先级最高</td>
+<td>条件映射（<code>import</code>/<code>require</code>/<code>types</code>）</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：什么是副作用（side effect）？为什么它对 Tree Shaking 关键？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 副作用指模块被 import 时就执行的行为，如修改全局变量、注册 polyfill、注入 CSS（<code>import &#39;./style.css&#39;</code>）。打包器不确定某文件有无副作用时，<strong>不敢删除</strong>它的未引用导出（删了可能破坏功能）。库作者用 <code>sideEffects: false</code> 或数组白名单明确告知，打包器才敢激进摇树。</p>
+</blockquote>
+<p><strong>追问 2：<code>exports</code> 相比 <code>main</code> 解决了什么痛点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>main</code> 只能暴露单一入口，外部可深度引用包内任意路径（如 <code>lodash/fp</code>），导致内部结构不敢改、可能绕过 ESM 版本。<code>exports</code> 通过<strong>子路径导出映射</strong>显式声明&quot;哪些能被引用&quot;，未列出的路径被封装（Node 会报错），还能按 <code>import</code>/<code>require</code> 条件分别返回 ESM/CJS 产物。</p>
+</blockquote>
+<hr>
+<h3 id="q4-webpack-的构建流程是怎样的-loader-和-plugin-分别负责什么">Q4. Webpack 的构建流程是怎样的？loader 和 plugin 分别负责什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>构建流程</strong>：<ol>
+<li><strong>初始化</strong>：读取配置，创建 Compiler 对象，加载插件。</li>
+<li><strong>编译</strong>：从 <code>entry</code> 出发递归解析依赖，用对应 <strong>loader</strong> 把各类资源（<code>.tsx</code>/<code>.scss</code>/图片）转成 Webpack 可识别的 JS 模块，构建<strong>依赖图</strong>。</li>
+<li><strong>封装</strong>：把每个模块封装成 Module 对象，按依赖关系生成 chunk。</li>
+<li><strong>优化与输出</strong>：Tree Shaking、代码分割、压缩，通过 <code>output</code> 把 chunk 写成最终 bundle。</li>
+</ol>
+</li>
+<li><strong>loader vs plugin</strong>：<ul>
+<li><strong>loader</strong>：<strong>转换器</strong>，作用于<strong>单个模块文件</strong>，把非 JS 转成 JS 模块（如 <code>ts-loader</code>、<code>babel-loader</code>、<code>css-loader</code>），本质是函数。</li>
+<li><strong>plugin</strong>：<strong>扩展器</strong>，作用于<strong>整个构建生命周期</strong>，监听钩子在打包的特定时机做更宽泛的事（如 <code>HtmlWebpackPlugin</code> 生成 HTML、<code>DefinePlugin</code> 注入环境变量、压缩、资源优化）。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问 1：多个 loader 的执行顺序是什么？如何记忆？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 同一 rule 下 loader <strong>从后往前</strong>执行：<code>use: [&#39;style-loader&#39;, &#39;css-loader&#39;, &#39;less-loader&#39;]</code> 的顺序是 <strong>less-loader → css-loader → style-loader</strong>。可记为&quot;先转译后注入&quot;：less 编译成 css，css-loader 处理 <code>@import</code>/<code>url()</code> 转成 JS 模块，最后 style-loader 把样式注入 DOM。</p>
+</blockquote>
+<p><strong>追问 2：plugin 的底层机制是什么？Tapable 了解吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Webpack 的 plugin 基于 <strong>Tapable 事件流</strong>机制。Tapable 提供 <code>SyncHook</code>/<code>AsyncSeriesHook</code>/<code>AsyncParallelHook</code> 等钩子；Webpack 在构建各阶段广播钩子（如 <code>emit</code>、<code>compilation</code>、<code>done</code>），插件通过 <code>compiler.hooks.xxx.tap(...)</code> <strong>注册回调</strong>介入。所以 plugin 本质是&quot;在钩子上挂函数，在特定时机修改构建结果&quot;，这是理解 Webpack 可扩展性的核心。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（题眼，定级主战场）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清 Vite 原理、pnpm 存储、Babel 编译，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q5-vite-为什么快-讲讲它的-dev-server-依赖预构建-hmr-和生产打包机制">Q5. Vite 为什么快？讲讲它的 dev server、依赖预构建、HMR 和生产打包机制。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>核心：dev 阶段不打包，利用浏览器原生 ESM</strong>。浏览器直接请求源码模块，dev server 按需转换返回，<strong>无需等待整包构建</strong>，启动是&quot;秒级&quot;的。</li>
+<li><strong>依赖预构建（esbuild）</strong>：首次启动用 <strong>esbuild</strong>（Go 编写，极快）把 CJS / UMD 依赖预打包成 ESM，并合并内部模块——解决两点：① CJS 依赖浏览器不能直接用；② 避免海量小模块请求导致&quot;请求瀑布&quot;。</li>
+<li><strong>HMR（热更新）</strong>：基于 ESM 和 WebSocket，模块变更时精确失效受影响的模块链，只重新请求变更模块，更新速度与项目规模基本无关。</li>
+<li><strong>生产打包用 Rollup</strong>：dev 的免打包不适合生产（大量模块请求、无优化），生产用 <strong>Rollup</strong> 做 Tree Shaking、代码分割、压缩，输出优化后的静态资源。</li>
+<li><strong>为什么快总结</strong>：esbuild 预构建 + 原生 ESM 免打包 + 按需编译 + HMR 精准更新。</li>
+</ul>
+<pre><code class="language-js">// vite.config.ts 典型结构
+export default defineConfig({
+  plugins: [vue()],
+  build: { rollupOptions: { output: { manualChunks: { vendor: [&#39;vue&#39;, &#39;react&#39;] } } } },
+  server: { port: 5173 }
+})
+</code></pre>
+<p><strong>追问 1：既然 dev 用原生 ESM，为什么生产还要打包？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 生产打包是为了<strong>加载性能与兼容性</strong>：① 减少 HTTP 请求数（避免瀑布）；② Tree Shaking / 压缩 / 代码分割减小体积；③ <code>contenthash</code> 做长缓存；④ 兼容旧浏览器与处理 CJS 依赖；⑤ 支持预加载、模块合并。dev 的&quot;快&quot;是开发体验，prod 的&quot;打包&quot;是线上性能，目标不同。</p>
+</blockquote>
+<p><strong>追问 2：Vite 的 HMR 和 Webpack 的 HMR 本质区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Webpack HMR 基于<strong>打包后的 bundle</strong>，改动后需重新构建受影响 chunk，大项目会变慢；Vite HMR 直接基于<strong>原生 ESM 模块</strong>，依赖图精确失效，只让浏览器重拉变更模块，速度与项目规模弱相关。</p>
+</blockquote>
+<p><strong>追问 3：什么场景仍选 Webpack 而非 Vite？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 有特殊构建需求、深度依赖 Webpack 私有 loader/plugin 的老项目，迁移成本高；② 需要 Webpack 更成熟的生态与大型复杂定制；③ 团队对 Webpack 更熟。选型看项目规模、历史包袱与团队熟悉度，而非&quot;谁更新潮&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q6-pnpm-为什么省磁盘-lockfile-和语义化版本分别起什么作用-什么是幽灵依赖">Q6. pnpm 为什么省磁盘？lockfile 和语义化版本分别起什么作用？什么是幽灵依赖？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>pnpm 省磁盘的原理</strong>：<ul>
+<li><strong>content-addressable store（内容寻址存储）</strong>：依赖内容按 hash 存在全局 store（如 <code>~/.pnpm-store</code>），<strong>同一版本全机器只存一份</strong>。</li>
+<li><strong>硬链接（hard link）</strong>：项目 <code>node_modules</code> 里的文件不是复制，而是<strong>硬链接</strong>到 store 中的文件，多项目共享同一份物理存储，几乎不额外占空间。</li>
+<li><strong>符号链接（symbolic link）</strong>：<code>node_modules/.pnpm</code> 下按版本平铺真实包，业务依赖目录通过<strong>符号链接</strong>指向它，形成严格嵌套结构。</li>
+</ul>
+</li>
+<li><strong>幽灵依赖（phantom dependency）</strong>：npm 的<strong>依赖提升（hoist）<strong>会把子依赖提到顶层 <code>node_modules</code>，于是代码能 <code>require</code> 一个</strong>未在 package.json 声明</strong>的包——这就是幽灵依赖。危险在于依赖树一变（某包不再依赖它）代码就崩溃。pnpm 用符号链接构造<strong>严格隔离</strong>的 <code>node_modules</code>，未声明的包不可见，从根上杜绝。</li>
+<li><strong>lockfile 作用</strong>：锁定<strong>依赖树的精确版本与结构</strong>（含传递依赖），保证不同人、机器、时间 <code>install</code> 出<strong>完全一致</strong>的结果，是可复现构建与 CI 稳定性的基础，应提交入库。</li>
+<li><strong>语义化版本（SemVer <code>major.minor.patch</code>）</strong>：<code>^1.2.3</code> 允许 minor/patch 升级，<code>~1.2.3</code> 只允许 patch。SemVer 描述&quot;<strong>期望的兼容范围</strong>&quot;，lockfile 锁定&quot;<strong>实际安装的确切版本</strong>&quot;——范围给灵活度，lockfile 给确定性。</li>
+</ul>
+<p><strong>追问 1：npm / yarn / pnpm 的核心差异？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> npm 是官方方案（v5 起有 lockfile）；yarn 早期以速度和确定性 lockfile 取胜，引入 workspaces；pnpm 用硬链接+符号链接省磁盘、严格隔离杜绝幽灵依赖、monorepo 支持优秀。现代 npm 也在吸收彼此特性，差距缩小，但<strong>存储模型</strong>仍是 pnpm 的独有优势。</p>
+</blockquote>
+<p><strong>追问 2：什么是 workspaces / monorepo？pnpm 如何支持？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> monorepo 是&quot;<strong>一个仓库管理多个包</strong>&quot;的策略；workspaces 是包管理器提供的原生支持，让多个包互相依赖、共享 lockfile、统一安装。pnpm 通过根 <code>pnpm-workspace.yaml</code> 声明工作区，支持 <code>workspace:*</code> 协议引用本地包，配合 <code>pnpm -r</code> 批量执行命令，是当前 monorepo 的主流选择之一。</p>
+</blockquote>
+<hr>
+<h3 id="q7-babel-的编译原理是什么-polyfill-怎么回事-swc-esbuild-为什么更快">Q7. Babel 的编译原理是什么？polyfill 怎么回事？SWC/esbuild 为什么更快？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Babel 三阶段</strong>：<ol>
+<li><strong>Parse</strong>：用 <code>@babel/parser</code> 把源码解析成 <strong>AST（抽象语法树）</strong>。</li>
+<li><strong>Transform</strong>：遍历 AST，由 <strong>plugin / preset</strong> 按规则增删改节点（如箭头函数转普通函数、TS 类型擦除）。</li>
+<li><strong>Generate</strong>：用 <code>@babel/generator</code> 把修改后的 AST 生成目标代码（可带 source map）。</li>
+</ol>
+</li>
+<li><strong>plugin vs preset</strong>：plugin 是单个转换规则；preset 是<strong>一组 plugin 的集合</strong>（如 <code>@babel/preset-env</code> 按目标浏览器自动决定需要哪些转换）。</li>
+<li><strong>polyfill</strong>：语法转换（如箭头函数）解决&quot;语法认不认&quot;，新 API（如 <code>Promise</code>、<code>Array.prototype.flat</code>）需要<strong>运行时补齐</strong>——这就是 polyfill。<code>core-js</code> 是主流库；<code>@babel/preset-env</code> 配合 <code>useBuiltIns: &#39;usage&#39;/&#39;entry&#39;</code> + <code>corejs</code> 按需注入。Babel 7.4 起 <code>@babel/polyfill</code> 已废弃，直接用 <code>core-js</code> + <code>regenerator-runtime</code>。</li>
+<li><strong>SWC / esbuild 为什么快</strong>：用 <strong>Rust / Go</strong> 编写，是<strong>原生编译型</strong>工具，多线程并行、内存模型高效，相比纯 JS 的 Babel 有<strong>数量级</strong>速度提升，可替代 Babel 转译或作为打包器。</li>
+</ul>
+<p><strong>追问 1：Babel 和 TypeScript 编译器（tsc）什么关系？transpile only 是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Babel <strong>只做语法转换、不做类型检查</strong>，通过 <code>@babel/preset-typescript</code> 擦除类型（快）；<code>tsc</code> 既转译又做完整类型检查（慢但严谨）。<strong>transpile only</strong> 指跳过类型检查、只转译（如 esbuild 转 TS、<code>ts-loader</code> 的 <code>transpileOnly: true</code>），常配合 <code>fork-ts-checker-webpack-plugin</code> 在独立进程检查类型，兼顾速度与正确性。</p>
+</blockquote>
+<p><strong>追问 2：<code>@babel/preset-env</code> 的 targets 如何影响产物？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 它根据 <code>targets</code>（浏览器兼容范围，来自 <code>.browserslistrc</code>）<strong>只转译目标环境不支持的语法、只注入缺失的 polyfill</strong>。目标越宽（兼容旧浏览器）转译和 polyfill 越多、体积越大；目标越窄（只支持现代浏览器）产物越接近源码。</p>
+</blockquote>
+<p><strong>追问 3：Babel 会被 SWC 取代吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 纯转译性能敏感场景（大型项目构建慢）SWC/esbuild 优势明显，Vite/Next.js 已大量采用；但 Babel 生态最成熟、自定义 plugin 最丰富，复杂定制仍依赖它。趋势是&quot;<strong>性能敏感用 Rust/Go 工具，复杂定制用 Babel</strong>&quot;并存，而非一刀切取代。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q8-code-splitting-contenthash-gzip-brotli-source-map-各有什么门道">Q8. code splitting、contenthash、gzip/brotli、source map 各有什么门道？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>code splitting（代码分割）</strong>：把 bundle 拆成多个 chunk 按需加载，减小首屏体积。三种常见方式：① <strong>入口分割</strong>（多 entry）；② <strong>动态 <code>import()</code></strong>（路由级/组件级懒加载，返回 Promise）；③ <strong>SplitChunksPlugin</strong> 抽取公共/ vendor chunk。</li>
+<li><strong>动态 import</strong>：<code>const mod = await import(&#39;./heavy&#39;)</code>，打包器把 <code>./heavy</code> 单独打成 chunk，首次用到才下载，是首屏优化利器。</li>
+<li><strong>contenthash 长缓存</strong>：产物文件名带<strong>内容 hash</strong>（如 <code>app.a1b2c3.js</code>）。内容变→hash 变→URL 变→重新下载；内容不变→命中强缓存（<code>Cache-Control: max-age=31536000, immutable</code>）。区分 <code>hash</code>（整次构建）/ <code>chunkhash</code>（按 chunk）/ <code>contenthash</code>（按文件内容，最精确）。</li>
+<li><strong>gzip / brotli</strong>：服务端/网关压缩文本资源传输，brotli 压缩率通常高于 gzip；构建阶段可预生成 <code>.gz</code>/<code>.br</code> 由 Nginx/CDN 直接返回，省去实时压缩开销。</li>
+<li><strong>source map</strong>：映射压缩代码到源码便于调试，类型很多（<code>eval</code>/<code>cheap-module-source-map</code>/<code>source-map</code> 等），dev 用快而详细的，prod 用完整的或 hidden 的。</li>
+</ul>
+<p><strong>追问 1：生产环境 source map 有什么泄露风险？如何兼顾调试与安全？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 若把完整 source map 随产物发布到公网，任何人都能还原<strong>源码逻辑</strong>，有安全风险。做法：生产用 <code>hidden-source-map</code>（生成但不引用）或 <code>nosources-source-map</code>（不含源码内容），把 source map <strong>只上传到错误监控平台</strong>（Sentry 等）还原线上堆栈，不放公开静态目录。</p>
+</blockquote>
+<p><strong>追问 2：chunk 拆分过细有什么问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 拆太细导致<strong>HTTP 请求数激增</strong>、chunk 间重复代码、首次并行加载变慢（HTTP/2 下影响变小但仍有开销）。应按<strong>路由/功能边界 + 公共依赖</strong>合理拆分，配合 <code>prefetch</code>/<code>preload</code> 预加载，而非&quot;能拆就拆&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q9-首屏体积过大-构建很慢-分别怎么排查和优化">Q9. 首屏体积过大、构建很慢，分别怎么排查和优化？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>首屏体积过大</strong>：<ol>
+<li><strong>先量化</strong>：用 <code>webpack-bundle-analyzer</code> / <code>rollup-plugin-visualizer</code> 出<strong>体积分析图</strong>定位大模块。</li>
+<li><strong>按需加载</strong>：路由懒加载 + 组件动态 <code>import()</code>；大依赖按功能引入（如 lodash-es 按需、图标按需）。</li>
+<li><strong>Tree Shaking</strong>：确认用 ESM、<code>sideEffects</code> 正确、prod 模式开启。</li>
+<li><strong>拆分 vendor / 提取公共 chunk</strong>，配合 CDN 与长缓存。</li>
+<li><strong>压缩与图片优化</strong>：gzip/brotli、图片转 WebP/AVIF、字体子集化。</li>
+</ol>
+</li>
+<li><strong>构建很慢</strong>：<ol>
+<li><strong>先定位瓶颈</strong>：用 <code>speed-measure-webpack-plugin</code> 或 <code>--profile</code> 测各 loader/plugin 耗时，判断是转译慢、压缩慢还是 IO 慢。</li>
+<li><strong>转译提速</strong>：Babel 换 SWC/esbuild；缩小 <code>include</code>/<code>exclude</code>（别对 <code>node_modules</code> 做 babel-loader）；开缓存（<code>babel-loader?cacheDirectory</code>、Webpack 5 <code>filesystem</code> cache）。</li>
+<li><strong>并行/多核</strong>：<code>thread-loader</code>、terser 并行。</li>
+<li><strong>换工具</strong>：dev 迁 Vite（免打包），或用 Rspack/Rollup 等更快构建器。</li>
+<li><strong>减少不必要工作</strong>：dev 关压缩、关昂贵类型的 source map、按需构建。</li>
+</ol>
+</li>
+</ul>
+<p><strong>追问 1：为什么&quot;先量化再优化&quot;是铁律？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 成因多样，凭直觉常做无用功（瓶颈在图片却去折腾 Babel）。用分析工具拿到<strong>数据</strong>（谁最大、谁最慢），针对 TOP 瓶颈下手收益最大，并有基线数据验证效果。</p>
+</blockquote>
+<p><strong>追问 2：转译慢但类型检查也慢，怎么兼顾？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用 <strong>transpile only</strong>（esbuild/SWC）做快速转译，把类型检查<strong>挪到独立进程</strong>（<code>fork-ts-checker-webpack-plugin</code>）或 CI 异步执行。开发时不等类型检查、构建飞快，提交/CI 时仍保证类型正确。</p>
+</blockquote>
+<hr>
+<h3 id="q10-依赖冲突-缓存失效-webpack-迁移-vite-的坑有哪些-工程规范如何落地">Q10. 依赖冲突、缓存失效、Webpack 迁移 Vite 的坑有哪些？工程规范如何落地？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>依赖冲突</strong>：同一包多版本共存导致行为异常或体积翻倍。排查用 <code>npm ls &lt;pkg&gt;</code> / <code>pnpm why &lt;pkg&gt;</code> 看依赖树；解法：升级统一版本、用 <code>overrides</code>（npm/pnpm）或 <code>resolutions</code>（yarn）强制版本、<code>dedupe</code>。</li>
+<li><strong>缓存失效</strong>：① <strong>浏览器缓存</strong>：文件名无 hash 导致更新不生效 → 用 contenthash + 合理 Cache-Control（HTML 用 no-cache，静态资源长缓存）；② <strong>构建缓存</strong>：缓存没失效导致产物陈旧 → 确保缓存 key 包含配置/依赖变化，必要时清 <code>.cache</code>/<code>node_modules/.vite</code>。</li>
+<li><strong>Webpack 迁移 Vite 的坑</strong>：① <code>require</code>/CJS 依赖需预构建或改 ESM；② Webpack 专用 loader/plugin 无对应 Vite 插件，需找替代或改写；③ 环境变量从 <code>process.env</code> 改为 <code>import.meta.env.VITE_</code>（前缀约束）；④ <code>__dirname</code>/<code>process</code> 等 Node 全局变量浏览器不可用；⑤ 路径别名、静态资源引用方式差异；⑥ dev 用 esbuild、prod 用 Rollup，行为可能与 Webpack 不同，要回归测试。</li>
+</ul>
+<p><strong>工程规范落地：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>工具</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>ESLint</strong></td>
+<td>代码质量/潜在 bug 静态检查，配共享 config 统一规则</td>
+</tr>
+<tr>
+<td><strong>Prettier</strong></td>
+<td>统一代码格式（缩进、引号、换行），与 ESLint 分工（格式交 Prettier）</td>
+</tr>
+<tr>
+<td><strong>Husky + lint-staged</strong></td>
+<td>Git hooks：提交前只对<strong>暂存文件</strong>跑 lint/format，阻止坏代码入库</td>
+</tr>
+<tr>
+<td><strong>CI/CD</strong></td>
+<td>提交后自动跑 lint + test + build，绿了才部署，保证主干质量</td>
+</tr>
+</tbody></table></div>
+<p>环境变量注入：dev 用 <code>.env.development</code>、prod 用 <code>.env.production</code>，构建时通过 <code>DefinePlugin</code>（Webpack）或 <code>import.meta.env</code>（Vite）<strong>注入并区分</strong>，敏感信息绝不前端硬编码。</p>
+<p><strong>追问 1：为什么 lint-staged 只处理暂存文件，而不是全量？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 全量 lint 大项目很慢，且会把历史遗留问题一起暴露、阻塞提交。<code>lint-staged</code> 只检查 <code>git add</code> 的文件，反馈快、聚焦本次改动，是提交前门禁最佳实践（全量检查交给 CI）。</p>
+</blockquote>
+<p><strong>追问 2：微前端是什么？qiankun 和 Module Federation 的区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 微前端把大应用拆成多个可独立开发、部署的子应用再聚合。<strong>qiankun</strong>（基于 single-spa）是<strong>运行时容器</strong>方案：主应用按路由加载子应用，用 JS 沙箱 + 样式隔离，接入成本低、技术栈无关。<strong>Module Federation</strong>（Webpack 5 / Vite 插件）是<strong>模块共享</strong>方案：运行时从远端动态加载模块，可共享依赖、互相暴露/消费组件，更灵活但心智负担高。前者偏&quot;应用级拼装&quot;，后者偏&quot;模块级共享&quot;。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-rust-工具链与-bundleless">Part 5：2026 新趋势：Rust 工具链与 bundleless</h2>
+<blockquote>
+<p>加分题，考察技术视野；涉及版本以官方发布为准，细节保守表述。</p>
+</blockquote>
+<h3 id="q11-谈谈-rust-工具链的普及-rolldown-lightning-css-和-bundleless-趋势">Q11. 谈谈 Rust 工具链的普及、Rolldown、Lightning CSS 和 bundleless 趋势。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Rust / Go 工具链普及</strong>：构建性能瓶颈催生&quot;原生化&quot;浪潮——<strong>SWC</strong>（Rust，转译）、<strong>esbuild</strong>（Go，构建/转译）、<strong>Rspack</strong>（字节开源，Rust，兼容 Webpack 生态）、<strong>Turbopack</strong>（Vercel，Rust，Next.js 构建工具，主打增量计算）、<strong>Oxc</strong>（Rust 高性能 JS 工具集，涵盖 parser/linter/transformer/minifier）。共同点是<strong>用系统级语言换数量级性能</strong>。</li>
+<li><strong>Rolldown</strong>：由 Evan You 团队推进的 <strong>Rust 版 Rollup</strong>，目标兼容 Rollup 插件生态同时获得 Rust 级速度。它正<strong>逐步集成进 Vite 生态</strong>，团队已规划将其作为未来默认生产打包器（路线图层面），但目前 <strong>Vite 7 默认生产打包仍是 Rollup</strong>——面试中不该把&quot;已默认切换&quot;说成既成事实，以官方版本公告为准。</li>
+<li><strong>Lightning CSS</strong>：Rust 编写的 CSS 工具，把<strong>解析、浏览器前缀补全、降级转译、压缩</strong>合为一步，速度远超纯 JS 的 PostCSS 类方案，已被 Parcel、Vite 等采用/支持。</li>
+<li><strong>bundleless（无打包）</strong>：开发阶段基于原生 ESM <strong>不打 bundle</strong>（Vite/Snowpack 思路），浏览器按需加载；生产仍倾向打包优化。随 HTTP/2、原生 ESM、import maps 成熟，&quot;构建&quot;正从&quot;必须打包&quot;走向&quot;按需转换 + 必要时打包&quot;。</li>
+</ul>
+<p><strong>追问 1：为什么前端工具链集体转向 Rust/Go？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> JS 是解释型、主线程单线程语言，CPU 密集任务（解析、转译、压缩）性能受限；Rust/Go 是编译型原生语言，可多线程并行、内存可控，性能有数量级提升。当项目大到&quot;构建慢&quot;成为真实痛点，用系统语言重写工具链就是高收益选择。</p>
+</blockquote>
+<p><strong>追问 2：bundleless 会不会彻底取代打包？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 短期不会。生产仍需要打包做 Tree Shaking、压缩、代码分割、缓存指纹与兼容性处理，这些是&quot;加载性能&quot;刚需。bundleless 主要革新<strong>开发体验</strong>（免打包、秒启动、精准 HMR）。更可能二者长期共存、各司其职。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用前端工程化定级-如何定级">Part 6：能否用前端工程化定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，前端工程化是区分度很好的探针</strong>——它天然分层：会用工具 → 懂模块化/构建概念 → 懂底层原理 → 能排查优化实战问题 → 懂体系演进与技术选型。但它覆盖面广，<strong>对初中级候选人要控制范围</strong>：招初中级问到 Part 1/2 即可，强问 Vite 内核或 pnpm 存储只会考到背诵。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会用 Vite/Webpack 脚手架，知道 CJS/ESM 名字；说不清差异与构建流程</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂 ESM 静态优势与 Tree Shaking 前提、loader/plugin 分工、Babel 三阶段</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲得清 Vite 原理、pnpm 存储模型、Babel/SWC 取舍；能做技术选型</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有体积/构建优化实战、能排查依赖冲突与缓存失效、主导过迁移</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 Rust 工具链与 bundleless 演进，能把工程化放入团队规范与架构治理</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;模块化+构建+包管理+转译+产物&quot;五条主线 → 至少 L2；只会说&quot;用 Webpack 打包&quot; → 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：</p>
+<ul>
+<li>为什么 ESM 能 Tree Shaking 而 CJS 不行？（静态分析 vs 运行时动态）</li>
+<li>为什么 Vite dev 快、prod 还要打包？（开发体验 vs 线上性能）</li>
+<li>为什么 pnpm 既省磁盘又杜绝幽灵依赖？（硬链接 + 严格隔离）</li>
+<li>为什么用 contenthash 能长缓存？（内容变 URL 变）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出<strong>具体的优化/排障案例</strong>（&quot;bundle analyzer 发现某依赖全量引入&quot;&quot;迁移 Vite 踩了 <code>process.env</code> 的坑&quot;&quot;构建慢定位到 babel-loader 没排除 node_modules&quot;）。</li>
+<li><strong>抽象能力</strong>：能否把工具归纳为统一本质——Webpack/Vite/Rspack → &quot;<strong>模块图 + 转换 + 产物优化</strong>&quot;；CJS/ESM/AMD/UMD → &quot;<strong>模块规范与依赖解析时机</strong>&quot;；npm/yarn/pnpm → &quot;<strong>依赖树 + 存储模型 + 确定性</strong>&quot;。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;什么场景不该用&quot;——小项目别上微前端、dev 快不等于 prod 优、拆包过细反而慢。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度：业务开发问到 Part 3 足够；基建/平台团队才需要 Part 4 实战与 Part 5 视野。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到源码级</strong>——很多优秀中级工程师没背 Vite 源码但理解思想。区分&quot;理解设计&quot;和&quot;背过实现&quot;，前者更有价值。</li>
+<li><strong>把&quot;实战排障&quot;作为 L4 分水岭</strong>：能讲清一次完整的体积/构建优化或迁移复盘的人，通常是真做过。</li>
+<li><strong>版本事实要核实</strong>：如 Rolldown 与 Vite 7 的关系、Babel polyfill 废弃等，别用过时结论误导，也不接受候选人把&quot;计划中&quot;说成&quot;已默认&quot;。</li>
+<li><strong>结合岗位</strong>：前端业务开发问到 Part 3/4 足够；工程化平台/架构团队才深挖 Part 4/5。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是前端工程化？→（模块化/构建/包管理/转译/产物性能）</li>
+<li>CJS vs ESM？→（运行时 vs 编译期、值拷贝 vs 实时绑定）</li>
+<li>ESM 为何是趋势 / Tree Shaking 前提？→（静态分析、sideEffects、main/module/exports）</li>
+<li>Webpack 流程 + loader/plugin？→（依赖图、loader 转换单文件、plugin 监听 Tapable 钩子）</li>
+<li>Vite 为什么快？→（原生 ESM 免打包、esbuild 预构建、精准 HMR、prod 用 Rollup）</li>
+<li>pnpm 为何省磁盘 / 幽灵依赖？→（硬链接+符号链接+content-addressable store、严格隔离）</li>
+<li>Babel 原理 / SWC 提速？→（parse→transform→generate、preset/plugin、core-js；Rust/Go）</li>
+<li>code splitting / contenthash / source map？→（懒加载、内容指纹长缓存、source map 泄露风险）</li>
+<li>首屏大 / 构建慢怎么排查？→（先量化、按需加载、换原生工具、缓存）</li>
+<li>依赖冲突 / 缓存失效 / 迁移 Vite 坑？→（overrides、contenthash、环境变量/插件替代）</li>
+<li>2026 新趋势？→（Rust 工具链、Rolldown 逐步集成、Lightning CSS、bundleless 共存）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–7 问 + 能讲原理 → L3</li>
+<li>答到第 8–10 问 + 有实战复盘 → L4</li>
+<li>答到第 11 问 + 体系化演进判断 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Vite 完全没有打包、生产也不用构建&quot;、说不清 CJS 与 ESM 的加载时机差异、认为&quot;pnpm 只是装得快&quot;、把&quot;计划中的 Rolldown 默认集成&quot;说成&quot;Vite 7 已默认&quot; → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 Webpack / Vite / Rollup / esbuild / SWC / pnpm / Babel / Rspack / Oxc / Lightning CSS 官方文档与 GitHub 仓库，MDN 关于 ESM 与 source map 的说明，SemVer 规范，以及 2026 年前端工程化面试趋势资料。涉及版本细节（如 Rolldown 与 Vite 的集成进度）以官方发布为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

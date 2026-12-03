@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Java 死锁排查 面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>死锁原理、预防避免与生产排查</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>死锁的每一道题，最终都会落到&quot;四个必要条件 → 破坏条件/资源有序 → 检测工具（jstack/jcmd/线程 dump）→ 线上定位实战&quot;这条主线</strong>。只会背&quot;死锁四个条件&quot;却不会用 jstack 定位的人，基本停留在八股记忆层。
+配套：本题库与 ThreadLocal / synchronized / AQS / 线程池等共同构成&quot;Java 并发面试定级体系&quot;。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题（死锁四条件）</a></li>
+<li><a href="#part-2">Part 2：底层原理题（预防、避免、检测、恢复）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（排查实战）</a></li>
+<li><a href="#part-4">Part 4：实战陷阱题（活锁、饥饿、数据库锁）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：虚拟线程与死锁</a></li>
+<li><a href="#part-6">Part 6：能否用死锁题定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：什么是死锁？如何排查和解决？</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>死锁是指<strong>两个或多个线程互相持有对方所需要的资源，又不肯释放自己持有的资源，导致所有线程都阻塞等待、无法继续推进</strong>的状态。</p>
+<p>死锁产生必须同时满足<strong>四个必要条件</strong>：互斥、请求和保持（占有且等待）、不可剥夺、循环等待。只要破坏其中任意一个条件就能预防死锁。</p>
+<p>处理方式分四类：<strong>预防</strong>（破坏四条件之一）、<strong>避免</strong>（如银行家算法，分配前先检测安全性）、<strong>检测</strong>（定期检测死锁，如资源分配图）、<strong>恢复</strong>（检测到后剥夺资源或回滚）。</p>
+<p>工程中常用的实践是：<strong>按固定顺序加锁</strong>（破坏循环等待）+ <strong>给锁加超时</strong>（tryLock(timeout)，避免无限等待）+ <strong>缩小锁粒度/避免嵌套锁</strong>。</p>
+<p>生产排查死锁的核心工具是 <strong>jstack / jcmd 打印线程 dump</strong>——找到状态为 BLOCKED 的线程，看它们&quot;waiting to lock&quot;和&quot;locked&quot;的对象，分析是否形成等待环。也可以用 JConsole/VisualVM/Arthas 等可视化工具检测。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 死锁定义 / 四条件 / 四类处理 / 工程实践（顺序加锁+超时）/ jstack 排查，对应入门到高级。能说出具体排查手法的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题（死锁四条件）</h2>
+<h3 id="q1-什么是死锁-产生死锁的四个必要条件是什么">Q1. 什么是死锁？产生死锁的四个必要条件是什么？</h3>
+<p><strong>标准答案：</strong>
+<strong>死锁</strong>：多个线程因竞争资源而造成的一种<strong>互相等待、都无法推进</strong>的僵局。</p>
+<p><strong>四个必要条件</strong>（Coffman 条件，缺一不可）：</p>
+<ol>
+<li><strong>互斥条件</strong>：资源一次只能被一个线程占用（如锁）。</li>
+<li><strong>请求和保持条件</strong>（占有且等待）：线程已持有至少一个资源，又请求新资源，但不释放已持有的。</li>
+<li><strong>不可剥夺条件</strong>：线程已获得的资源在使用完之前不能被强制剥夺，只能自己释放。</li>
+<li><strong>循环等待条件</strong>：存在一个线程-资源的循环等待链，每个线程都在等待下一个线程持有的资源（T1 等 T2 的资源，T2 等 T1 的资源）。</li>
+</ol>
+<p><strong>关键</strong>：这四个条件是<strong>必要条件而非充分条件</strong>——死锁发生一定满足四条件，但满足四条件不一定发生死锁。反过来，<strong>破坏任意一个条件就能预防死锁</strong>。</p>
+<p><strong>追问 1：写一个最简单的死锁代码示例。</strong></p>
+<blockquote>
+<p><strong>答案：</strong></p>
+<pre><code class="language-java">Object lockA = new Object();
+Object lockB = new Object();
+
+// 线程1
+new Thread(() -&gt; {
+    synchronized (lockA) {
+        sleep(100);                    // 增加交叉概率
+        synchronized (lockB) { }       // 持有A，等B
+    }
+}).start();
+
+// 线程2
+new Thread(() -&gt; {
+    synchronized (lockB) {
+        sleep(100);
+        synchronized (lockA) { }       // 持有B，等A
+    }
+}).start();
+</code></pre>
+<p>线程1 持 lockA 等 lockB，线程2 持 lockB 等 lockA → 循环等待 → 死锁。</p>
+</blockquote>
+<p><strong>追问 2：单线程会发生死锁吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不会。死锁至少需要两个及以上线程（或执行单元）互相等待。单线程只有自己，不存在&quot;互相&quot;等待的循环。不过要注意：单线程如果自己锁自己且锁不可重入，会<strong>自己阻塞自己</strong>（自死锁），但这不是典型的多线程死锁。</p>
+</blockquote>
+<hr>
+<h3 id="q2-死锁-活锁-饥饿有什么区别">Q2. 死锁、活锁、饥饿有什么区别？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>概念</th>
+<th>描述</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>死锁（Deadlock）</strong></td>
+<td>多个线程互相等待资源，全部阻塞无法推进</td>
+<td>所有相关线程都卡死，需要外部干预</td>
+</tr>
+<tr>
+<td><strong>活锁（Livelock）</strong></td>
+<td>线程没有被阻塞，但一直重复相同的操作（如互相礼让），导致谁都无法推进</td>
+<td>线程在&quot;动&quot;，但没有进展；可能自动解开</td>
+</tr>
+<tr>
+<td><strong>饥饿（Starvation）</strong></td>
+<td>某个/某些线程长期得不到所需资源，一直等待</td>
+<td>其他线程能推进，只是个别线程&quot;饿死&quot;（如低优先级线程）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>活锁典型例子</strong>：两人迎面相遇，都往同一侧让路，又撞上，又同时让……反复无进展。线程里表现为&quot;检测到冲突→都退让重试→又冲突&quot;的循环。</li>
+<li><strong>饥饿典型例子</strong>：非公平锁下，某个线程一直抢不到锁；或线程池中长任务占满线程，短任务一直排队。</li>
+</ul>
+<p><strong>追问：如何避免活锁？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 在重试机制中引入<strong>随机性/退避（backoff）</strong>——比如冲突后随机等待一段时间再重试（如以太网 CSMA/CD 的二进制指数退避），打破&quot;同步礼让&quot;的死循环。Raft 等共识算法选举时的随机超时也是这个思想。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（预防、避免、检测、恢复）</h2>
+<blockquote>
+<p>这是&quot;背过四条件&quot;和&quot;懂系统性处理&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-处理死锁的四种策略是什么-分别怎么做">Q3. 处理死锁的四种策略是什么？分别怎么做？</h3>
+<p><strong>标准答案：</strong></p>
+<ol>
+<li><p><strong>预防死锁（Deadlock Prevention）</strong>：<strong>破坏四个必要条件之一</strong>（在系统设计时）。</p>
+<ul>
+<li>破坏互斥：用资源副本（如无可共享的资源），但很多场景做不到（锁本身必须互斥）。</li>
+<li>破坏请求和保持：<strong>一次性申请所有资源</strong>（要么全拿到，要么一个都不占）——缺点是资源利用率低。</li>
+<li>破坏不可剥夺：允许抢占——当线程请求新资源失败时，<strong>释放已持有的资源</strong>，稍后重新申请。</li>
+<li>破坏循环等待：<strong>资源按线性顺序编号，线程必须按序申请</strong>（如先锁 A 再锁 B，所有线程遵守同一顺序）——这是工程上最可行的方法。</li>
+</ul>
+</li>
+<li><p><strong>避免死锁（Deadlock Avoidance）</strong>：在<strong>运行时动态检测</strong>资源分配是否会导致死锁，只有安全才分配。经典算法是<strong>银行家算法</strong>（Banker&#39;s Algorithm）——模拟分配后检查是否还存在一个&quot;安全序列&quot;能让所有线程完成。</p>
+</li>
+<li><p><strong>检测死锁（Deadlock Detection）</strong>：允许死锁发生，但<strong>定期检测</strong>（如资源分配图/等待图找环）。检测到后进入恢复流程。</p>
+</li>
+<li><p><strong>解除/恢复死锁（Deadlock Recovery）</strong>：检测到死锁后：</p>
+<ul>
+<li><strong>资源剥夺法</strong>：挂起某些线程，抢占其资源给其他线程。</li>
+<li><strong>撤销进程/线程法</strong>：直接终止一个或多个死锁线程（简单粗暴但有效）。</li>
+<li><strong>进程回退法</strong>：让线程回滚到某个安全检查点。</li>
+</ul>
+</li>
+</ol>
+<p><strong>追问 1：为什么工程中很少用银行家算法？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 需要<strong>预先知道</strong>每个线程所需资源的最大值，实际系统很难准确预测；② 算法开销大，每次分配都要做安全性检查；③ 限制太多会降低并发度和资源利用率。所以银行家算法更多是<strong>理论模型</strong>，工程中更常用&quot;预防（顺序加锁）+ 检测（超时/jstack）+ 恢复（重启/回滚）&quot;的组合。</p>
+</blockquote>
+<p><strong>追问 2：破坏循环等待的&quot;按序加锁&quot;具体怎么做？有什么要注意的？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 给所有锁分配一个全局唯一的顺序（如按对象 hash、或业务定义的优先级），<strong>所有线程都严格按这个顺序加锁</strong>。比如规定&quot;永远先锁 A 再锁 B&quot;，就不会出现&quot;T1 持 A 等 B、T2 持 B 等 A&quot;的环。
+注意点：① 顺序必须是全局一致的，任何一个地方违反就前功尽弃；② 要在代码中固化（如用带序号的锁对象、统一封装加锁工具）；③ 释放锁一般按相反顺序。</p>
+</blockquote>
+<hr>
+<h3 id="q4-java-中如何主动避免死锁-有哪些实用手段">Q4. Java 中如何主动避免死锁？有哪些实用手段？</h3>
+<p><strong>标准答案：</strong></p>
+<ol>
+<li><strong>固定加锁顺序</strong>：破坏循环等待（最有效）。</li>
+<li><strong>使用 tryLock(timeout)</strong>：ReentrantLock 的 <code>tryLock(timeout)</code> 在指定时间内拿不到锁就放弃，<strong>避免无限等待</strong>，并可在失败时回滚释放已持有的锁。</li>
+<li><strong>缩小锁的粒度/范围</strong>：减少嵌套锁，缩短持锁时间。</li>
+<li><strong>避免锁嵌套</strong>：尽量不同时持有多个锁；必须持有时严格按序。</li>
+<li><strong>使用并发工具类</strong>：用 ConcurrentHashMap、Atomic 类等无锁/细粒度工具替代手写的大锁。</li>
+<li><strong>设置锁超时</strong>：给数据库锁、分布式锁设置合理的超时时间，防止永久阻塞。</li>
+</ol>
+<p><strong>追问 1：tryLock 为什么能避免死锁？它有什么局限？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> tryLock 带超时后，线程拿不到锁不会无限阻塞，超时后会返回 false，线程可以选择<strong>释放已持有的其他锁并重试/回退</strong>，从而打破&quot;请求和保持&quot;和&quot;循环等待&quot;。局限：① 需要开发者正确处理失败分支（回滚释放已持有的锁），处理不当仍可能出问题；② 超时时间难设置——太短误判，太长影响响应；③ 只是&quot;降低死锁概率&quot;而非杜绝。</p>
+</blockquote>
+<p><strong>追问 2：什么是&quot;锁粗化&quot;？它会增加死锁风险吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 锁粗化是 JVM 把多次相邻的加锁合并成一次（减少加锁解锁开销，详见 synchronized 题库）。它本身不直接增加死锁风险，但如果导致<strong>持锁时间变长、锁范围变大</strong>，会增大锁竞争和与其他锁交叉的概率，间接提升死锁风险。这是对性能与安全的权衡。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（排查实战）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清用 jstack 定位死锁的完整过程，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q5-线上发生死锁-你如何排查-完整说一遍">Q5. 线上发生死锁，你如何排查？完整说一遍。</h3>
+<p><strong>标准答案：</strong> （能完整讲下来基本是 L3+）</p>
+<p><strong>排查流程：</strong></p>
+<ol>
+<li><p><strong>发现现象</strong>：接口卡死无响应、线程池耗尽、CPU 不高但吞吐量归零、请求堆积——这些&quot;静默卡死&quot;是死锁的典型信号（区别于死循环的高 CPU）。</p>
+</li>
+<li><p><strong>打印线程 dump</strong>：</p>
+<ul>
+<li><code>jstack &lt;pid&gt;</code> 或 <code>jcmd &lt;pid&gt; Thread.print</code> 打印所有线程状态。</li>
+<li>生产常用：<code>jstack -l &lt;pid&gt; &gt; dump.txt</code> 保存多份（间隔几秒抓 2-3 份对比，确认线程是否一直卡在同一位置）。</li>
+</ul>
+</li>
+<li><p><strong>分析 dump</strong>：</p>
+<ul>
+<li>找状态为 <strong>BLOCKED</strong>（等待进入 synchronized 块）或 <strong>WAITING</strong>（等待锁）的线程。</li>
+<li>看每个线程的 <strong>&quot;waiting to lock &lt;0x...&gt;&quot;</strong>（想拿的锁）和 <strong>&quot;locked &lt;0x...&gt;&quot;</strong>（已持有的锁）。</li>
+<li>追踪是否形成<strong>等待环</strong>：T1 持有锁 A 等锁 B，T2 持有锁 B 等锁 A → 死锁。</li>
+</ul>
+</li>
+<li><p><strong>工具辅助</strong>：</p>
+<ul>
+<li>JVM 的<strong>死锁检测</strong>：jstack 输出末尾会自动报告 &quot;Found one Java-level deadlock&quot;，直接列出死锁线程和锁。</li>
+<li><code>jcmd &lt;pid&gt; Thread.print</code> 带死锁检测。</li>
+<li>JConsole / VisualVM 的&quot;线程&quot;标签有&quot;检测死锁&quot;按钮。</li>
+<li>Arthas：<code>thread -b</code> 命令可直接找出当前阻塞其他线程的线程。</li>
+</ul>
+</li>
+<li><p><strong>定位代码</strong>：根据 dump 中的<strong>线程名 + 堆栈的方法名和行号</strong>，定位到具体代码（这也是为什么要自定义线程名）。</p>
+</li>
+<li><p><strong>临时恢复 + 根治</strong>：先重启服务恢复（死锁无法自动解除）；再从代码层面根治——按序加锁、tryLock 超时、减小锁粒度。</p>
+</li>
+</ol>
+<p><strong>追问 1：jstack 输出里，死锁线程通常是什么状态？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 等待进入 synchronized 的是 <strong>BLOCKED</strong> 状态（waiting to lock）；等待 ReentrantLock 的通常是 <strong>WAITING/park</strong> 状态（因为 ReentrantLock 用 LockSupport.park）。所以排查 ReentrantLock 死锁时，不能只看 BLOCKED，要关注 WAITING 线程的堆栈和锁持有关系。</p>
+</blockquote>
+<p><strong>追问 2：为什么建议抓多份 dump 对比？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 单份 dump 只反映某一瞬间，可能捕获到的是瞬时等待（正常竞争）而非死锁。间隔几秒抓 2-3 份，如果同一批线程<strong>始终卡在同一位置、状态不变</strong>，才能确认是死锁而非普通锁竞争。这是避免误判的重要手段。</p>
+</blockquote>
+<p><strong>追问 3：CPU 很高一定是死锁吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。死锁的典型特征是<strong>CPU 低、线程全卡住、吞吐归零</strong>（线程都阻塞了，不消耗 CPU）。CPU 高通常是<strong>死循环、频繁 GC、大量线程上下文切换、计算密集任务</strong>。所以排查时先看 CPU 和线程状态的关系：CPU 低+线程 BLOCKED → 怀疑死锁；CPU 高+线程 RUNNABLE → 怀疑死循环/计算热点。</p>
+</blockquote>
+<hr>
+<h3 id="q6-如何使用-jcmd-arthas-等工具定位死锁">Q6. 如何使用 jcmd / Arthas 等工具定位死锁？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>jcmd</strong>：<code>jcmd &lt;pid&gt; Thread.print</code> 打印线程栈（等价于 jstack，但 jcmd 是更现代的多功能工具）；<code>jcmd &lt;pid&gt; help</code> 看所有可用命令。</li>
+<li><strong>Arthas</strong>（阿里开源在线诊断工具）：<ul>
+<li><code>thread</code> 看线程状态统计。</li>
+<li><code>thread -b</code>：<strong>一键找出阻塞其他线程的线程</strong>（只能找出阻塞别人的那个，死锁中可能找不全，需结合分析）。</li>
+<li><code>thread &lt;id&gt;</code> 看指定线程堆栈。</li>
+<li><code>stack &lt;class&gt; &lt;method&gt;</code> 看方法调用路径。</li>
+</ul>
+</li>
+<li><strong>可视化工具</strong>：JConsole、VisualVM 的线程面板有死锁检测。</li>
+<li><strong>线程 dump 中的锁地址</strong>：通过 <code>&lt;0x数字&gt;</code> 这样的锁 ID 关联&quot;谁持有、谁在等&quot;，这是手工分析等待环的关键。</li>
+</ul>
+<p><strong>追问：为什么 Arthas 适合生产环境？</strong></p>
+<blockquote>
+<p><strong>答案：</strong>  Arthas 是<strong>在线诊断</strong>工具，不需要重启应用、不需要改代码、随时 attach 到目标 JVM，对业务侵入极小。而 jstack 虽然也轻量，但 Arthas 提供了更丰富的命令（方法执行耗时统计、参数观察、热修复等），排查复杂问题更高效。不过要注意 attach 时会有短暂 STW（Stop-The-World），生产高峰要慎用。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战陷阱题">Part 4：实战陷阱题（活锁、饥饿、数据库锁）</h2>
+<h3 id="q7-数据库层面的死锁是怎么回事-如何排查和避免">Q7. 数据库层面的死锁是怎么回事？如何排查和避免？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>数据库死锁</strong>：两个事务互相持有对方想要的锁（行锁/表锁），都无法继续。数据库（如 MySQL InnoDB）通常有<strong>死锁检测机制</strong>（wait-for graph），检测到后<strong>自动回滚代价较小的事务</strong>来解除死锁。</li>
+<li><strong>常见场景</strong>：<ul>
+<li>两个事务以<strong>不同顺序更新同一批行</strong>（T1 更新行1再行2，T2 更新行2再行1）→ 死锁。</li>
+<li>间隙锁（Gap Lock）在 RR 隔离级别下的死锁。</li>
+</ul>
+</li>
+<li><strong>排查</strong>：<ul>
+<li>MySQL：<code>SHOW ENGINE INNODB STATUS\G</code> 查看最近一次死锁日志（LATEST DETECTED DEADLOCK），能看到两个事务各自的 SQL 和持有的锁。</li>
+<li>开启 <code>innodb_print_all_deadlocks</code> 记录所有死锁到错误日志。</li>
+</ul>
+</li>
+<li><strong>避免</strong>：<ul>
+<li><strong>固定更新顺序</strong>（按主键/id 排序后批量更新）——最关键。</li>
+<li>缩短事务、避免长事务。</li>
+<li>合理设计索引，避免锁扩大到表锁/间隙锁过多。</li>
+<li>降低隔离级别（如 RC 减少间隙锁）。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问：MySQL InnoDB 是如何自动处理死锁的？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> InnoDB 使用 <strong>wait-for graph（等待图）</strong> 做死锁检测：事务等待锁时构建图，检测到环就说明有死锁。然后选择<strong>回滚代价最小的事务</strong>（通常按 undo log 量判断）来打破死锁，让其他事务继续。被回滚的事务会收到 <code>ERROR 1213 (40001): Deadlock found</code> 错误——所以业务代码要<strong>捕获这个异常并重试</strong>。</p>
+</blockquote>
+<hr>
+<h3 id="q8-什么是饥饿-如何避免线程-请求饥饿">Q8. 什么是饥饿？如何避免线程/请求饥饿？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>饥饿</strong>：某个线程/请求长期得不到所需资源而无法执行，虽然系统整体在推进。</li>
+<li><strong>场景与对策</strong>：<ol>
+<li><strong>非公平锁</strong>：低优先级或&quot;倒霉&quot;线程一直抢不到锁 → 用公平锁（new ReentrantLock(true)）按 FIFO 分配。</li>
+<li><strong>线程池</strong>：长任务占满线程，短任务/新任务一直排队 → 任务分类隔离（不同线程池）、设置队列容量、拒绝策略。</li>
+<li><strong>优先级</strong>：低优先级线程长期得不到调度 → 合理设置优先级、避免依赖优先级保证正确性。</li>
+<li><strong>写锁饥饿</strong>：读锁一直被占用，写线程拿不到写锁 → ReentrantReadWriteLock 可设置公平策略避免。</li>
+</ol>
+</li>
+</ul>
+<p><strong>追问：公平锁一定比非公平锁好吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不一定。公平锁保证 FIFO、避免饥饿，但<strong>吞吐量低</strong>——因为严格排队导致线程切换频繁、CPU 缓存局部性差。非公平锁吞吐高但可能造成个别线程饥饿。选择要看场景：如果&quot;不能容忍饥饿/要求可预测性&quot;用公平锁；追求吞吐、能接受偶发饥饿用非公平锁（这也是 ReentrantLock 默认非公平的原因）。</p>
+</blockquote>
+<hr>
+<h3 id="q9-分布式锁场景下的死锁风险有哪些-如何避免">Q9. 分布式锁场景下的死锁风险有哪些？如何避免？</h3>
+<p><strong>标准答案：</strong> （L4 区分度）</p>
+<ul>
+<li><strong>风险</strong>：<ol>
+<li><strong>锁无法释放</strong>：客户端拿到锁后崩溃/网络断开，没执行释放 → 锁永久占用（类似死锁）。</li>
+<li><strong>过期时间设置不当</strong>：锁过期但业务没执行完，另一个客户端拿到锁 → 并发问题。</li>
+</ol>
+</li>
+<li><strong>对策</strong>：<ol>
+<li><strong>设置过期时间</strong>（Redis SET key value NX EX）——锁自动过期释放，避免永久占用。</li>
+<li><strong>Redlock / 看门狗续期</strong>（Redisson 的 watchdog）：业务没执行完时自动续期，防止提前过期。</li>
+<li><strong>Lua 脚本原子释放</strong>：释放时校验 value 是自己的才删（防止误删别人的锁），用 Lua 保证校验+删除原子性。</li>
+<li><strong>可重入设计</strong>：记录持有者标识和重入次数。</li>
+</ol>
+</li>
+</ul>
+<p><strong>追问：Redis 分布式锁设置过期时间后，就完全没有死锁风险了吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 仍有风险：如果过期时间<strong>短于业务执行时间</strong>，锁提前释放，另一个客户端获得锁，导致业务逻辑并发执行（这不算死锁，但是严重的正确性问题）。所以需要看门狗自动续期机制，或者合理评估业务耗时并设置足够长的过期时间。这是分布式锁设计中&quot;死锁风险&quot;和&quot;并发安全&quot;的核心权衡。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-虚拟线程与死锁">Part 5：2026 新趋势：虚拟线程与死锁</h2>
+<blockquote>
+<p>加分题，考察技术视野。</p>
+</blockquote>
+<h3 id="q10-虚拟线程会带来新的死锁问题吗">Q10. 虚拟线程会带来新的死锁问题吗？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>** pinning 导致的&quot;伪死锁&quot;<strong>：JDK 21-23 中，虚拟线程在 synchronized 块内做阻塞操作会</strong>钉住（pin）载体线程**。如果所有载体线程都被 pin 住，即使还有大量虚拟线程可运行，也没有载体能执行它们——表现为<strong>类似死锁的&quot;卡死&quot;</strong>（Netflix 曾遇到过这种静默停顿）。JDK 24 的 <strong>JEP 491</strong> 解决了 synchronized 的 pinning 问题。</li>
+<li><strong>虚拟线程不池化</strong>：传统线程池死锁（两个任务互相等待对方的子任务完成，而线程都被占满）在虚拟线程下<strong>大幅缓解</strong>——因为虚拟线程数量几乎无限，不会因为&quot;线程都用完了&quot;而卡死。</li>
+<li><strong>但共享资源死锁依然存在</strong>：虚拟线程之间如果竞争同一个锁/资源并形成循环等待，<strong>经典死锁依然会发生</strong>——虚拟线程不改变锁的互斥本质。</li>
+</ul>
+<p><strong>追问：虚拟线程下还需要担心传统死锁吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 需要。虚拟线程只是让线程变廉价、调度更高效，不改变&quot;循环等待 + 互斥&quot;这个死锁的根本成因。所以按序加锁、tryLock 超时这些原则依然适用。变化的是&quot;线程池耗尽型&quot;死锁少了，但&quot;资源竞争型&quot;死锁还在。</p>
+</blockquote>
+<hr>
+<h3 id="q11-如何在虚拟线程-新-jdk-中检测死锁和-pinning">Q11. 如何在虚拟线程/新 JDK 中检测死锁和 pinning？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>死锁检测</strong>：jcmd/jstack 的死锁检测依然有效（虚拟线程 dump 需用 <code>jcmd &lt;pid&gt; Thread.dump_to_file -format=json</code>，因为 jstack 默认不显示虚拟线程栈——见 synchronized/JVM 题库）。</li>
+<li><strong>pinning 检测</strong>：JDK 24 起用 <strong>JFR 的 <code>jdk.VirtualThreadPinned</code> 事件</strong>（<code>-Djdk.tracePinnedThreads</code> 已被移除）。</li>
+<li><strong>监控</strong>：JFR（Java Flight Recorder）录制 + 分析，观察虚拟线程调度、pinning 事件、锁竞争情况。</li>
+</ul>
+<p><strong>追问：为什么 jstack 看不到虚拟线程？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 虚拟线程数量可达百万级，全部 dump 会非常大且大部分是空闲的，所以 jstack 默认只显示平台线程。要看虚拟线程需用 <code>jcmd &lt;pid&gt; Thread.dump_to_file -format=json &lt;file&gt;</code> 导出 JSON 格式的完整线程信息。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用死锁题定级-如何定级">Part 6：能否用死锁题定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，死锁题是并发模块里&quot;最贴近生产事故&quot;的探针</strong>——因为它天然区分&quot;背过四条件&quot;和&quot;真的处理过线上卡死&quot;。一个候选人能不能讲清 jstack 排查过程、有没有处理过数据库死锁、懂不懂 tryLock 的实际使用，基本能判断其真实经验层级。但需注意：死锁理论题容易背，要用 Part 3/4 的实战题交叉验证。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>知道死锁定义和四条件、能写死锁 demo；说不清怎么处理</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>知道四种处理策略、会按序加锁/tryLock；没实际排查过</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能完整讲清 jstack 排查流程、读懂线程 dump、用工具定位</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>处理过数据库/分布式锁死锁、能用 Arthas 在线诊断、有根治方案</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>理解虚拟线程下的死锁/new pinned 问题，能从架构层面设计避免方案</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能主动提到 jstack 排查/按序加锁 → 至少 L2；只背四条件 → 从 Part 2 问起。</p>
+<p><strong>第二步：沿追问链下探，重点问&quot;怎么做&quot;。</strong></p>
+<ul>
+<li>线上死锁具体怎么用 jstack 定位？（找 BLOCKED 线程，看 waiting to lock / locked，找等待环）</li>
+<li>为什么要抓多份 dump？（排除瞬时竞争误判）</li>
+<li>tryLock 为什么能避免死锁？局限？（避免无限等待；需正确回滚、超时难设）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出<strong>具体的线上死锁事故</strong>（&quot;我们通过 jstack 发现两个线程互锁，根因是加锁顺序不一致&quot;）——这类开放题最能识别真伪。</li>
+<li><strong>抽象能力</strong>：能否把 Java 锁死锁、数据库死锁、分布式锁死锁统一到&quot;<strong>循环等待 + 资源互斥</strong>&quot;这一本质，并对应到&quot;按序/超时/检测恢复&quot;的通用解法。</li>
+<li><strong>权衡能力</strong>：能否说清公平 vs 非公平、预防 vs 检测的取舍。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，用 Part 3/4 验证实战经验。</strong></p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>别停在&quot;四条件背诵&quot;</strong>——那是 L1 水平。真正区分度在 jstack 排查实战和数据库/分布式死锁。</li>
+<li><strong>善用开放题</strong>：&quot;讲一次你排查死锁的经历&quot;最能识别真伪——真处理过的人能讲出工具、现象、根因、修复的完整链条。</li>
+<li><strong>结合岗位</strong>：业务开发问到 Part 3 的 jstack 排查足够；资深/架构要问 Part 4 分布式锁、Part 5 虚拟线程。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是死锁？四条件？→（互相等待无法推进；互斥/请求保持/不可剥夺/循环等待）</li>
+<li>死锁/活锁/饥饿区别？→（全卡死/反复重试无进展/个别饿死）</li>
+<li>处理死锁四策略？→（预防破坏条件/避免银行家算法/检测/恢复）</li>
+<li>工程如何避免？→（按序加锁、tryLock 超时、减小锁粒度）</li>
+<li>线上如何排查？→（jstack/jcmd dump，找 BLOCKED，看锁持有等待，找环）</li>
+<li>为什么抓多份 dump？→（排除瞬时竞争误判）</li>
+<li>CPU 高是死锁吗？→（死锁 CPU 低+线程卡住；CPU 高是死循环/GC）</li>
+<li>Arthas 排查？→（thread -b 找阻塞线程，在线诊断无需重启）</li>
+<li>数据库死锁？→（不同顺序更新行；SHOW ENGINE INNODB STATUS；按序更新）</li>
+<li>分布式锁死锁？→（设过期时间、看门狗续期、Lua 原子释放）</li>
+<li>虚拟线程与死锁？→（pinning 伪死锁 JDK24 修复；经典资源死锁仍在）</li>
+<li>虚拟线程 dump？→（jcmd Thread.dump_to_file -format=json；pinning 用 JFR）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L1/L2</li>
+<li>答到第 5–6 问 → L2/L3</li>
+<li>答到第 7–9 问 → L3/L4</li>
+<li>答到第 10–11 问 + 有实战 → L4</li>
+<li>答到第 12 问 + 体系化设计 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 只会背四条件但不会用 jstack、认为 CPU 高就是死锁、说不出任何避免死锁的工程手段 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 JDK 工具文档（jstack/jcmd/JFR）、Arthas 官方文档、MySQL InnoDB 死锁检测机制、JEP 491（虚拟线程无 pinning）及 2026 年 Java 面试趋势资料。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

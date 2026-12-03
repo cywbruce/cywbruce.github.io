@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/redis" data-discover="true">redis</a></p><h1>Redis 核心面试题（初 / 中 / 高 · 追问 · 答案）</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。组卷见 <a href="/posts/redis/redis-interview-map/">Redis 面试官地图</a>。</p>
+<hr>
+<h2 id="sec-1">一、基础与数据结构</h2>
+<h3 id="q1">1. 为什么快？单线程还快吗？（初级）</h3>
+<p><strong>主问：</strong> Redis 为什么性能高？</p>
+<p><strong>参考答案：</strong> 内存操作；I/O 多路复用；高效数据结构；命令执行路径短。主流版本命令执行仍偏单线程模型（有 I/O 线程等演进，候选人说到「执行单线程避免竞争」即可）。瓶颈常在网络、大 Key、慢命令，而非「缺多线程」。</p>
+<p><strong>追问：</strong> 哪些命令会变慢？（<code>KEYS</code>、大 <code>hgetall</code>、无游标的大集合操作）</p>
+<hr>
+<h3 id="q2">2. 五类基础结构怎么选？（初级～中级）</h3>
+<p><strong>主问：</strong> String / Hash / List / Set / ZSet 各适合什么？</p>
+<p><strong>参考答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>String</td>
+<td>缓存对象、计数、分布式锁 value、Session</td>
+</tr>
+<tr>
+<td>Hash</td>
+<td>对象字段级读写、购物车</td>
+</tr>
+<tr>
+<td>List</td>
+<td>队列、最新动态（注意阻塞与可靠性）</td>
+</tr>
+<tr>
+<td>Set</td>
+<td>去重、共同关注</td>
+</tr>
+<tr>
+<td>ZSet</td>
+<td>排行榜、延时区间</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：</strong> 排行榜用 ZSet 如何取 TopN？同分怎么处理？Bitmap / HyperLogLog / Stream 听过吗？（加分）</p>
+<p><strong>定级：</strong> 能对号入座 → 初级；能谈编码细节（ziplist 等）→ 中。</p>
+<hr>
+<h2 id="sec-2">二、过期、淘汰与内存</h2>
+<h3 id="q3">3. 过期策略（初级～中级）</h3>
+<p><strong>主问：</strong> Key 过期后是立刻删吗？</p>
+<p><strong>参考答案：</strong> 惰性删除（访问时检查）+ 定期抽样删除。已过期可能仍占内存直到被抽到或访问到。</p>
+<p><strong>追问：</strong> 大量 Key 同时过期会怎样？如何打散 TTL？</p>
+<hr>
+<h3 id="q4">4. 内存满了怎么办？（中级）</h3>
+<p><strong>主问：</strong> <code>maxmemory-policy</code> 常见策略？</p>
+<p><strong>参考答案：</strong> <code>noeviction</code>（写报错）、<code>allkeys-lru</code>、<code>volatile-lru</code>、<code>allkeys-lfu</code> 等。缓存场景常用 LRU/LFU；要讲清「只对带 TTL 的 volatile-*」与 allkeys 差别。</p>
+<p><strong>追问：</strong> 线上如何观察内存与驱逐？如何发现大 Key？</p>
+<hr>
+<h2 id="sec-3">三、缓存三大问题</h2>
+<h3 id="q5">5. 穿透、击穿、雪崩（中级必考）</h3>
+<p><strong>主问：</strong> 三者区别与防治？</p>
+<p><strong>参考答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>问题</th>
+<th>含义</th>
+<th>常见手段</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>穿透</td>
+<td>查不存在的数据打到 DB</td>
+<td>布隆过滤器、缓存空值、参数校验</td>
+</tr>
+<tr>
+<td>击穿</td>
+<td>热 Key 过期瞬间打爆 DB</td>
+<td>互斥重建、逻辑过期、永不过期+异步刷新</td>
+</tr>
+<tr>
+<td>雪崩</td>
+<td>大量 Key 同时失效或 Redis 挂</td>
+<td>TTL 打散、多级缓存、集群高可用、限流降级</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：</strong> 布隆过滤器误判意味着什么？逻辑过期如何保证正确性？</p>
+<p><strong>定级：</strong> 三者分得清并各给一招 → 中级线。</p>
+<hr>
+<h3 id="q6">6. 缓存与 DB 一致性（中高级）</h3>
+<p><strong>主问：</strong> 先更新 DB 还是先更新缓存？</p>
+<p><strong>参考答案：</strong> 常见推荐：<strong>更新 DB，删除缓存</strong>（让下次读取重建）。避免「先改缓存再写 DB」失败导致脏数据。延迟双删、订阅 binlog 删缓存用于更高要求。接受最终一致；强一致场景评估是否适合缓存。</p>
+<p><strong>追问：</strong> 删缓存失败怎么办？读写并发旧值回写如何缓解？</p>
+<hr>
+<h2 id="sec-4">四、分布式锁</h2>
+<h3 id="q7">7. 用 Redis 做锁（中级）</h3>
+<p><strong>主问：</strong> <code>SET key value NX EX</code> 够不够？要注意什么？</p>
+<p><strong>参考答案：</strong> 基础：SET NX + 过期。必须：唯一 value（谁加谁解）、finally 解锁用 Lua 校验 value；考虑业务超时续期（看门狗，如 Redisson）；主从切换可能丢锁（Redlock 有争议，需讲清权衡）。锁粒度、重入、不可重入业务要说清。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>为什么不能先 GET 再 DEL？  </li>
+<li>锁过期了业务还没做完怎么办？  </li>
+<li>ZooKeeper / etcd 锁对比？</li>
+</ol>
+<p><strong>定级：</strong> 只知道 setnx → 初级；能讲误删、续期、主从风险 → 中高。</p>
+<hr>
+<h2 id="sec-5">五、持久化与高可用</h2>
+<h3 id="q8">8. RDB vs AOF（中级）</h3>
+<p><strong>主问：</strong> 两种持久化差别？会丢数据吗？</p>
+<p><strong>参考答案：</strong> RDB 快照，恢复快，间隔内易丢；AOF 记写命令，可配置 fsync 策略，更耐丢、文件更大，有重写。可混用。fork 子进程可能引起延迟，大内存实例需关注。</p>
+<p><strong>追问：</strong> AOF 重写做什么？<code>everysec</code> 大约丢多少？</p>
+<hr>
+<h3 id="q9">9. 哨兵与集群（中高级）</h3>
+<p><strong>主问：</strong> 哨兵和 Cluster 各解决什么？</p>
+<p><strong>参考答案：</strong> 哨兵：主从监控与自动故障转移，单分片数据。Cluster：数据分片（槽），水平扩展；迁移、倾倒、跨槽事务限制要了解。</p>
+<p><strong>追问：</strong> 集群中一个节点挂了读怎么办？热 Key 集中在一个槽怎么治？</p>
+<hr>
+<h2 id="sec-6">六、场景题</h2>
+<h3 id="q10">10. 热 Key / 大 Key（高）</h3>
+<p><strong>主问：</strong> 线上出现热 Key 或大 Key，怎么发现、怎么治理？</p>
+<p><strong>热 Key：</strong> 本地缓存、拆 Key、读写分离、代理层限流。<br><strong>大 Key：</strong> 拆分、禁止无游标全量、<code>UNLINK</code>、监控与规范。</p>
+<h3 id="q11">11. 计数与限流（中）</h3>
+<p><strong>主问：</strong> 接口限流怎么用 Redis 做？</p>
+<p><strong>参考答案：</strong> 固定窗口 INCR+TTL、滑动窗口（ZSET）、令牌桶/漏桶（Lua 或组件）。讲清边界误差与性能。</p>
+<hr>
+<h2 id="组卷速查">组卷速查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>1、2、3</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>4、5、6、7、8、11</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>6 深挖、9、10</td>
+</tr>
+</tbody></table></div>
+<p>相关：<a href="/posts/mysql/mysql-interview/">MySQL 面试</a> · <a href="/posts/java/java-interview/">Java 面试</a></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>JVM 知识点地图：有多少、学什么、怎么分层</h1><time dateTime="2026-11-08">2026-11-08</time><div class="post-body"><p>「JVM 有多少知识点？」没有标准数字。更有用的是：<strong>按领域建地图，按目标定深度</strong>。</p>
+<h2 id="为什么数不清">为什么数不清</h2>
+<ol>
+<li><strong>场景差</strong>：只会启动参数，和会看 GC 日志、压测调停顿，深度差一个数量级。  </li>
+<li><strong>持续演进</strong>：虚拟线程（Loom）、新收集器、容器感知等不断加层。  </li>
+<li><strong>交叉重叠</strong>：内存管理与 GC、并发与内存模型绑在一起，拆开计数会重复。</li>
+</ol>
+<h3 id="粗估">粗估（方便规划，不是考纲）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>量级</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>入门～中级（日常开发 + 面试基础）</td>
+<td>约 <strong>20</strong> 个核心点</td>
+</tr>
+<tr>
+<td>生产排障 / 性能向</td>
+<td><strong>50～100+</strong> 细分项（具体参数、工具手法、案例）</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="十大核心领域">十大核心领域</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>领域</th>
+<th>你要搞清什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><strong>运行时内存</strong></td>
+<td>堆 / 栈 / 元空间、直接内存；各区 OOM 长什么样</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>对象与分配</strong></td>
+<td>对象头、分配、逃逸分析直觉、晋升</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>垃圾回收</strong></td>
+<td>分代思想、常见收集器（G1/ZGC 等）、停顿与吞吐取舍</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>类加载</strong></td>
+<td>加载过程、双亲委派、SPI/热部署为何打破</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>字节码与执行</strong></td>
+<td>栈机模型、常见指令、解释执行</td>
+</tr>
+<tr>
+<td>6</td>
+<td><strong>JIT</strong></td>
+<td>C1/C2、分层编译、热点、OSR 直觉</td>
+</tr>
+<tr>
+<td>7</td>
+<td><strong>并发与内存模型</strong></td>
+<td>与 JMM/锁/线程的交叉（面试常从此进 JVM）</td>
+</tr>
+<tr>
+<td>8</td>
+<td><strong>诊断工具</strong></td>
+<td><code>jstat</code> / <code>jmap</code> / <code>jstack</code> / <code>jcmd</code> / JFR / Arthas / MAT</td>
+</tr>
+<tr>
+<td>9</td>
+<td><strong>容量与调优</strong></td>
+<td>堆大小、GC 目标、线程与本地内存协同</td>
+</tr>
+<tr>
+<td>10</td>
+<td><strong>部署形态</strong></td>
+<td>容器 cgroup、云上限制、与编排联动</td>
+</tr>
+</tbody></table></div>
+<p>安全、JNI、底层校验等可按岗加深，不必人人同等深度。</p>
+<p>更细的 GC 入门见 <a href="/posts/java/jvm-gc-basics/">JVM GC 入门</a>，横向对比见 <a href="/posts/java/gc-across-languages/">多语言 GC</a>。</p>
+<hr>
+<h2 id="入门必会的约-20-个点">入门必会的约 20 个点（Checklist）</h2>
+<ol>
+<li>堆 vs 栈 vs 元空间  </li>
+<li>Young / Old 为何分代  </li>
+<li>Minor GC / Full GC 直觉  </li>
+<li>STW 是什么  </li>
+<li><code>OutOfMemoryError</code> 常见几类  </li>
+<li><code>StackOverflowError</code> 常见原因  </li>
+<li>双亲委派在防什么  </li>
+<li>类加载大致阶段  </li>
+<li><code>synchronized</code> 与对象头的一点关系（了解即可）  </li>
+<li>为什么「分配多、短命对象」偏 Young GC  </li>
+<li>G1 大概是 Region + 停顿目标  </li>
+<li>ZGC 适合什么诉求（低延迟大堆）  </li>
+<li><code>-Xms</code> / <code>-Xmx</code> 含义  </li>
+<li>看 GC 日志要抓停顿与频率  </li>
+<li><code>jstack</code> 看线程卡在哪  </li>
+<li><code>jmap</code>/<code>jcmd</code> 堆相关用途  </li>
+<li>直接内存 / NIO 也可能 OOM  </li>
+<li>容器里不要只抄物理机绝对值  </li>
+<li>先定位再调参，禁止盲改  </li>
+<li>调优要有前后对比指标（延迟、吞吐、GC 停顿）</li>
+</ol>
+<hr>
+<h2 id="追问链">追问链（面试官用）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主问</th>
+<th>初级期望</th>
+<th>中级追问</th>
+<th>高级追问</th>
+<th>答案 / 深入</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>运行时内存分哪几块</td>
+<td>堆、栈、方法区</td>
+<td>元空间为什么替代永久代、直接内存</td>
+<td>每个区域 OOM 的现象和排查</td>
+<td><a href="/posts/java/java-interview/#q8">Java 题 · 8</a> · <a href="/posts/java/jvm-handbook/#sec-1">JVM 手册 · 一</a></td>
+</tr>
+<tr>
+<td>JMM / volatile</td>
+<td>可见性</td>
+<td>happens-before、禁止指令重排</td>
+<td>双重检查锁为什么必须加 volatile</td>
+<td><a href="/posts/java/jvm-handbook/#sec-2">JVM 手册 · 二</a></td>
+</tr>
+<tr>
+<td>GC 算法与收集器</td>
+<td>分代、Minor/Full GC</td>
+<td>CMS 和 G1 的区别、三色标记</td>
+<td>ZGC 原理、按停顿目标选型</td>
+<td><a href="/posts/java/java-interview/#q9">Java 题 · 9</a> · <a href="/posts/java/jvm-handbook/#sec-3">JVM 手册 · 三、四</a></td>
+</tr>
+<tr>
+<td>GC 调优</td>
+<td>-Xms / -Xmx</td>
+<td>读 GC 日志、频繁 Full GC 的原因</td>
+<td>容器内调优、调优前后的对比指标</td>
+<td><a href="/posts/java/jvm-handbook/#sec-5">JVM 手册 · 五</a> · <a href="/posts/java/jvm-production-guide/">生产向 JVM</a></td>
+</tr>
+<tr>
+<td>类加载</td>
+<td>加载、链接、初始化</td>
+<td>双亲委派</td>
+<td>打破双亲委派、热部署</td>
+<td><a href="/posts/java/java-interview/#q10">Java 题 · 10</a> · <a href="/posts/java/jvm-handbook/#sec-6">JVM 手册 · 六</a></td>
+</tr>
+<tr>
+<td>线上排查</td>
+<td>看日志</td>
+<td>CPU 100%（top → jstack）、内存泄漏（MAT）</td>
+<td>用 Arthas 定位、事故复盘</td>
+<td><a href="/posts/java/jvm-handbook/#sec-7">JVM 手册 · 七</a></td>
+</tr>
+</tbody></table></div>
+<h2 id="学习路径建议">学习路径建议</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>做什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>基础</td>
+<td>《深入理解 Java 虚拟机》内存、GC、类加载章节；本地用 <code>jinfo</code>/<code>jstat</code> 看一眼</td>
+</tr>
+<tr>
+<td>实战</td>
+<td>对真实或 demo 服务抓一次慢请求 + 一次 GC 抖动；用 Arthas/<code>jstack</code></td>
+</tr>
+<tr>
+<td>生产</td>
+<td>读 <a href="/posts/java/jvm-production-guide/">生产向 JVM 指南</a>：工具链、教训、K8s/低延迟场景</td>
+</tr>
+<tr>
+<td>专家</td>
+<td>建立自己的「故障手册」：每个案例写清现象→证据→改动→回滚</td>
+</tr>
+</tbody></table></div>
+<p>面试向可配合 <a href="/posts/java/java-interview/">Java 面试题 · JVM 章节</a>。</p>
+<ul>
+<li><a href="/posts/java/jvm-handbook/">JVM 与性能调优深度面试手册</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>操作系统面试题库：原理 + 实验环境 + 线上排查 + 代码演示</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 Linux 为主，后端面试侧重进程线程、内存、IO、文件系统和性能排查。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、进程与线程</h2>
+<h3 id="q1">1. 进程、线程、协程区别？（必问）</h3>
+<p><strong>主问：</strong> 进程、线程、协程区别？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>进程</th>
+<th>线程</th>
+<th>协程（虚拟线程）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>定义</td>
+<td>资源分配的基本单位</td>
+<td>CPU 调度的基本单位</td>
+<td>用户态调度的轻量执行单元</td>
+</tr>
+<tr>
+<td>资源</td>
+<td>独立地址空间、文件描述符</td>
+<td>共享进程资源，私有栈和寄存器</td>
+<td>共享线程，栈很小（KB 级）</td>
+</tr>
+<tr>
+<td>切换开销</td>
+<td>大（切换页表、刷新 TLB）</td>
+<td>中（内核态切换寄存器、栈）</td>
+<td>小（用户态，不进内核）</td>
+</tr>
+<tr>
+<td>隔离性</td>
+<td>一个崩溃不影响其他</td>
+<td>一个线程崩溃整个进程崩溃</td>
+<td>同线程</td>
+</tr>
+<tr>
+<td>通信</td>
+<td>IPC</td>
+<td>共享内存（要同步）</td>
+<td>共享内存 / channel</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：Linux 里进程和线程的实现？</strong> 都是 <code>task_struct</code>，通过 <code>clone()</code> 的参数决定共享哪些资源（<code>CLONE_VM</code>、<code>CLONE_FILES</code> 等）。线程就是共享地址空间的进程（轻量级进程 LWP）。Java 线程 1:1 映射到内核线程；虚拟线程是 M:N。</li>
+<li><strong>追问：为什么线程切换比进程切换快？</strong> 线程切换不需要切换虚拟地址空间（页表），TLB 不失效，缓存局部性好。</li>
+</ul>
+<h3 id="q2">2. 进程的状态？</h3>
+<p><strong>主问：</strong> 进程的状态？
+创建 → 就绪 → 运行 → 阻塞（等待 IO / 事件）→ 就绪 … → 终止。Linux <code>ps</code> 中：R（运行 / 就绪）、S（可中断睡眠）、<strong>D（不可中断睡眠，通常在等磁盘 IO，kill 不掉）</strong>、Z（僵尸）、T（停止）。</p>
+<ul>
+<li><strong>追问：僵尸进程和孤儿进程？</strong> <strong>僵尸进程</strong>：子进程退出了，父进程没有调用 <code>wait()</code> 回收，进程表项（PID、退出状态）残留，大量积累会耗尽 PID。处理：父进程处理 SIGCHLD 并 wait；杀掉父进程让 init 接管回收。<strong>孤儿进程</strong>：父进程先退出，子进程被 init（PID 1）收养，无害。</li>
+<li><strong>追问：容器里为什么要关心 PID 1？</strong> 容器里的 PID 1 要负责回收僵尸进程和转发信号；Java 进程作为 PID 1 不会回收僵尸子进程，用 <code>tini</code> / <code>dumb-init</code> 或 <code>docker run --init</code>（见 K8s 题库主问 5）。</li>
+</ul>
+<h3 id="q3">3. 进程间通信（IPC）方式？</h3>
+<p><strong>主问：</strong> 进程间通信（IPC）方式？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>管道（pipe）</td>
+<td>半双工，父子进程间，`ls</td>
+</tr>
+<tr>
+<td>命名管道（FIFO）</td>
+<td>有文件名，无亲缘关系的进程也能用</td>
+</tr>
+<tr>
+<td>消息队列</td>
+<td>内核中的消息链表</td>
+</tr>
+<tr>
+<td><strong>共享内存</strong></td>
+<td>最快（不经过内核拷贝），需配合信号量同步</td>
+</tr>
+<tr>
+<td>信号量</td>
+<td>计数器，用于同步互斥</td>
+</tr>
+<tr>
+<td>信号（signal）</td>
+<td>异步通知：SIGTERM(15)、SIGKILL(9，不能捕获)、SIGINT(2，Ctrl+C)、SIGHUP、SIGCHLD</td>
+</tr>
+<tr>
+<td><strong>Socket</strong></td>
+<td>可跨机器，Unix Domain Socket 用于本机高效通信（Docker、MySQL 本地连接）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：<code>kill -9</code> 和 <code>kill -15</code> 区别？</strong> 15（SIGTERM）可以被捕获，程序执行清理逻辑（Java 的 ShutdownHook、Spring 优雅停机）；9（SIGKILL）直接被内核杀死，不执行任何清理。生产先 15，超时再 9。</li>
+</ul>
+<h3 id="q4">4. 进程调度算法？</h3>
+<p><strong>主问：</strong> 进程调度算法？</p>
+<ul>
+<li>先来先服务、短作业优先、时间片轮转、优先级调度、多级反馈队列（经典教材）。</li>
+<li><strong>Linux CFS（完全公平调度）</strong>：按 vruntime（虚拟运行时间，按 nice 权重缩放）排序的红黑树，每次选 vruntime 最小的任务运行。6.6 内核起替换为 <strong>EEVDF</strong> 调度器。</li>
+<li>实时调度：SCHED_FIFO、SCHED_RR。</li>
+<li><strong>追问：CPU 使用率高和负载（load average）高的区别？</strong> load average 是处于 R 状态和 <strong>D 状态</strong>的平均进程数（1、5、15 分钟），所以 IO 等待多时 load 高但 CPU 使用率可能不高。load 和 CPU 核数比较判断是否过载。</li>
+</ul>
+<h3 id="q5">5. 用户态和内核态？系统调用？</h3>
+<p><strong>主问：</strong> 用户态和内核态？系统调用？</p>
+<ul>
+<li>CPU 特权级：内核态可以执行所有指令、访问所有内存；用户态受限。</li>
+<li>用户态进入内核态的方式：<strong>系统调用</strong>（read、write、open、fork、mmap）、异常（缺页）、中断（时钟、网卡、磁盘）。</li>
+<li>系统调用开销：保存上下文、切换栈、权限检查（几十到几百纳秒），频繁小 IO 时开销明显 → 批量、缓冲、零拷贝、io_uring。</li>
+<li><strong>追问：<code>strace</code> 是什么？</strong> 跟踪进程的系统调用，排查程序卡在哪个调用（<code>strace -f -p PID -e trace=network</code>）。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、同步与死锁</h2>
+<h3 id="q6">6. 死锁的四个必要条件？怎么预防？（必问）</h3>
+<p><strong>主问：</strong> 死锁的四个必要条件？怎么预防？（必问）</p>
+<ol>
+<li><strong>互斥</strong>：资源只能被一个进程使用；</li>
+<li><strong>占有并等待</strong>：持有资源的同时等待其他资源；</li>
+<li><strong>不可剥夺</strong>：资源不能被强制抢走；</li>
+<li><strong>循环等待</strong>：形成等待环。</li>
+</ol>
+<ul>
+<li><strong>预防</strong>（破坏任一条件）：一次性申请所有资源（破坏 2）；申请不到就释放已有资源 / 超时（<code>tryLock</code>，破坏 3）；<strong>按固定顺序申请资源</strong>（破坏 4，最常用）。</li>
+<li><strong>避免</strong>：银行家算法（分配前检查是否进入不安全状态）。</li>
+<li><strong>检测与恢复</strong>：资源分配图检测环，终止进程或回滚（MySQL InnoDB 就是检测死锁后回滚代价小的事务）。</li>
+</ul>
+<h3 id="q7">7. 互斥锁、自旋锁、读写锁、信号量？</h3>
+<p><strong>主问：</strong> 互斥锁、自旋锁、读写锁、信号量？</p>
+<ul>
+<li><strong>互斥锁</strong>：拿不到就睡眠（线程切换），适合临界区较长。</li>
+<li><strong>自旋锁</strong>：拿不到就循环等待，不切换线程，适合临界区很短、多核；单核上自旋没意义。</li>
+<li><strong>读写锁</strong>：读共享写独占。</li>
+<li><strong>信号量</strong>：计数，P（减）V（加）操作，可以实现互斥（二元信号量）和同步。</li>
+<li><strong>条件变量</strong>：配合互斥锁，等待某个条件成立（Java 的 Condition）。</li>
+<li><strong>追问：用户态锁怎么实现的？</strong> Linux <strong>futex</strong>：无竞争时在用户态通过原子 CAS 完成，有竞争时才进入内核排队睡眠。Java 的 <code>LockSupport.park</code> 和 synchronized 重量级锁底层都依赖 futex。</li>
+</ul>
+<h3 id="q8">8. 经典同步问题？</h3>
+<p><strong>主问：</strong> 经典同步问题？
+生产者消费者（见并发题库 7.5）、读者写者、哲学家就餐（按编号顺序拿筷子 / 最多 N-1 人同时拿 / 服务员仲裁）。</p>
+<hr>
+<h2 id="sec-3">三、内存管理</h2>
+<h3 id="q9">9. 虚拟内存是什么？为什么需要？（必问）</h3>
+<p><strong>主问：</strong> 虚拟内存是什么？为什么需要？（必问）</p>
+<ul>
+<li>每个进程拥有独立的、连续的虚拟地址空间（64 位 Linux 用户空间 128TB），由 MMU 通过页表映射到物理内存。</li>
+<li><strong>好处</strong>：进程隔离（互不干扰）；程序可以使用比物理内存更大的空间（按需调页 + swap）；简化内存分配（虚拟连续、物理可以不连续）；共享内存（多个进程的虚拟页映射到同一物理页，如共享库）。</li>
+<li><strong>追问：进程的虚拟地址空间布局？</strong> 从低到高：代码段（text）→ 数据段（已初始化全局变量）→ BSS（未初始化）→ 堆（向上增长，malloc / brk）→ 内存映射区（mmap、共享库）→ 栈（向下增长）→ 内核空间。</li>
+</ul>
+<h3 id="q10">10. 分页、页表、多级页表、TLB？</h3>
+<p><strong>主问：</strong> 分页、页表、多级页表、TLB？</p>
+<ul>
+<li>内存按固定大小的<strong>页</strong>（通常 4KB）管理，虚拟页 → 物理页框的映射存在页表中。</li>
+<li><strong>多级页表</strong>：单级页表 64 位地址空间太大；x86-64 用 4 级（5 级）页表，只为实际使用的部分分配下级页表，节省空间。代价是一次地址转换要多次访问内存。</li>
+<li><strong>TLB</strong>：页表项的高速缓存，命中时不用查页表。进程切换会导致 TLB 失效（ASID / PCID 可以缓解）。</li>
+<li><strong>大页（HugePage，2MB / 1GB）</strong>：减少页表项和 TLB miss，数据库（Oracle、PostgreSQL）常用。**透明大页（THP）**会导致内存分配时的延迟抖动，Redis、MongoDB 建议关闭（见 Redis 题库主问 3）。</li>
+</ul>
+<h3 id="q11">11. 缺页中断？页面置换算法？</h3>
+<p><strong>主问：</strong> 缺页中断？页面置换算法？</p>
+<ul>
+<li>访问的虚拟页没有映射到物理内存 → 触发缺页异常 → 内核分配物理页（从磁盘或 swap 读入数据）→ 更新页表 → 重新执行指令。<ul>
+<li><strong>次缺页（minor）</strong>：页已在内存中（比如共享库已被其他进程加载、或首次访问匿名页），只需建立映射；</li>
+<li><strong>主缺页（major）</strong>：需要从磁盘读，很慢。</li>
+</ul>
+</li>
+<li><strong>置换算法</strong>：OPT（最优，理论）、FIFO（Belady 异常）、<strong>LRU</strong>、Clock（近似 LRU）、LFU。Linux 用双链表（active / inactive）的近似 LRU，6.1 起有 MGLRU。</li>
+<li><strong>追问：Redis 和 MySQL 怎么实现 LRU？</strong> Redis 近似 LRU（采样）；InnoDB Buffer Pool 用改进的 LRU（old / young 分区，防止全表扫描把热数据挤出去）。</li>
+</ul>
+<h3 id="q12">12. swap 和 OOM Killer？</h3>
+<p><strong>主问：</strong> swap 和 OOM Killer？</p>
+<ul>
+<li>物理内存不足时，把不常用的匿名页换出到 swap 分区。<code>vm.swappiness</code> 控制倾向（Java、数据库服务器通常设很低或关闭 swap：GC 扫描被换出的堆页面会导致极长停顿）。</li>
+<li><strong>OOM Killer</strong>：内存实在不足时，按 <code>oom_score</code>（内存占用越大分数越高，可用 <code>oom_score_adj</code> 调整）选择进程杀掉。<code>dmesg | grep -i &quot;killed process&quot;</code> 查看。容器里超过 cgroup memory limit 同样触发（OOMKilled）。</li>
+</ul>
+<h3 id="q13">13. fork 和写时复制（COW）？</h3>
+<p><strong>主问：</strong> fork 和写时复制（COW）？</p>
+<ul>
+<li><code>fork()</code> 创建子进程时不立即复制父进程的内存，而是共享物理页并标记为只读；任一方写入时触发缺页异常，才复制那一页。</li>
+<li>应用：Redis 的 BGSAVE / AOF 重写 fork 子进程生成快照（父进程写入量大时内存可能接近翻倍）；<code>fork + exec</code> 启动新程序。</li>
+<li><strong>追问：fork 一个 50GB 内存的进程慢吗？</strong> 需要复制页表（50GB / 4KB ≈ 1300 万个页表项，约 100MB），可能耗时几百毫秒，期间父进程阻塞 → Redis 单实例内存不宜过大。</li>
+</ul>
+<h3 id="q14">14. malloc 底层？内存碎片？</h3>
+<p><strong>主问：</strong> malloc 底层？内存碎片？</p>
+<ul>
+<li>glibc ptmalloc：小内存（&lt; 128KB）通过 <code>brk</code> 扩展堆，从 bins 空闲链表分配；大内存用 <code>mmap</code> 单独映射，释放时直接归还系统。</li>
+<li>多线程下有多个 arena（减少锁竞争），但会导致内存占用偏高（Java 进程 RSS 远大于堆 → <code>MALLOC_ARENA_MAX</code>、jemalloc、tcmalloc）。</li>
+<li>内碎片（分配的块比请求的大）、外碎片（空闲内存分散无法满足大块请求）。伙伴系统（buddy）管理物理页，slab 分配器管理内核小对象。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、IO 与文件系统</h2>
+<h3 id="q15">15. 一次 read 系统调用发生了什么？Page Cache？</h3>
+<p><strong>主问：</strong> 一次 read 系统调用发生了什么？Page Cache？</p>
+<ol>
+<li>用户进程调用 <code>read()</code> → 陷入内核；</li>
+<li>检查 <strong>Page Cache</strong>，命中直接拷贝到用户缓冲区；</li>
+<li>未命中：向块设备发起 IO 请求，进程进入 D 状态等待，DMA 把数据从磁盘读到 Page Cache，中断通知 CPU，再拷贝到用户空间；</li>
+<li>返回用户态。</li>
+</ol>
+<ul>
+<li><strong>Page Cache</strong>：操作系统用空闲内存缓存文件数据，读写都经过它。<code>write()</code> 默认只写到 Page Cache（脏页）就返回，由内核后台线程按 <code>dirty_ratio</code>、<code>dirty_expire_centisecs</code> 刷盘；要保证落盘需要 <code>fsync()</code>。</li>
+<li><strong>追问：<code>free -h</code> 里 buff/cache 很大，内存不够了吗？</strong> 不是。缓存在内存紧张时可以被回收，看 <code>available</code> 列。</li>
+<li><strong>追问：Direct IO？</strong> <code>O_DIRECT</code> 绕过 Page Cache，应用自己管理缓存（数据库，如 InnoDB <code>innodb_flush_method=O_DIRECT</code>，避免双重缓存）。</li>
+</ul>
+<h3 id="q16">16. 零拷贝？（必问）</h3>
+<p><strong>主问：</strong> 零拷贝？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>拷贝次数</th>
+<th>上下文切换</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>read + write</td>
+<td>4 次（2 次 DMA + 2 次 CPU）</td>
+<td>4 次</td>
+<td>磁盘 → 内核 → 用户 → socket 缓冲区 → 网卡</td>
+</tr>
+<tr>
+<td>mmap + write</td>
+<td>3 次（2 DMA + 1 CPU）</td>
+<td>4 次</td>
+<td>用户空间和内核共享 Page Cache，省去一次 CPU 拷贝</td>
+</tr>
+<tr>
+<td><strong>sendfile</strong></td>
+<td>3 次 → 支持 SG-DMA 时 2 次（全部 DMA）</td>
+<td>2 次</td>
+<td>数据不经过用户空间，Kafka、Nginx 静态文件</td>
+</tr>
+<tr>
+<td>splice</td>
+<td>2 次</td>
+<td>2 次</td>
+<td>通过管道在两个 fd 之间移动</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>Java：<code>FileChannel.transferTo()</code> 底层是 sendfile；<code>MappedByteBuffer</code> 是 mmap（RocketMQ CommitLog）。</li>
+<li><strong>追问：Kafka 用 sendfile、RocketMQ 用 mmap，为什么？</strong> Kafka 消费时直接把文件内容发到网络，不需要处理消息；RocketMQ 需要在用户态读取消息（按 ConsumeQueue 定位、过滤 Tag），而且消息小、随机读多，mmap 更合适（见 RocketMQ 题库主问 2）。</li>
+</ul>
+<h3 id="q17">17. IO 多路复用？</h3>
+<p><strong>主问：</strong> IO 多路复用？
+select / poll / epoll，见 Netty 题库主问 2。补充 <strong>io_uring</strong>（5.1+）：用户态和内核共享提交队列和完成队列（环形缓冲），批量提交 IO 请求，几乎不需要系统调用，真正的异步 IO（包括文件 IO）。</p>
+<h3 id="q18">18. 文件系统基本概念？</h3>
+<p><strong>主问：</strong> 文件系统基本概念？</p>
+<ul>
+<li><strong>inode</strong>：文件元数据（大小、权限、时间、数据块位置），不包括文件名；<strong>目录</strong>是&quot;文件名 → inode 号&quot;的映射表。</li>
+<li><strong>硬链接</strong>：多个文件名指向同一个 inode（不能跨文件系统、不能链接目录），删除一个不影响另一个（inode 引用计数）；<strong>软链接</strong>：独立 inode，内容是目标路径，目标删除后失效。</li>
+<li><strong>追问：删除了大日志文件，磁盘空间没释放？</strong> 文件仍被进程打开（fd 引用），inode 不会释放。<code>lsof | grep deleted</code> 找到进程，重启进程或 <code>&gt; /proc/PID/fd/N</code> 截断。清理日志应该用 <code>&gt; file</code> 截断而不是 <code>rm</code>。</li>
+<li><strong>追问：磁盘有空间但无法创建文件？</strong> inode 用完了（大量小文件），<code>df -i</code> 查看。</li>
+<li><strong>日志文件系统（ext4、xfs）</strong>：先写 journal 再写数据，崩溃后可快速恢复一致性（和数据库 WAL 思想相同）。</li>
+</ul>
+<h3 id="q19">19. 文件描述符（fd）？</h3>
+<p><strong>主问：</strong> 文件描述符（fd）？</p>
+<ul>
+<li>进程打开的文件、socket、管道都用 fd 表示（整数，0 / 1 / 2 是 stdin / stdout / stderr）。</li>
+<li>限制：<code>ulimit -n</code>（进程级，默认 1024）、<code>/proc/sys/fs/file-max</code>（系统级）。高并发服务要调大（<code>Too many open files</code>）。</li>
+<li><code>ls -l /proc/PID/fd | wc -l</code> 查看进程打开的 fd 数量。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、实验环境：docker-compose 搭建 Linux 性能观测实验室</h2>
+<pre><code class="language-yaml"># docker-compose.yml
+services:
+  lab:
+    image: ubuntu:24.04
+    command: sleep infinity
+    privileged: true                      # 允许 perf、strace、bpftrace
+    pid: host                             # 看到宿主机（Docker VM）所有进程
+    volumes: [&quot;./scripts:/scripts&quot;]
+    deploy:
+      resources: { limits: { cpus: &quot;2&quot;, memory: 1g } }
+  stress:                                 # 制造负载
+    image: alexeiled/stress-ng
+    command: --cpu 2 --io 2 --vm 1 --vm-bytes 256M --timeout 600s
+    profiles: [&quot;load&quot;]
+  node-exporter:                          # 主机指标
+    image: prom/node-exporter
+    pid: host
+    volumes: [&quot;/:/host:ro,rslave&quot;]
+    command: [&quot;--path.rootfs=/host&quot;]
+    ports: [&quot;9100:9100&quot;]
+</code></pre>
+<pre><code class="language-bash">docker compose up -d
+docker compose exec lab bash -c &quot;apt-get update &amp;&amp; apt-get install -y procps sysstat iotop strace lsof linux-tools-generic bpfcc-tools htop&quot;
+docker compose --profile load up -d stress       # 开始施压
+
+docker compose exec lab bash
+  top / htop                      # CPU、load、内存
+  vmstat 1                        # r（运行队列）、b（D 状态）、si/so（swap）、us/sy/wa、cs（上下文切换）
+  mpstat -P ALL 1                 # 每个核的使用率
+  pidstat -u -w -p &lt;PID&gt; 1        # 进程 CPU、自愿/非自愿上下文切换
+  iostat -x 1                     # 磁盘：%util、await、r/s w/s
+  sar -n DEV 1                    # 网卡流量
+  free -h; cat /proc/meminfo
+  strace -c -p &lt;PID&gt;              # 系统调用统计
+  perf top -p &lt;PID&gt;               # 热点函数
+</code></pre>
+<blockquote>
+<p>Mac 上 Docker 跑在 Linux 虚拟机里，看到的是虚拟机的内核和资源。</p>
+</blockquote>
+<hr>
+<h2 id="sec-6">六、线上排查场景题</h2>
+<h3 id="场景1-cpu-使用率-100">场景1：CPU 使用率 100%</h3>
+<ol>
+<li><code>top</code> 找进程，按 1 看各核；区分 <strong>us</strong>（用户态代码，业务死循环、计算）、<strong>sy</strong>（内核态，系统调用频繁、锁竞争）、<strong>wa</strong>（IO 等待）、<strong>si</strong>（软中断，网络包多）、<strong>st</strong>（虚拟机被宿主机抢占）。</li>
+<li>Java 进程：<code>top -Hp</code> + jstack（见 JVM 题库场景 1）；其他程序：<code>perf top</code> / 火焰图。</li>
+<li>sy 高：<code>strace -c</code> 看哪个系统调用多；<code>pidstat -w</code> 上下文切换多（线程太多、锁竞争）。</li>
+</ol>
+<h3 id="场景2-load-average-很高但-cpu-使用率不高">场景2：load average 很高但 CPU 使用率不高</h3>
+<ul>
+<li>大量进程处于 <strong>D 状态</strong>（等待 IO）：<code>ps -eo stat,pid,cmd | grep &#39;^D&#39;</code>；<code>iostat -x</code> 看磁盘 <code>%util</code> 接近 100%、<code>await</code> 很大；<code>iotop</code> 找到读写最多的进程。</li>
+<li>常见：日志写入过多、磁盘故障、NFS 挂载卡住、swap 频繁。</li>
+</ul>
+<h3 id="场景3-内存持续上涨-被-oom-killer-杀掉">场景3：内存持续上涨 / 被 OOM Killer 杀掉</h3>
+<ul>
+<li><code>dmesg -T | grep -i oom</code> 确认；<code>ps aux --sort=-rss | head</code> 找到内存最大的进程。</li>
+<li><code>cat /proc/PID/status</code>（VmRSS）、<code>pmap -x PID</code>、<code>smem</code>。</li>
+<li>Java 进程：区分堆内（jmap）和堆外（NMT），见 JVM 题库场景 2、6。</li>
+<li>系统层面：slab 内存泄漏（<code>slabtop</code>，比如大量 dentry 缓存）。</li>
+</ul>
+<h3 id="场景4-磁盘满了">场景4：磁盘满了</h3>
+<ul>
+<li><code>df -h</code> 找到满的分区，<code>du -sh /* | sort -rh | head</code> 逐层定位；</li>
+<li>删除了但没释放：<code>lsof +L1</code> / <code>lsof | grep deleted</code>；</li>
+<li><code>df -i</code> 检查 inode。</li>
+<li>预防：日志滚动（logrotate、按大小切割并保留 N 个）、磁盘告警。</li>
+</ul>
+<h3 id="场景5-too-many-open-files">场景5：<code>Too many open files</code></h3>
+<ul>
+<li><code>ulimit -n</code> 当前限制；<code>ls /proc/PID/fd | wc -l</code> 当前数量；<code>lsof -p PID | awk &#39;{print $5}&#39; | sort | uniq -c</code> 看是文件还是 socket 多。</li>
+<li>原因：连接或文件未关闭（泄漏）、并发量确实大（调大限制 <code>LimitNOFILE</code> / <code>/etc/security/limits.conf</code>）。</li>
+</ul>
+<h3 id="场景6-上下文切换过多导致性能下降">场景6：上下文切换过多导致性能下降</h3>
+<ul>
+<li><code>vmstat</code> 的 cs 列每秒几十万；<code>pidstat -w</code>：<strong>自愿切换</strong>（cswch，等待资源：IO、锁）多说明资源竞争；<strong>非自愿切换</strong>（nvcswch，时间片用完被抢占）多说明 CPU 争抢、线程数过多。</li>
+<li>解决：减少线程数（线程池大小合理）、减少锁竞争、异步 IO。</li>
+</ul>
+<h3 id="场景7-服务响应偶发卡顿几百毫秒">场景7：服务响应偶发卡顿几百毫秒</h3>
+<ul>
+<li>可能原因：GC 停顿、THP 内存整理（<code>khugepaged</code>）、swap、fork（Redis BGSAVE）、日志同步刷盘、CPU 被 cgroup 限流（容器 CPU limit，<code>cat /sys/fs/cgroup/cpu.stat</code> 看 <code>nr_throttled</code>）、NUMA 跨节点访问。</li>
+</ul>
+<hr>
+<h2 id="sec-7">七、代码演示</h2>
+<h3 id="s7-1">7.1 进程创建与信号处理（Java 调用外部进程 + 优雅退出）</h3>
+<pre><code class="language-java">public class SignalDemo {
+    public static void main(String[] args) throws Exception {
+        // ShutdownHook：收到 SIGTERM / SIGINT 时执行，kill -9 不会执行
+        Runtime.getRuntime().addShutdownHook(new Thread(() -&gt; {
+            System.out.println(&quot;cleaning up: flush buffers, close connections, deregister&quot;);
+        }, &quot;shutdown-hook&quot;));
+
+        // 启动子进程，必须读取输出并 waitFor，否则缓冲区满会阻塞子进程，不等待会留下僵尸进程
+        Process p = new ProcessBuilder(&quot;sh&quot;, &quot;-c&quot;, &quot;for i in 1 2 3; do echo tick $i; sleep 1; done&quot;)
+                .redirectErrorStream(true).start();
+        try (var r = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+            r.lines().forEach(System.out::println);
+        }
+        System.out.println(&quot;child exit code = &quot; + p.waitFor());     // waitFor 相当于 wait()，回收子进程
+
+        System.out.println(&quot;pid=&quot; + ProcessHandle.current().pid() + &quot;，在另一个终端执行 kill -15 &quot; + ProcessHandle.current().pid());
+        Thread.sleep(Long.MAX_VALUE);
+    }
+}
+</code></pre>
+<h3 id="s7-2">7.2 零拷贝：传统拷贝 vs transferTo vs mmap</h3>
+<pre><code class="language-java">public class ZeroCopyDemo {
+    // 传统：read 到用户缓冲区再 write（4 次拷贝）
+    static void traditional(Path src, Path dst) throws IOException {
+        try (InputStream in = Files.newInputStream(src); OutputStream out = Files.newOutputStream(dst)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+        }
+    }
+
+    // sendfile：FileChannel.transferTo，数据不经过用户空间
+    static void sendfile(Path src, Path dst) throws IOException {
+        try (FileChannel in = FileChannel.open(src, StandardOpenOption.READ);
+             FileChannel out = FileChannel.open(dst, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+            long pos = 0, size = in.size();
+            while (pos &lt; size) pos += in.transferTo(pos, size - pos, out);   // 单次最多 2GB，要循环
+        }
+    }
+
+    // mmap：把文件映射进地址空间，像访问内存一样读写（RocketMQ CommitLog）
+    static long mmapSum(Path src) throws IOException {
+        try (FileChannel ch = FileChannel.open(src, StandardOpenOption.READ)) {
+            MappedByteBuffer mb = ch.map(FileChannel.MapMode.READ_ONLY, 0, Math.min(ch.size(), Integer.MAX_VALUE));
+            long sum = 0;
+            while (mb.hasRemaining()) sum += mb.get();                         // 首次访问每页触发缺页中断
+            return sum;
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        Path src = Path.of(&quot;big.bin&quot;);
+        if (!Files.exists(src)) try (var ch = FileChannel.open(src, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
+            ch.write(ByteBuffer.allocate(1), 512L * 1024 * 1024);            // 512MB 稀疏文件
+        }
+        long t = System.nanoTime(); traditional(src, Path.of(&quot;a.bin&quot;));
+        System.out.printf(&quot;traditional %dms%n&quot;, (System.nanoTime() - t) / 1_000_000);
+        t = System.nanoTime(); sendfile(src, Path.of(&quot;b.bin&quot;));
+        System.out.printf(&quot;transferTo  %dms%n&quot;, (System.nanoTime() - t) / 1_000_000);
+        // 注意：第二次运行时文件已在 Page Cache，结果会更快 —— 测试前用 echo 3 &gt; /proc/sys/vm/drop_caches 清缓存
+    }
+}
+</code></pre>
+<h3 id="s7-3">7.3 fsync：写入真正落盘（理解 Page Cache 和持久性）</h3>
+<pre><code class="language-java">static void durableAppend(Path file, String line) throws IOException {
+    try (FileChannel ch = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
+        ch.write(ByteBuffer.wrap((line + &quot;\n&quot;).getBytes(StandardCharsets.UTF_8)));   // 只到 Page Cache
+        ch.force(false);   // fsync / fdatasync：落盘后才返回；断电也不丢（Redis appendfsync always、MySQL 双 1 的本质）
+    }
+}
+</code></pre>
+<h3 id="s7-4">7.4 死锁演示 + 按顺序加锁预防</h3>
+<pre><code class="language-java">public class DeadlockDemo {
+    record Account(int id, AtomicLong balance, ReentrantLock lock) {
+        Account(int id, long b) { this(id, new AtomicLong(b), new ReentrantLock()); }
+    }
+
+    // 错误：按参数顺序加锁，A→B 和 B→A 同时发生就死锁
+    static void transferBad(Account from, Account to, long amt) {
+        from.lock().lock();
+        try {
+            sleep(10);
+            to.lock().lock();
+            try { from.balance().addAndGet(-amt); to.balance().addAndGet(amt); }
+            finally { to.lock().unlock(); }
+        } finally { from.lock().unlock(); }
+    }
+
+    // 正确：按 id 顺序加锁，破坏&quot;循环等待&quot;条件
+    static void transferGood(Account from, Account to, long amt) {
+        Account first = from.id() &lt; to.id() ? from : to;
+        Account second = first == from ? to : from;
+        first.lock().lock();
+        try {
+            second.lock().lock();
+            try { from.balance().addAndGet(-amt); to.balance().addAndGet(amt); }
+            finally { second.lock().unlock(); }
+        } finally { first.lock().unlock(); }
+    }
+
+    // 另一种：tryLock 超时，破坏&quot;不可剥夺&quot;条件
+    static boolean transferTry(Account from, Account to, long amt) throws InterruptedException {
+        if (from.lock().tryLock(100, TimeUnit.MILLISECONDS)) {
+            try {
+                if (to.lock().tryLock(100, TimeUnit.MILLISECONDS)) {
+                    try { from.balance().addAndGet(-amt); to.balance().addAndGet(amt); return true; }
+                    finally { to.lock().unlock(); }
+                }
+            } finally { from.lock().unlock(); }
+        }
+        return false;   // 调用方随机退避后重试
+    }
+
+    static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) {} }
+}
+</code></pre>
+<h3 id="s7-5">7.5 LRU 缓存（页面置换算法手写题）</h3>
+<pre><code class="language-java">public class LRUCache&lt;K, V&gt; {
+    private final int capacity;
+    private final Map&lt;K, Node&lt;K, V&gt;&gt; map = new HashMap&lt;&gt;();
+    private final Node&lt;K, V&gt; head = new Node&lt;&gt;(null, null), tail = new Node&lt;&gt;(null, null);   // 哨兵
+
+    static final class Node&lt;K, V&gt; { K k; V v; Node&lt;K, V&gt; prev, next; Node(K k, V v) { this.k = k; this.v = v; } }
+
+    public LRUCache(int capacity) { this.capacity = capacity; head.next = tail; tail.prev = head; }
+
+    public V get(K k) {
+        Node&lt;K, V&gt; n = map.get(k);
+        if (n == null) return null;
+        moveToHead(n);                    // 访问后变为最近使用
+        return n.v;
+    }
+
+    public void put(K k, V v) {
+        Node&lt;K, V&gt; n = map.get(k);
+        if (n != null) { n.v = v; moveToHead(n); return; }
+        if (map.size() == capacity) {     // 淘汰最久未使用（尾部）
+            Node&lt;K, V&gt; lru = tail.prev;
+            remove(lru);
+            map.remove(lru.k);
+        }
+        n = new Node&lt;&gt;(k, v);
+        addFirst(n);
+        map.put(k, n);
+    }
+
+    private void moveToHead(Node&lt;K, V&gt; n) { remove(n); addFirst(n); }
+    private void remove(Node&lt;K, V&gt; n) { n.prev.next = n.next; n.next.prev = n.prev; }
+    private void addFirst(Node&lt;K, V&gt; n) { n.next = head.next; n.prev = head; head.next.prev = n; head.next = n; }
+}
+// 简化版：new LinkedHashMap&lt;&gt;(cap, 0.75f, true) { protected boolean removeEldestEntry(Map.Entry e) { return size() &gt; cap; } }
+</code></pre>
+<h3 id="s7-6">7.6 文件 fd 泄漏复现</h3>
+<pre><code class="language-java">// 不关闭流 → fd 持续增长 → Too many open files
+// 查看：ls /proc/&lt;pid&gt;/fd | wc -l
+List&lt;InputStream&gt; leaked = new ArrayList&lt;&gt;();
+for (int i = 0; i &lt; 100_000; i++) leaked.add(Files.newInputStream(Path.of(&quot;/etc/hosts&quot;)));
+// 修复：try (InputStream in = Files.newInputStream(p)) { ... }
+</code></pre>
+<h3 id="s7-7">7.7 亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ShutdownHook vs kill -9</td>
+<td>信号、优雅退出</td>
+</tr>
+<tr>
+<td>Process 必须读输出 + waitFor</td>
+<td>管道缓冲区、僵尸进程</td>
+</tr>
+<tr>
+<td>transferTo / mmap</td>
+<td>零拷贝、缺页中断</td>
+</tr>
+<tr>
+<td><code>force()</code></td>
+<td>Page Cache 与持久化</td>
+</tr>
+<tr>
+<td>按顺序加锁 / tryLock</td>
+<td>死锁四条件</td>
+</tr>
+<tr>
+<td>手写 LRU</td>
+<td>页面置换</td>
+</tr>
+<tr>
+<td>fd 泄漏</td>
+<td>文件描述符限制</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-8">八、答题模板</h2>
+<ol>
+<li><strong>进程线程</strong>：区别、切换开销、状态（D 和 Z）、IPC、信号。</li>
+<li><strong>同步</strong>：死锁四条件和预防、各种锁、futex。</li>
+<li><strong>内存</strong>：虚拟内存、页表和 TLB、缺页、置换、COW、swap、OOM。</li>
+<li><strong>IO</strong>：Page Cache、fsync、零拷贝、IO 多路复用、文件系统 inode。</li>
+<li><strong>排查</strong>：top / vmstat / iostat / pidstat / strace / lsof / perf，按 us、sy、wa、load 区分问题。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>分布式事务面试题库（含 Seata、追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>分布式事务（含 Seata）</strong> 的真实深度&quot;问出来&quot;，区分&quot;背过八股方案&quot;与&quot;真正做过选型与排障&quot;的人。
+核心原则：<strong>分布式事务的每一道题，最终都会落到&quot;一致性、可用性、性能三者取舍&quot;这条主线</strong>。只会说&quot;用 Seata 的 @GlobalTransactional 就行&quot;却讲不清 undo_log、全局锁、四种模式边界的人，基本停留在 API 记忆层。
+配套：本题库与 MySQL（事务/MVCC）、消息队列（事务消息/最终一致性）两套配合——消息队列侧重&quot;基于 MQ 的最终一致&quot;，本题从<strong>分布式事务专门角度</strong>深入 2PC/TCC/SAGA/Seata 内核，不重复 MQ 视角。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题（理论根基）</a></li>
+<li><a href="#part-2">Part 2：底层原理题（2PC / 3PC / XA）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（TCC / SAGA / Seata 内核，题眼）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势（加分题）</a></li>
+<li><a href="#part-6">Part 6：能否用分布式事务定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对分布式事务的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>分布式事务是指<strong>一次业务操作跨越多个服务或多个数据库</strong>，要保证这些分散的节点要么全部成功、要么全部回滚，从而维持数据一致。</p>
+<p>它产生的根源是本地事务的 ACID 只在<strong>单库单连接</strong>内成立，而微服务拆分后一次调用链会跨多个独立事务资源。</p>
+<p>理论上它受 <strong>CAP 定理</strong> 约束——分布式场景下 C（强一致）和 A（可用）不可兼得，由此衍生出 <strong>BASE</strong>（基本可用、软状态、最终一致）的务实思路，于是方案分成两派：追求<strong>强一致</strong>的 2PC/XA，和接受<strong>最终一致</strong>的 TCC、SAGA、消息事务。</p>
+<p>工程上主流落地框架是 <strong>Seata</strong>：它用 <strong>TC / TM / RM 三个角色</strong> 协调全局事务，提供 <strong>AT / TCC / SAGA / XA 四种模式</strong>，其中 AT 靠拦截 SQL 生成 <strong>undo_log + 全局锁</strong> 实现无侵入补偿。</p>
+<p>最后要强调：<strong>分布式事务没有银弹</strong>，本质是&quot;一致性、可用性、性能&quot;三者取舍，选型取决于业务能否接受中间态——扣款与记账必须强一致，而下单后优惠券晚几秒到账通常可接受。</p>
+</blockquote>
+<h2 id="评分要点-产生原因-cap-base-强一致与最终一致两派-seata-三角色四模式-三者取舍无银弹-这五点-对应入门到高级-能主动说出-取舍-和-没有银弹-的-直接往-part-3-追问"><strong>评分要点：</strong> 产生原因 / CAP-BASE / 强一致与最终一致两派 / Seata 三角色四模式 / 三者取舍无银弹 这五点，对应入门到高级。能主动说出&quot;取舍&quot;和&quot;没有银弹&quot;的，直接往 Part 3 追问。</h2>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题（理论根基）</h2>
+<h3 id="q1-本地事务的-acid-是什么-为什么微服务拆分后它就不够用了">Q1. 本地事务的 ACID 是什么？为什么微服务拆分后它就不够用了？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>ACID</strong>：原子性（Atomicity，要么全做要么全不做）、一致性（Consistency，事务前后数据满足约束）、隔离性（Isolation，并发事务互不干扰）、持久性（Durability，提交后结果永久保存）。它由<strong>单个数据库引擎</strong>（如 InnoDB 的 redo/undo + 锁 + MVCC）保证。</li>
+<li>微服务后，一次业务操作（如下单）要跨&quot;订单库、库存库、优惠券库&quot;等多个<strong>独立的事务资源</strong>，每个库只能保证自己本地事务的 ACID，彼此之间没有任何机制保证&quot;同生共死&quot;。</li>
+<li>于是出现经典难题：订单库提交成功、库存库扣减失败，导致<strong>超卖或数据不一致</strong>。本地 ACID 的作用域止于单库，这就是分布式事务要解决的问题。
+<strong>追问 1：本地事务的原子性靠什么实现？这跟分布式事务有什么本质差异？</strong><blockquote>
+<p><strong>答案：</strong> 本地靠 undo log（回滚）+ redo log（持久）+ 两阶段锁协议，且所有数据在一个实例、一个事务上下文里。分布式下资源分散在不同节点、不同进程，没有一个&quot;全局的日志和锁管理器&quot;，所以必须引入<strong>协调者</strong>和<strong>跨节点协议</strong>来模拟原子性——这正是所有分布式事务方案的共同出发点。
+<strong>追问 2：哪些场景其实可以不用分布式事务？</strong>
+<strong>答案：</strong> ① 能通过<strong>业务设计规避</strong>的——把相关数据放在同一个库/同一个服务内（&quot;分库不分家&quot;），用本地事务解决；② 能接受<strong>最终一致</strong>的——用消息/补偿；③ 只读或单写场景。高手会先问&quot;能不能不做分布式事务&quot;，而不是上来就上框架——这是权衡能力的体现。</p>
+</blockquote>
+</li>
+</ul>
+<hr>
+<h3 id="q2-cap-和-base-分别是什么-pacelc-又补充了什么">Q2. CAP 和 BASE 分别是什么？PACELC 又补充了什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>CAP</strong>：一致性（Consistency，所有节点同一时刻看到相同数据）、可用性（Availability，每个请求都能得到响应）、分区容错性（Partition tolerance，网络分区时系统仍能运行）。定理指出<strong>三者不可同时满足</strong>，分布式系统必须容忍 P，因此只能在 <strong>C 与 A 之间二选一</strong>。</li>
+<li><strong>BASE</strong>：基本可用（Basically Available）、软状态（Soft state）、最终一致（Eventually consistent）。它是 CAP 中&quot;<strong>牺牲强一致、换取可用性</strong>&quot;的工程化落地——接受中间态，但保证最终收敛。</li>
+<li><strong>PACELC</strong>：对 CAP 的补充——<strong>如果有分区（P），在可用性 A 与一致性 C 间取舍；否则（Else），在延迟 L 与一致性 C 间取舍</strong>。它点破了&quot;即使没有网络故障，强一致也要付出延迟代价&quot;这一现实。
+<strong>追问 1：CAP 里的 C 和 ACID 里的 C 是一回事吗？</strong><blockquote>
+<p><strong>答案：</strong> 不是。ACID 的 C 指事务前后数据满足<strong>业务约束完整性</strong>；CAP 的 C 指<strong>所有副本在同一时刻看到相同的值</strong>（线性一致性）。这是高频混淆点，能区分开是加分项。
+<strong>追问 2：为什么说分布式系统&quot;必须选 P&quot;？</strong>
+<strong>答案：</strong> 因为网络分区（节点间通信中断）在分布式环境中是<strong>客观必然</strong>发生的。若不选 P（要求网络永不故障），等于放弃分布式。所以工程上真正的取舍是在已经保证 P 的前提下，C 和 A 之间权衡。</p>
+</blockquote>
+</li>
+</ul>
+<hr>
+<h3 id="q3-强一致和最终一致怎么选-举业务例子说明">Q3. 强一致和最终一致怎么选？举业务例子说明。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>强一致</strong>：任意时刻读到的都是最新已提交数据，用户无感知中间态。代价是同步阻塞、延迟高、可用性受损。适合<strong>资金、账务、库存扣减</strong>等&quot;错一分钱都不行&quot;的场景。</li>
+<li><strong>最终一致</strong>：允许短暂中间态，但保证经过一段时间后数据收敛一致。代价是用户可能感知延迟、要处理补偿与幂等。适合<strong>通知、积分、优惠券发放、订单状态同步</strong>等&quot;晚几秒可接受&quot;的场景。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>强一致（2PC/XA/AT/TCC）</th>
+<th>最终一致（SAGA/消息事务/本地消息表）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>中间态</td>
+<td>不可见</td>
+<td>可见（软状态）</td>
+</tr>
+<tr>
+<td>性能/吞吐</td>
+<td>较低（资源锁定久）</td>
+<td>较高（异步）</td>
+</tr>
+<tr>
+<td>可用性</td>
+<td>较低（阻塞、单点风险）</td>
+<td>较高</td>
+</tr>
+<tr>
+<td>实现复杂度</td>
+<td>框架承担，业务简单</td>
+<td>业务需处理补偿、幂等</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>支付、转账、账务</td>
+<td>下单通知、积分、物流</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：如果业务方说&quot;我既要强一致又要高可用还要高性能&quot;，你怎么回应？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 这正是 CAP/PACELC 告诉我们的&quot;不可能三角&quot;。正确做法是把需求<strong>拆到字段/操作粒度</strong>：核心资金链路用强一致，非核心派生数据用最终一致；并通过<strong>压缩全局事务范围、缩短资源锁定时间</strong>来逼近更好的性能，而不是幻想三者全拿。能这样拆解的，是 L4+ 的架构思维。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（2PC / 3PC / XA）</h2>
+<blockquote>
+<p>理解这些&quot;经典协议&quot;是读懂 Seata 四种模式的前提，L2→L3 的分水岭。</p>
+</blockquote>
+<h3 id="q4-讲清楚-2pc-两阶段提交-的完整流程-以及它的三大问题">Q4. 讲清楚 2PC（两阶段提交）的完整流程，以及它的三大问题。</h3>
+<p><strong>标准答案：</strong> （能完整讲下来基本是 L3）</p>
+<p><strong>角色</strong>：协调者（Coordinator）+ 若干参与者（Participant）。</p>
+<p><strong>阶段一 · 准备（Prepare / Voting）</strong></p>
+<ol>
+<li>协调者向所有参与者发送&quot;能否提交&quot;请求。</li>
+<li>各参与者执行本地事务（写 undo/redo），<strong>但不提交</strong>，锁定资源，返回 Yes/No。</li>
+</ol>
+<p><strong>阶段二 · 提交（Commit / Rollback）</strong>
+3. 若<strong>全部</strong>参与者返回 Yes，协调者发 <code>Commit</code>，各参与者正式提交并释放锁；只要<strong>任一</strong>返回 No 或超时，协调者发 <code>Rollback</code>，各参与者回滚并释放锁。</p>
+<pre><code class="language-text">协调者                       参与者A / 参与者B
+  |---- Prepare 请求 ------------&gt;|
+  |&lt;--- Yes/No (本地已执行未提交) --|
+  |---- Commit/Rollback ---------&gt;|
+  |&lt;--- Ack ----------------------|
+</code></pre>
+<p><strong>三大问题：</strong></p>
+<ol>
+<li><strong>同步阻塞</strong>：阶段一后参与者持有锁干等协调者指令，资源长时间锁定，吞吐低。</li>
+<li><strong>协调者单点故障</strong>：协调者宕机，参与者收不到二阶段指令，事务悬停、锁不释放。</li>
+<li><strong>数据不一致</strong>：二阶段若部分参与者收到 Commit、部分因网络分区没收到，会出现<strong>同一全局事务下一部分提交一部分未提交</strong>。
+<strong>追问 1：2PC 在阶段二协调者宕机，参与者如何决断？能自动提交吗？</strong><blockquote>
+<p><strong>答案：</strong> 经典 2PC <strong>没有完善的超时决断机制</strong>，参与者只能一直阻塞等待（或依赖协调者恢复日志）。不能贸然自动提交——因为若协调者其实是发了 Rollback，自动提交就破坏了原子性。这正是 3PC 和 XA 试图改进的点。
+<strong>追问 2：2PC 是强一致还是最终一致？</strong>
+<strong>答案：</strong> 目标是强一致，但如上面第 3 点所示，在异常分支下它<strong>并不能保证绝对一致</strong>，且牺牲了可用性。这也是&quot;2PC 理论上强一致、工程上有缺口&quot;的经典结论。</p>
+</blockquote>
+</li>
+</ol>
+<hr>
+<h3 id="q5-3pc-相对-2pc-改进了什么-为什么生产上还是很少用">Q5. 3PC 相对 2PC 改进了什么？为什么生产上还是很少用？</h3>
+<p><strong>标准答案：</strong>
+3PC 把 2PC 的准备阶段<strong>一拆为二</strong>，形成三段：</p>
+<ol>
+<li><strong>CanCommit</strong>：协调者询问&quot;能否提交&quot;，参与者<strong>只做检查、不加锁</strong>、返回预估结果。</li>
+<li><strong>PreCommit</strong>：若都 Yes，参与者执行本地事务<strong>写日志但不提交</strong>，进入预提交态，并<strong>引入参与者超时机制</strong>——超时未收到 DoCommit 会<strong>自动提交</strong>（因为能进入这一步说明大家此前都同意）。</li>
+<li><strong>DoCommit</strong>：协调者发最终提交指令，参与者提交。</li>
+</ol>
+<p><strong>改进点</strong>：① 多了 CanCommit 阶段，尽早发现失败、减少无谓锁定；② 参与者也有超时机制，<strong>降低了 2PC 的同步阻塞和单点问题</strong>。</p>
+<p><strong>为何少用</strong>：网络分区下，参与者超时&quot;默认提交&quot;的策略反而可能造成数据不一致；且三次往返<strong>延迟更高、实现更复杂</strong>。收益有限、代价明显，所以生产中 2PC 的变体（XA）与 TCC/Seata 更常见。
+<strong>追问：3PC 的超时自动提交一定安全吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不一定。如果网络分区导致部分参与者没收到协调者的 Rollback（本来要回滚），它们超时后会<strong>自动提交</strong>，造成不一致。所以 3PC 只是&quot;缓解&quot;阻塞，并未彻底解决一致性问题——这是它被诟病的核心。</p>
+</blockquote>
+<hr>
+<h3 id="q6-xa-规范是什么-它和-2pc-什么关系-为什么不直接裸用-xa">Q6. XA 规范是什么？它和 2PC 什么关系？为什么不直接裸用 XA？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>XA</strong> 是 X/Open 组织提出的<strong>分布式事务处理规范</strong>，定义了事务管理器（TM）与资源管理器（RM）之间的接口（如 MySQL 的 <code>XA START/END/PREPARE/COMMIT/ROLLBACK</code>）。</li>
+<li>关系：<strong>2PC 是算法/协议，XA 是这套协议在数据库层面的标准化接口实现</strong>。可以说 XA 是 2PC 的工业标准落地。</li>
+<li><strong>不直接裸用 XA 的原因</strong>：<ol>
+<li><strong>性能差</strong>：同步阻塞、资源从 prepare 到 commit 全程锁定，长事务下吞吐急剧下降。</li>
+<li><strong>数据库支持参差</strong>：并非所有 DB 都完善支持 XA，且分库分表、异构存储难统一。</li>
+<li><strong>协调者单点与阻塞</strong>：与 2PC 同源的问题仍在。</li>
+<li><strong>不适合微服务</strong>：XA 是资源层方案，与业务语义脱节，难以应对长流程、跨外部系统。
+<strong>追问 1：那 Seata 的 XA 模式是不是就等于裸 XA？</strong><blockquote>
+<p><strong>答案：</strong> Seata XA 模式<strong>利用数据库原生 XA 接口</strong>来保证强一致，但由 Seata 的 TC 充当事务协调者、TM/RM 接管分支注册与驱动，解决了&quot;谁来协调、上下文如何传播、故障如何恢复&quot;的工程问题——可以理解为&quot;<strong>被框架托管、易用的 XA</strong>&quot;，而非裸写 XA 语句。
+<strong>追问 2：既然 XA 有这些缺点，什么场景仍会选它？</strong>
+<strong>答案：</strong> 对<strong>强一致要求极高、事务短、参与方都是支持 XA 的关系型数据库</strong>的场景（如核心账务），且能接受性能代价。Seata XA、以及国产分布式数据库自带的 XA 能力，正是这类场景的选择。</p>
+</blockquote>
+</li>
+</ol>
+</li>
+</ul>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（TCC / SAGA / Seata 内核，题眼）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清 TCC 三大难题、Seata 四模式边界、AT 的 undo_log 与全局锁，直接决定 L2 还是 L3/L4/L5。定级主要看这里。</p>
+</blockquote>
+<h3 id="q7-tcc-的-try-confirm-cancel-分别做什么-如何解决空回滚-幂等-悬挂三大难题">Q7. TCC 的 Try/Confirm/Cancel 分别做什么？如何解决空回滚、幂等、悬挂三大难题？</h3>
+<p><strong>标准答案：</strong> （<strong>这是分布式事务最经典的区分度题</strong>，能完整答完基本 L4）</p>
+<p><strong>三阶段</strong>：</p>
+<ul>
+<li><strong>Try</strong>：完成<strong>业务检查 + 资源预留</strong>（如冻结库存、预扣款），<strong>不真正提交</strong>。</li>
+<li><strong>Confirm</strong>：所有 Try 成功后执行，使用预留资源<strong>真正提交</strong>业务（必须幂等）。</li>
+<li><strong>Cancel</strong>：任一 Try 失败则执行，<strong>释放预留资源</strong>（必须幂等）。</li>
+</ul>
+<p><strong>三大难题与解法（本质都靠&quot;事务状态记录表 + 状态机&quot;）</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>问题</th>
+<th>现象</th>
+<th>解法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>空回滚</strong></td>
+<td>Try 未执行/超时未到达，Cancel 先到了</td>
+<td>记录分支 Try 执行状态；Cancel 时若无 Try 记录则<strong>直接返回成功</strong>（识别为空回滚），不做真正回滚</td>
+</tr>
+<tr>
+<td><strong>幂等</strong></td>
+<td>Confirm/Cancel 因网络重试被<strong>重复调用</strong></td>
+<td>用<strong>全局事务ID+分支ID+阶段状态</strong>做唯一键/状态机，重复调用先查状态，已执行则直接返回</td>
+</tr>
+<tr>
+<td><strong>悬挂</strong></td>
+<td>Cancel 比 Try 先到，之后迟到的 Try 才预留资源，导致资源永远无法释放</td>
+<td>Try 执行前检查该分支是否已回滚（有无 Cancel 记录），<strong>已回滚则拒绝执行 Try</strong></td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-text">正常：Try(预留) → Confirm(提交)
+失败：Try(预留) → Cancel(释放)
+异常：Try 超时未到 → Cancel 先到(空回滚) → Try 迟到了 → 必须拒绝(防悬挂)
+</code></pre>
+<p><strong>追问 1：为什么 TCC 阶段必须保证幂等？Confirm 失败怎么办？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为二阶段调用在网络抖动/超时后会<strong>重试</strong>，不幂等就会重复扣款/重复释放。Confirm 失败时框架会<strong>不断重试</strong>直到成功（或人工介入），因此 Confirm/Cancel 设计上必须<strong>可重复执行且结果一致</strong>。这也是 TCC 对业务侵入大的根本原因——幂等逻辑要业务自己写。
+<strong>追问 2：TCC 和 AT 的核心区别是什么？</strong>
+<strong>答案：</strong> AT 是<strong>无侵入自动补偿</strong>（框架拦截 SQL、自动生成 undo_log 反向补偿），TCC 是<strong>业务侵入式手动补偿</strong>（自己写三个阶段逻辑）。AT 简单但有全局锁与 SQL 解析限制；TCC 性能高、不依赖 SQL/数据库、可跨异构系统，但开发成本高 2-3 倍。
+<strong>追问 3：TCC 是强一致还是最终一致？</strong>
+<strong>答案：</strong> 从&quot;要么全 Confirm 要么全 Cancel&quot;的全局结果看追求<strong>强一致语义</strong>；但 Confirm/Cancel 阶段是<strong>异步重试</strong>完成的，存在短暂中间态，工程上更接近&quot;<strong>业务层的最终一致 + 强一致语义</strong>&quot;。能讲出这层辩证关系的，是 L4+。</p>
+</blockquote>
+<hr>
+<h3 id="q8-saga-模式原理是什么-它和-tcc-有何取舍">Q8. SAGA 模式原理是什么？它和 TCC 有何取舍？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>SAGA 把一个<strong>长事务</strong>拆成一串<strong>本地事务</strong> T1、T2…Tn，每个本地事务配一个<strong>补偿事务</strong> C1、C2…Cn。</li>
+<li>执行：依次提交 T1→T2→…；若 Ti 失败，则按<strong>逆序</strong>执行补偿 Ci-1 … C1，把已提交的子事务逐一冲正。</li>
+<li>恢复策略：<strong>正向恢复</strong>（临时失败就重试 Ti）与<strong>反向恢复</strong>（永久失败则补偿回滚）。</li>
+<li><strong>最大特点：无隔离性</strong>——每个本地事务都真实提交，中间态对其他事务可见，需靠语义锁/版本号规避脏读。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>SAGA</th>
+<th>TCC</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>侵入性</td>
+<td>中（写正向+补偿）</td>
+<td>高（写三阶段）</td>
+</tr>
+<tr>
+<td>隔离性</td>
+<td>无</td>
+<td>资源预留（有隔离）</td>
+</tr>
+<tr>
+<td>适用</td>
+<td><strong>长流程、跨外部系统</strong></td>
+<td>短事务、高性能核心交易</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>最终一致</td>
+<td>强一致语义</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：什么场景 SAGA 比 TCC 更合适？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 流程长（涉及多个服务、甚至外部系统如调用第三方 API）、无法做资源预留、且允许中间态的场景（如供应链协同、复杂的订单审批、跨组织结算）。TCC 要求每个参与方都能实现 Try 预留，对长流程/外部系统往往不现实，SAGA 的补偿思路更灵活。</p>
+</blockquote>
+<hr>
+<h3 id="q9-seata-的架构有几个角色-globaltransactional-的完整执行流程是怎样">Q9. Seata 的架构有几个角色？@GlobalTransactional 的完整执行流程是怎样？</h3>
+<p><strong>标准答案：</strong> （L3/L4 必问）</p>
+<p><strong>三个核心角色</strong>：</p>
+<ul>
+<li><strong>TC（Transaction Coordinator，事务协调者）</strong>：seata-server，维护全局事务与分支事务状态，<strong>驱动全局提交/回滚</strong>。</li>
+<li><strong>TM（Transaction Manager，事务管理器）</strong>：嵌入业务应用，通过 <code>@GlobalTransactional</code> <strong>开启、提交、回滚全局事务</strong>，定义事务边界。</li>
+<li><strong>RM（Resource Manager，资源管理器）</strong>：嵌入各服务，管理<strong>分支事务</strong>，向 TC 注册分支、汇报状态、执行分支提交/回滚（AT 模式下体现为数据源代理）。</li>
+</ul>
+<p><strong>完整流程：</strong></p>
+<ol>
+<li>TM 向 TC 申请开启全局事务，TC 生成全局事务 ID <strong>XID</strong> 返回。</li>
+<li>XID 通过调用链（Dubbo/Spring Cloud 的上下文）<strong>传播</strong>到各参与微服务。</li>
+<li>各 RM 拿 XID 向 TC <strong>注册分支事务</strong>，执行本地事务（AT 模式下一阶段本地提交）。</li>
+<li>所有分支执行完，TM 根据业务结果向 TC 发起<strong>全局提交或回滚</strong>决议。</li>
+<li>TC 通知所有 RM <strong>提交/回滚各自分支</strong>，完成后释放全局锁。
+<strong>追问 1：XID 是怎么在微服务之间传递的？丢了会怎样？</strong><blockquote>
+<p><strong>答案：</strong> 通常通过 RPC 框架的<strong>隐式上下文/请求头</strong>传递（Seata 对主流 RPC 框架做了适配）。XID 丢失会导致下游分支<strong>脱离该全局事务</strong>，变成独立本地事务，全局回滚时无法覆盖它——造成不一致。所以跨线程/线程池/异步调用时要注意 XID 的显式传递或透传。
+<strong>追问 2：@GlobalTransactional 标注的方法抛异常一定会回滚吗？</strong>
+<strong>答案：</strong> 不一定。默认对<strong>未被业务吞掉的 RuntimeException/Error</strong> 回滚；若异常被 catch 吞掉、或标注在未被 Spring 代理到的方法（同类内部调用、private 方法），事务会失效——这与 Spring <code>@Transactional</code> 的失效场景类似。这是高频实战陷阱。</p>
+</blockquote>
+</li>
+</ol>
+<hr>
+<h3 id="q10-seata-的-at-tcc-saga-xa-四种模式分别是什么-如何对比">Q10. Seata 的 AT / TCC / SAGA / XA 四种模式分别是什么？如何对比？</h3>
+<p><strong>标准答案：</strong> （选型能力的集中体现）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>侵入性</th>
+<th>一致性</th>
+<th>隔离性</th>
+<th>性能</th>
+<th>依赖</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>AT</strong></td>
+<td>无侵入（自动）</td>
+<td>最终一致（强一致语义）</td>
+<td>全局锁保证写隔离，默认读未提交</td>
+<td>中高</td>
+<td>JDBC/关系型DB</td>
+<td>Java + 关系型 DB 的标准 CRUD，80% 场景首选</td>
+</tr>
+<tr>
+<td><strong>TCC</strong></td>
+<td>高（写三阶段）</td>
+<td>强一致语义</td>
+<td>资源预留（较好）</td>
+<td>高</td>
+<td>无（业务实现）</td>
+<td>核心交易、高并发、异构/非 Java 系统</td>
+</tr>
+<tr>
+<td><strong>SAGA</strong></td>
+<td>中（写补偿）</td>
+<td>最终一致</td>
+<td>无</td>
+<td>高（长事务友好）</td>
+<td>状态机/编排</td>
+<td>长流程、多服务、跨外部系统</td>
+</tr>
+<tr>
+<td><strong>XA</strong></td>
+<td>低</td>
+<td><strong>强一致</strong></td>
+<td>数据库原生隔离</td>
+<td>较低</td>
+<td>支持 XA 的 DB</td>
+<td>短事务、资金/账务、要求强一致</td>
+</tr>
+</tbody></table></div>
+<p>一句话记忆：<strong>AT 靠 undo_log 自动补偿，TCC 靠业务三阶段，SAGA 靠正向+补偿编排长事务，XA 靠数据库原生 2PC</strong>。
+<strong>追问 1：四种模式能否混用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 可以。Seata 支持<strong>混合事务</strong>——例如核心扣款用 TCC、非核心记录用 AT，在同一个全局事务（同一 XID）下协调。这是 Seata 相比单一方案的重要优势，选型时可按分支重要性分别选模式。
+<strong>追问 2：为什么有人说&quot;AT 是 80% 场景的默认答案&quot;？</strong>
+<strong>答案：</strong> 因为它<strong>无侵入</strong>（不用改业务代码写补偿）、对 Java + 关系型 DB 的常规 CRUD 开箱即用，开发成本最低。只有在 AT 无法满足时（需跨异构系统、长事务、极致性能、强一致）才升级到 TCC/SAGA/XA。但&quot;默认&quot;不等于&quot;万能&quot;——AT 有全局锁竞争和隔离级别限制。</p>
+</blockquote>
+<hr>
+<h3 id="q11-详细讲-at-模式-undo-log-全局锁-一阶段二阶段-隔离级别">Q11. 详细讲 AT 模式：undo_log、全局锁、一阶段二阶段、隔离级别。</h3>
+<p><strong>标准答案：</strong> （<strong>AT 内核题，L4 分水岭</strong>）</p>
+<p><strong>一阶段（本地提交 + 留痕）</strong>：</p>
+<ol>
+<li>Seata 的 <strong>DataSourceProxy 拦截业务 SQL</strong>，解析语义，查询变更前镜像（before image）和执行后镜像（after image）。</li>
+<li>把前后镜像 + SQL 信息写入 <strong>undo_log 表</strong>。</li>
+<li><strong>业务数据与 undo_log 在同一个本地事务中提交</strong>——保证&quot;数据改了必有回滚依据&quot;。</li>
+<li>向 TC <strong>注册分支并申请全局锁</strong>（锁定被修改行的主键）。</li>
+</ol>
+<p><strong>二阶段</strong>：</p>
+<ul>
+<li><strong>全局提交</strong>：TC 通知 RM <strong>异步删除 undo_log</strong> 即可（业务数据一阶段已提交，无需再动），极快。</li>
+<li><strong>全局回滚</strong>：RM 根据 undo_log 的 before image <strong>生成反向补偿 SQL</strong> 执行，恢复数据，再删 undo_log、释放全局锁。</li>
+</ul>
+<p><strong>undo_log 表关键字段</strong>：<code>xid</code>、<code>branch_id</code>、 rollback_info（前后镜像，JSON/序列化）、<code>log_status</code> 等。</p>
+<p><strong>全局锁</strong>：由 TC 集中维护 <code>(资源ID, 主键) → 全局事务</code> 的映射。不同全局事务修改<strong>同一行</strong>时必须排队拿锁，从而保证<strong>写隔离、避免脏写</strong>。
+<strong>追问 1：Seata AT 的隔离级别是什么？会脏读脏写吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> AT 默认隔离级别接近<strong>读未提交（Read Uncommitted）</strong>——因为分支一阶段已本地提交，数据对其他事务可见，而全局事务可能随后回滚，因此理论上存在<strong>脏读</strong>（读到未最终确认的中间态）。<strong>脏写</strong>则由<strong>全局锁避免</strong>：写操作必须先拿全局锁，防止两个全局事务并发覆盖同一行。若业务需要更强读隔离，需借助 <code>SELECT ... FOR UPDATE</code>（全局锁）或 <code>@GlobalLock</code> 等手段。能区分&quot;默认读未提交、写靠全局锁隔离&quot;的，是真懂 AT。
+<strong>追问 2：全局锁竞争会带来什么问题？如何优化？</strong>
+<strong>答案：</strong> 高并发下热点行的全局锁竞争会导致分支<strong>等待、超时、全局事务回滚率上升</strong>。优化：① 缩短全局事务时间、缩小事务范围（少锁行、少分支）；② 避免热点行（如用分段库存）；③ 非核心路径改用 TCC/最终一致，绕开全局锁；④ 调大合理超时、做批量合并。
+<strong>追问 3：AT 的二阶段&quot;提交只需删 undo_log&quot;，那如果删失败了怎么办？</strong>
+<strong>答案：</strong> 删除 undo_log 失败不影响数据正确性（数据早已提交），undo_log 残留只会导致存储膨胀和潜在误回滚风险，因此 Seata 有<strong>异步删除 + 重试/定期清理</strong>机制。真正要严防的是&quot;该回滚时 undo_log 丢失&quot;——所以一阶段把数据更新与 undo_log 写入放在<strong>同一本地事务</strong>里，从根源上保证回滚依据不丢。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q12-给你一个业务场景-如何做分布式事务选型">Q12. 给你一个业务场景，如何做分布式事务选型？</h3>
+<p><strong>标准答案：</strong> 按以下决策链，而非&quot;哪个框架牛&quot;：</p>
+<ol>
+<li><strong>先问能不能不用</strong>：能否归入同一库/同一服务用本地事务？能否接受最终一致用消息？能规避就规避。</li>
+<li><strong>看一致性要求</strong>：资金/账务强一致 → XA 或 TCC；一般业务 → AT；长流程允许中间态 → SAGA 或最终一致方案。</li>
+<li><strong>看技术栈与存储</strong>：Java + 关系型 DB → AT 开箱即用；异构/非 Java/无 DB → TCC/SAGA。</li>
+<li><strong>看性能与规模</strong>：高并发核心链路 → TCC；中等 → AT；超长流程 → SAGA。</li>
+<li><strong>看团队能力</strong>：TCC 侵入大、要写幂等，团队经验不足时 AT 更稳。
+<strong>追问：一个&quot;下单→扣库存→发优惠券→通知物流&quot;的场景怎么选？</strong><blockquote>
+<p><strong>答案：</strong> 分层处理——<strong>下单+扣库存</strong>是核心、要求强一致，用 AT 或 TCC；<strong>发优惠券、通知物流</strong>允许延迟，用 SAGA 补偿或消息最终一致。不要把所有环节塞进一个大全局事务（分支越多、锁越久、越脆弱）。这种&quot;<strong>分级一致性</strong>&quot;设计是 L5 架构师的典型思路。</p>
+</blockquote>
+</li>
+</ol>
+<hr>
+<h3 id="q13-seata-tc-的高可用怎么保证-存储模式和事务分组是怎么回事">Q13. Seata TC 的高可用怎么保证？存储模式和事务分组是怎么回事？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>TC 高可用</strong>：部署<strong>多个 seata-server 节点组成集群</strong>，通过注册中心（Nacos/Eureka/ZK 等）让 TM/RM 发现；集群间要<strong>共享全局事务状态</strong>，所以存储模式必须支持多节点。</li>
+<li><strong>三种存储模式</strong>：<ul>
+<li><strong>file</strong>：本地文件存储，性能高但<strong>只适合单机</strong>，不能用于集群（节点间状态不一致）。</li>
+<li><strong>db</strong>：存到数据库（全局事务表、分支表、锁表），支持集群高可用，一致性可靠，但性能受 DB 限制。</li>
+<li><strong>redis</strong>：存到 Redis（借助 Lua 保证原子操作），性能高、支持集群，依赖 Redis 可靠性。社区还探索过 Raft 集群模式（存算分离）以增强高可用。</li>
+</ul>
+</li>
+<li><strong>事务分组（vgroup）</strong>：Seata 的<strong>逻辑隔离单位</strong>，通过配置把&quot;事务分组&quot;映射到某个 TC 集群。用于<strong>多机房、多租户、多业务域隔离</strong>——不同业务用不同 TC 集群，互不影响。
+<strong>追问 1：TC 集群用 file 存储会有什么问题？</strong><blockquote>
+<p><strong>答案：</strong> file 是<strong>节点本地文件</strong>，多个 TC 节点各自维护一份全局事务状态，彼此不知情——TM 把事务注册到节点 A，回滚请求打到节点 B 就找不到事务，导致状态错乱。所以集群场景<strong>必须用 db / redis 等共享存储</strong>。
+<strong>追问 2：注册中心和配置中心在 Seata 里各起什么作用？</strong>
+<strong>答案：</strong> <strong>注册中心</strong>解决&quot;TM/RM 如何找到 TC&quot;——TC 启动后注册自身，客户端从注册中心发现并连接 TC 集群，还能感知节点上下线。<strong>配置中心</strong>集中管理 Seata 的全局/客户端配置（事务分组映射、存储模式、超时等），避免每台机器改本地文件，支持动态生效。常用 Nacos 同时承担两者。</p>
+</blockquote>
+</li>
+</ul>
+<hr>
+<h3 id="q14-分布式事务里如何做幂等-异常处理与人工介入怎么设计">Q14. 分布式事务里如何做幂等？异常处理与人工介入怎么设计？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>幂等设计</strong>（贯穿所有方案）：<ol>
+<li><strong>唯一键/去重表</strong>：用全局事务ID+分支ID 做唯一约束，重复请求直接拒绝或返回原结果。</li>
+<li><strong>状态机</strong>：操作带状态（如&quot;待处理→已处理&quot;），只有特定状态才执行，重复调用幂等返回。</li>
+<li><strong>版本号/乐观锁</strong>：更新带 version，防止重复或并发覆盖。</li>
+</ol>
+</li>
+<li><strong>异常处理</strong>：框架层（如 Seata TC）会对<strong>未完成事务自动重试</strong>（回滚/提交重试）；RM 的 Confirm/Cancel 要能容忍重试。</li>
+<li><strong>人工介入</strong>：对超过重试次数仍失败（如&quot;回滚失败 RollbackFailed&quot;）的悬挂事务，必须有<strong>告警 + 事务后台查询 + 人工干预/补偿脚本</strong>，并记录可追溯的日志。没有兜底的人工通道，是生产重大隐患。
+<strong>追问：为什么说&quot;幂等不是可选项而是必选项&quot;？</strong><blockquote>
+<p><strong>答案：</strong> 因为分布式环境下<strong>网络超时无法区分&quot;请求没到&quot;还是&quot;响应丢了&quot;</strong>，重试是必然发生的。任何二阶段接口（Confirm/Cancel/MQ 消费/补偿）只要不幂等，重试就会导致重复扣款、重复发货。所以幂等是分布式事务的<strong>地基</strong>，不是锦上添花。</p>
+</blockquote>
+</li>
+</ul>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（加分题）</h2>
+<blockquote>
+<p>加分题，考察候选人是否持续跟进开源演进。以下细节以社区/官方文档为准，面试中<strong>保守表述</strong>、不要求背具体版本号。</p>
+</blockquote>
+<h3 id="q15-你关注-seata-近两年的演进吗-聊聊-2-x-的新方向和分布式事务的新趋势">Q15. 你关注 Seata 近两年的演进吗？聊聊 2.x 的新方向和分布式事务的新趋势。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Seata 已进入 Apache 孵化</strong>（Apache Seata, incubating），社区持续迭代，2.x 系列在性能与云原生上演进（官网已列出 2.6.x 等较新版本，具体以官方发布为准）。</li>
+<li><strong>架构与一致性优化</strong>：2.x 规划<strong>统一四种事务模式的 API/编程模型</strong>、支持<strong>二阶段并行下发</strong>、分支异步删除、兼容 GTS 协议、增强 Saga（如 Saga 注解式、状态机设计器）等。</li>
+<li><strong>多协议/接入增强</strong>：社区在增强 <strong>HTTP/多协议接入</strong>（如 TCC 支持 API 方式接入、HTTP 执行器能力增强），降低非标准 RPC 场景的接入门槛。</li>
+<li><strong>GraalVM 原生镜像</strong>：社区正推进 Seata Server 的 <strong>GraalVM Native Image 支持</strong>——亚秒级启动、更低内存、运行期不依赖 JDK，适配 Serverless/云原生弹性场景（该方向仍在演进中，成熟度以官方为准）。</li>
+<li><strong>国产数据库适配</strong>：AT/XA 模式持续扩大对国产数据库的支持（如 TiDB、达梦、PolarDB-X 等已在 AT 支持之列）；同时国产分布式数据库自身也在强化<strong>原生分布式事务/XA</strong> 能力。</li>
+<li><strong>Transaction Mesh / Service Mesh 结合</strong>：社区提出探索&quot;<strong>事务网格（Transaction Mesh）</strong>&quot;——把事务协调能力下沉到 Sidecar，与 Istio 等服务网格结合，实现对遗留系统、多语言的<strong>零侵入</strong>事务接入。目前更多是<strong>探索方向</strong>，尚非主流生产方案。
+<strong>追问 1：GraalVM 原生镜像对 Seata 这类中间件最大的挑战是什么？</strong><blockquote>
+<p><strong>答案：</strong> 原生镜像<strong>不支持运行时反射/动态代理</strong>，而 Seata 依赖 Netty、序列化框架（Kryo/fastjson）、Spring AOP 代理、SPI 等大量反射与动态特性。所以需要<strong>reachability metadata（反射/资源/代理配置）<strong>和 AOT 处理来显式注册，这是个渐进适配过程——能答出&quot;反射与动态代理是主要障碍&quot;即为优秀。
+<strong>追问 2：Transaction Mesh 目前能替代 Seata SDK 吗？</strong>
+<strong>答案：</strong> 还不能。它仍处于探索/早期阶段，成熟度、生态和性能验证都不及 SDK 模式。当前主流仍是</strong>应用侧接入 SDK</strong>；事务网格更像是面向多语言、遗留系统、云原生演进的<strong>中长期方向</strong>。能区分&quot;趋势&quot;与&quot;当前可落地&quot;是 L5 的标志。</p>
+</blockquote>
+</li>
+</ul>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用分布式事务定级-如何定级">Part 6：能否用分布式事务定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<h2 id="可以-分布式事务是区分度极高的探针-它天然分层-知道-要保持一致-聊得出-cap-base-背得出-2pc-tcc-saga-概念-讲得清三大难题与-seata-内核-能做选型与排障-能跟进演进-但本题偏架构-离日常-crud-较远-初中级候选人常只停留在-用过-globaltransactional-要结合岗位-业务开发问到-part-3-基础即可-中间件-架构岗才深挖内核与-part-5"><strong>可以，分布式事务是区分度极高的探针</strong>——它天然分层：知道&quot;要保持一致&quot; → 聊得出 CAP/BASE → 背得出 2PC/TCC/SAGA 概念 → 讲得清三大难题与 Seata 内核 → 能做选型与排障 → 能跟进演进。但本题<strong>偏架构、离日常 CRUD 较远</strong>，初中级候选人常只停留在&quot;用过 @GlobalTransactional&quot;，要结合岗位：业务开发问到 Part 3 基础即可，中间件/架构岗才深挖内核与 Part 5。</h2>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>知道分布式事务是跨库一致性问题，听过 CAP/Seata；说不清方案原理</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>能讲 2PC 流程与问题，知道 TCC/SAGA/Seata 名字和大致用途</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能讲清 TCC 三阶段、Seata 三角色四模式、AT 大致流程；但三大难题/全局锁讲不透</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>能完整答 TCC 三大难题、AT 的 undo_log/全局锁/隔离级别，有选型与排障实战</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>掌握分级一致性设计，跟进 Seata 演进，能做体系化技术选型与取舍</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;取舍/没有银弹 + Seata 三角色四模式&quot;→ 至少 L3 起点；只会说&quot;加个 @GlobalTransactional&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;和&quot;异常怎么办&quot;：</p>
+<ul>
+<li>TCC 的 Cancel 比 Try 先到怎么办？（空回滚 + 悬挂）</li>
+<li>AT 为什么二阶段提交只需删 undo_log？（一阶段已提交）</li>
+<li>为什么说 AT 默认读未提交、全局锁只解决脏写？（隔离级别本质）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出<strong>具体的生产事故与排查细节</strong>（&quot;全局锁等待超时导致大面积回滚&quot; / &quot;XID 在线程池里丢了导致下游没回滚&quot; / &quot;undo_log 没清理撑爆表&quot;）。能讲细节 &gt; 教科书答案。</li>
+<li><strong>抽象能力</strong>：能否把所有方案统一为&quot;<strong>一致性与可用性的取舍 + 用补偿/预留模拟原子性</strong>&quot;这条本质，并和 MQ 最终一致串起来。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;什么场景不该用分布式事务/不该用 AT&quot;——只会讲优点、讲不出边界的，通常停在 L2。</li>
+</ol>
+<h2 id="第四步-按最深层级定级-不按正确率-结合岗位难度调整追问深度"><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度。</h2>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要把&quot;背出方案名&quot;当成懂</strong>——能把 2PC/TCC/SAGA/Seata 名字念全的人很多，能讲清异常分支（空回滚、悬挂、数据不一致）的才少。</li>
+<li><strong>TCC 三大难题是 L4 分水岭</strong>：能现场讲清&quot;状态记录表 + 状态机&quot;统一解决三个问题的，一定是真做过。</li>
+<li><strong>结合岗位</strong>：业务开发问到 Part 3（Q10 选型）足够；中间件/基础架构/架构师才需要 Q11 内核与 Part 5 演进视野。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是分布式事务？为什么本地 ACID 不够？→（跨库/跨服务，单库 ACID 作用域有限）</li>
+<li>CAP / BASE / PACELC？→（C/A 不可兼得；BASE 取最终一致；PACELC 补充延迟取舍）</li>
+<li>强一致 vs 最终一致怎么选？→（资金强一致；通知积分最终一致；分级拆解）</li>
+<li>2PC 流程与三大问题？→（Prepare/Commit；阻塞、单点、数据不一致）</li>
+<li>3PC 改进与缺陷？→（拆三段+超时；分区下默认提交仍可能不一致）</li>
+<li>XA 与 2PC 关系？为何不裸用？→（规范 vs 算法；性能差、DB 支持有限）</li>
+<li>TCC 三阶段 + 三大难题？→（Try/Confirm/Cancel；空回滚/幂等/悬挂靠状态表+状态机）</li>
+<li>SAGA 原理与取舍？→（正向+补偿，长事务，无隔离）</li>
+<li>Seata 三角色与 XID 流程？→（TC/TM/RM；开全局事务→XID传播→分支注册→决议）</li>
+<li>四种模式对比与混用？→（AT/TCC/SAGA/XA；AT 默认，可混用）</li>
+<li>AT 内核：undo_log/全局锁/隔离级别？→（一阶段本地提交+留痕；全局锁防脏写；默认读未提交）</li>
+<li>TC 高可用/存储/事务分组？→（集群+db/redis 共享存储；file 不能集群；vgroup 隔离）</li>
+<li>选型与分级一致性？→（核心强一致，非核心最终一致）</li>
+<li>2026 演进？→（Apache 孵化、2.x 统一 API/Saga 增强、GraalVM、国产库、Transaction Mesh）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–13 问 + 能讲三大难题/AT 内核 + 有实战 → L4</li>
+<li>答到第 14 问 + 体系化选型与分级一致性 → L5</li>
+</ul>
+<h2 id="一票否决信号-认为-seata-at-是强一致且无任何问题-加了-globaltransactional-就一定不会不一致-tcc-不需要处理幂等-2pc-不会有数据不一致-分布式事务有银弹方案-无论年限-最高-l2"><strong>一票否决信号：</strong> 认为&quot;Seata AT 是强一致且无任何问题&quot;、&quot;加了 @GlobalTransactional 就一定不会不一致&quot;、&quot;TCC 不需要处理幂等&quot;、&quot;2PC 不会有数据不一致&quot;、&quot;分布式事务有银弹方案&quot; → 无论年限，最高 L2。</h2>
+<p><em>资料整理于 2026-11-19，参考 Apache Seata 官方站点与 2.x 规划、Seata 2.0 Release Notes、Seata 社区关于 GraalVM Native Image 与 Raft/Transaction Mesh 的公开讨论，以及 CAP/BASE/PACELC、2PC/3PC/XA、TCC/SAGA 等公开技术资料；并结合本体系 MySQL、消息队列题库的一致性内容整理。涉及版本、特性细节以官方发布为准，题目与答案用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

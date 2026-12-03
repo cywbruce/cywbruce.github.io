@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>全栈工程师面试与技术栈定级体系（总览）</h1><time dateTime="2026-11-23">2026-11-23</time><div class="post-body"><blockquote>
+<p>这是一套<strong>可落地的面试官工具</strong>，覆盖 42 个主题，每个主题都用&quot;30 秒总答 → 基础 → 原理 → 核心区分度 → 实战 → 2026 新趋势 → 定级 → 速查表&quot;的追问链编排。<br>目标：<strong>把候选人的真实深度&quot;问出来&quot;</strong>，而不是让他背出标准答案。<br>覆盖九大板块：<strong>Java 核心（10 套）+ 技术栈（6 套）+ 计算机基础（3 套）+ 分布式（3 套）+ 实战深水区（6 套）+ 前端与全栈（6 套）+ AI Agent 开发（8 套）</strong>。每套可单独使用，也可按岗位组合成一场完整的技术面。<br>定位升级：从 Java 后端 → <strong>全栈工程师</strong>（后端主线 A–G + 前端与全栈主线 H）→ <strong>AI 时代全栈工程师</strong>（板块 I：LLM 基础 / Agent 架构 / MCP / RAG / 编码 Agent / 框架编排 / 评测可观测 / 安全实践）。新增 <strong>Elasticsearch</strong>（搜索/日志分析）与 <strong>Dubbo</strong>（RPC 内核/调优案例）各两套独立专册——Dubbo 专册与板块 F「服务治理」明确分工：服务治理讲注册发现/容错/雪崩的宏观治理，Dubbo 专册深挖 Invoker 链路、SPI 微内核与源码级排障。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、体系构成（42 套题库）</h2>
+<h3 id="板块-a-并发编程">板块 A：并发编程（7 套）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ThreadLocal</td>
+<td><code>Java-ThreadLocal-面试题库.md</code></td>
+<td>引用链 → 内存泄漏 → 正确用法</td>
+<td>&quot;为什么弱引用还会内存泄漏？&quot;</td>
+</tr>
+<tr>
+<td>synchronized 与锁升级</td>
+<td><code>Java-synchronized与锁升级-面试题库.md</code></td>
+<td>对象头 Mark Word → Monitor → 锁升级 → 编译优化</td>
+<td>&quot;偏向锁撤销为何升级而非回退？&quot;</td>
+</tr>
+<tr>
+<td>AQS</td>
+<td><code>Java-AQS-面试题库.md</code></td>
+<td>volatile state + CLH 队列 + 模板方法</td>
+<td>&quot;acquire 完整流程&quot; / &quot;现场写个 Mutex&quot;</td>
+</tr>
+<tr>
+<td>线程池</td>
+<td><code>Java-ThreadPoolExecutor-面试题库.md</code></td>
+<td>7 大参数 → execute 流程 → 状态机 → 调优</td>
+<td>&quot;execute 流程 + 二次检查&quot;</td>
+</tr>
+<tr>
+<td>volatile 与 JMM</td>
+<td><code>Java-volatile与JMM-面试题库.md</code></td>
+<td>可见性+禁重排 → happens-before → 内存屏障</td>
+<td>&quot;DCL 为什么不 volatile 会出错？&quot;</td>
+</tr>
+<tr>
+<td>CAS 与原子类</td>
+<td><code>Java-CAS与原子类-面试题库.md</code></td>
+<td>volatile+cmpxchg → ABA/自旋/单变量 → LongAdder</td>
+<td>&quot;LongAdder 为什么快、sum 为何不强一致？&quot;</td>
+</tr>
+<tr>
+<td>死锁排查</td>
+<td><code>Java-死锁排查-面试题库.md</code></td>
+<td>四条件 → 预防避免 → jstack 排查实战</td>
+<td>&quot;线上死锁怎么定位？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-b-jvm-与语言基础">板块 B：JVM 与语言基础（2 套）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>JVM 与 GC</td>
+<td><code>Java-JVM与GC-面试题库.md</code></td>
+<td>内存区域 → 对象布局 → GC 算法/收集器 → 类加载</td>
+<td>&quot;JDK25 默认 GC 到底是谁？&quot;</td>
+</tr>
+<tr>
+<td>基础与语法核心</td>
+<td><code>Java-基础与语法核心-面试题库.md</code></td>
+<td>equals/hashCode → String 常量池 → 异常/泛型/Lambda</td>
+<td>&quot;为什么重写 equals 必须重写 hashCode？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-c-集合框架">板块 C：集合框架（1 套）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>集合框架</td>
+<td><code>Java-集合框架-面试题库.md</code></td>
+<td>数据结构选型 → HashMap 底层 → 并发容器</td>
+<td>&quot;为什么容量是 2 的幂、8 转树 6 退树？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-d-技术栈">板块 D：技术栈（6 套）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MySQL</td>
+<td><code>MySQL-面试题库.md</code></td>
+<td>B+树索引 → 事务/MVCC → 锁 → 日志与调优</td>
+<td>&quot;MVCC 的 ReadView 在 RC/RR 下有何不同？&quot;</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td><code>Redis-面试题库.md</code></td>
+<td>数据结构底层 → 缓存三兄弟 → 持久化 → 分布式锁/集群</td>
+<td>&quot;缓存穿透/击穿/雪崩分别怎么防？&quot;</td>
+</tr>
+<tr>
+<td>Spring</td>
+<td><code>Spring-面试题库.md</code></td>
+<td>IOC/循环依赖 → AOP → 事务失效 → 自动配置</td>
+<td>&quot;循环依赖为什么用三级缓存？&quot;</td>
+</tr>
+<tr>
+<td>消息队列</td>
+<td><code>消息队列-面试题库.md</code></td>
+<td>模型对比 → 可靠性四问 → 事务消息 → 选型</td>
+<td>&quot;如何保证消息不丢、不重、有序？&quot;</td>
+</tr>
+<tr>
+<td>Elasticsearch</td>
+<td><code>Elasticsearch-面试题库.md</code></td>
+<td>倒排索引 → 分词/映射 → 分片/NRT → 查询聚合 → 向量检索</td>
+<td>&quot;主分片数为何建后不可改？term 与 match 有何区别？&quot;</td>
+</tr>
+<tr>
+<td>Dubbo</td>
+<td><code>Dubbo-面试题库.md</code></td>
+<td>Invoker/URL 驱动 → SPI 微内核 → Directory/Router/Cluster → 协议序列化</td>
+<td>&quot;SPI 自适应扩展原理？Consumer 为何不直连 Provider？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-e-计算机基础">板块 E：计算机基础（3 套）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>计算机网络</td>
+<td><code>计算机网络-面试题库.md</code></td>
+<td>分层模型 → TCP 可靠传输/拥塞控制 → HTTP/HTTPS → 新协议</td>
+<td>&quot;三次握手为何不是两次、TIME_WAIT 为何 2MSL？&quot;</td>
+</tr>
+<tr>
+<td>操作系统</td>
+<td><code>操作系统-面试题库.md</code></td>
+<td>进程/线程 → 内存管理 → 死锁 → I/O 多路复用 → 性能排查</td>
+<td>&quot;select/poll/epoll 区别、epoll 的 LT/HT？&quot;</td>
+</tr>
+<tr>
+<td>设计模式</td>
+<td><code>设计模式-面试题库.md</code></td>
+<td>六大原则 → 创建型/结构型/行为型 → 框架中的应用</td>
+<td>&quot;DCL 单例为何 volatile、装饰器 vs 代理 vs 适配器？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-f-分布式">板块 F：分布式（3 套）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>分布式事务</td>
+<td><code>分布式事务-面试题库.md</code></td>
+<td>CAP/BASE → 2PC/TCC/SAGA → Seata 四模式 → 实战选型</td>
+<td>&quot;TCC 的空回滚/幂等/悬挂怎么解决？&quot;</td>
+</tr>
+<tr>
+<td>服务治理</td>
+<td><code>服务治理-面试题库.md</code></td>
+<td>RPC 原理 → Dubbo 分层/SPI/容错 → Nacos 双职责 → Mesh</td>
+<td>&quot;Nacos 如何兼顾 AP/CP、应用级服务发现为何降压力？&quot;</td>
+</tr>
+<tr>
+<td>分布式 ID</td>
+<td><code>分布式ID-面试题库.md</code></td>
+<td>方案演进 → 雪花位结构/时钟回拨 → 号段/Leaf → UUIDv7</td>
+<td>&quot;雪花算法真的绝对有序吗、时钟回拨怎么应对？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-g-实战深水区-6-套-经验区分器">板块 G：实战深水区（6 套）⭐ 经验区分器</h3>
+<blockquote>
+<p>这六套是<strong>案例驱动</strong>的——背八股的人能答原理题，但答不好这里的题。定级权重应<strong>高于</strong>原理题。</p>
+</blockquote>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Redis 进阶实战</td>
+<td><code>Redis进阶实战-面试题库.md</code></td>
+<td>大 Key/热 Key 治理 → 慢查询/内存诊断 → 一致性进阶 → 案例复盘</td>
+<td>&quot;大 Key 怎么安全删除、内存碎片率&gt;1 说明什么？&quot;</td>
+</tr>
+<tr>
+<td>JVM 调优案例集</td>
+<td><code>JVM调优案例集-面试题库.md</code></td>
+<td>调优方法论 → OOM 全家桶 → GC 诊断 → 真实案例排查</td>
+<td>&quot;运行几天后 Full GC 越来越频繁，讲完整排查过程&quot;</td>
+</tr>
+<tr>
+<td>SQL 优化案例集</td>
+<td><code>SQL优化案例集-面试题库.md</code></td>
+<td>EXPLAIN 深度 → 索引失效 → 深分页/JOIN/COUNT 案例 → 索引与表设计</td>
+<td>&quot;LIMIT 1000000,10 慢在哪、慢 SQL 打满 CPU 怎么排查？&quot;</td>
+</tr>
+<tr>
+<td>DDD 领域建模</td>
+<td><code>DDD领域建模-面试题库.md</code></td>
+<td>战略/战术 → 限界上下文/聚合 → 事件风暴 → 伪 DDD 辨析</td>
+<td>&quot;为电商订单系统建模，怎么推导聚合边界？&quot;</td>
+</tr>
+<tr>
+<td>ES 调优案例集</td>
+<td><code>ES调优案例集-面试题库.md</code></td>
+<td>查询慢/写入拒绝/红黄诊断 → 分片与段合并 → 缓存/断路器 → 容量规划</td>
+<td>&quot;翻到 10000 页超时怎么修？集群突然 red 的完整排查过程？&quot;</td>
+</tr>
+<tr>
+<td>Dubbo 调优案例集</td>
+<td><code>Dubbo调优案例集-面试题库.md</code></td>
+<td>线程池打满/超时 → 重试幂等 → 注册发现 → 泛化/序列化 → 路由</td>
+<td>&quot;大促 Provider 线程池打满怎么排查？重试导致重复写入怎么治？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-h-前端与全栈">板块 H：前端与全栈（6 套）</h3>
+<blockquote>
+<p>全栈定位的核心增量：<strong>语言（TS）+ 两大框架（React/Vue3）+ 运行时（浏览器/Node）+ 交付链路（工程化）</strong>。既考察&quot;会不会写&quot;，也考察&quot;懂不懂底层与取舍&quot;。</p>
+</blockquote>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>TypeScript</td>
+<td><code>TypeScript-面试题库.md</code></td>
+<td>结构化类型 → 泛型/条件/映射类型 → 类型体操的度 → Go 编译器</td>
+<td>&quot;为什么 unknown 比 any 安全、satisfies 与 as 的区别？&quot;</td>
+</tr>
+<tr>
+<td>React</td>
+<td><code>React-面试题库.md</code></td>
+<td>Fiber/调度 → Hooks 原理 → diff/key → 并发/RSC/Compiler</td>
+<td>&quot;Hooks 为何不能在条件中调用、useEffect 闭包陷阱？&quot;</td>
+</tr>
+<tr>
+<td>Vue 3</td>
+<td><code>Vue3-面试题库.md</code></td>
+<td>Proxy 响应式 → 依赖收集 → 模板编译/PatchFlag → Vapor</td>
+<td>&quot;reactive 解构为何丢失响应式、watch 与 watchEffect 区别？&quot;</td>
+</tr>
+<tr>
+<td>浏览器原理</td>
+<td><code>浏览器原理-面试题库.md</code></td>
+<td>渲染流水线 → 事件循环 → 重排重绘 → 缓存与 CWV</td>
+<td>&quot;事件循环中微任务与 rAF 时机、INP 为何取代 FID？&quot;</td>
+</tr>
+<tr>
+<td>前端工程化</td>
+<td><code>前端工程化-面试题库.md</code></td>
+<td>模块化 → Webpack/Vite 原理 → 包管理 → 构建性能</td>
+<td>&quot;为何 ESM 才能 Tree Shaking、Vite 为何 dev/build 用不同打包器？&quot;</td>
+</tr>
+<tr>
+<td>Node.js 与 SSR</td>
+<td><code>Node与SSR-面试题库.md</code></td>
+<td>libuv 事件循环 → Stream/背压 → 中间件 → SSR/hydrate</td>
+<td>&quot;setTimeout vs setImmediate 顺序、CSR/SSR/SSG 如何取舍？&quot;</td>
+</tr>
+</tbody></table></div>
+<h3 id="板块-i-ai-agent-开发-8-套-2026-增量">板块 I：AI Agent 开发（8 套）⭐ 2026 增量</h3>
+<blockquote>
+<p>AI 时代全栈工程师的核心增量：<strong>模型层（LLM/提示）+ 推理架构（Agent Loop/规划/记忆）+ 协议层（MCP/ACP）+ 知识层（RAG）+ 工程落地（编码 Agent/框架编排）+ 质量与安全（评测/护栏）</strong>。既考&quot;会不会用框架写 Demo&quot;，更考&quot;懂不懂底层控制流、协议分层、失效模式与安全边界&quot;。其中编码 Agent、评测、安全三套偏<strong>经验区分器</strong>，案例题权重高。</p>
+</blockquote>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>文件</th>
+<th>核心主线（题眼）</th>
+<th>最强区分度问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>LLM 基础与提示工程</td>
+<td><code>LLM基础与提示工程-面试题库.md</code></td>
+<td>token/分词 → 上下文/采样 → 消息角色 → 结构化输出</td>
+<td>&quot;temperature=0 就完全确定吗？结构化输出为何约束解码才可靠？&quot;</td>
+</tr>
+<tr>
+<td>Agent 架构与推理模式</td>
+<td><code>Agent架构与推理模式-面试题库.md</code></td>
+<td>Agent Loop → 规划/反思 → 记忆分层 → 推理范式取舍</td>
+<td>&quot;什么时候不该用 Agent 而用确定性工作流？Agent 死循环怎么治？&quot;</td>
+</tr>
+<tr>
+<td>MCP 协议</td>
+<td><code>MCP协议-面试题库.md</code></td>
+<td>三角色三原语 → 能力协商 → stdio/Streamable HTTP → 安全</td>
+<td>&quot;tools 与 resources 谁控制、何时用？stdio 要 OAuth 吗？&quot;</td>
+</tr>
+<tr>
+<td>RAG 检索增强</td>
+<td><code>RAG检索增强-面试题库.md</code></td>
+<td>切分/Embedding → 混合检索/rerank → 评估 → Agentic RAG</td>
+<td>&quot;检索效果差如何系统性定位是切分、Embedding 还是检索的锅？&quot;</td>
+</tr>
+<tr>
+<td>AI 编码 Agent 与 IDE</td>
+<td><code>AI编码Agent与IDE集成-面试题库.md</code></td>
+<td>ACP/MCP 分层 → 权限三态 → 上下文注入 → stdio 排障</td>
+<td>&quot;仓库 README 藏恶意指令诱导外泄 .env 怎么处理？弹窗太多如何调优？&quot;</td>
+</tr>
+<tr>
+<td>Agent 框架与编排</td>
+<td><code>Agent框架与编排-面试题库.md</code></td>
+<td>Chain/图/状态机 → 多 Agent 模式 → 可观测 → 框架取舍</td>
+<td>&quot;多 Agent 协作为何有时反而更差？何时该抛弃框架手写？&quot;</td>
+</tr>
+<tr>
+<td>Agent 评测与可观测性</td>
+<td><code>Agent评测与可观测性-面试题库.md</code></td>
+<td>评测集 → LLM-as-judge → trace 定位 → 质量/成本/延迟三角</td>
+<td>&quot;评测分高但线上效果差、成本突增，如何定位？judge 偏差怎么校准？&quot;</td>
+</tr>
+<tr>
+<td>Agent 安全与生产实践</td>
+<td><code>Agent安全与生产实践-面试题库.md</code></td>
+<td>提示注入 → 最小权限/沙箱 → 纵深防御 → 成本熔断</td>
+<td>&quot;间接注入为何更难防？Agent 一夜烧爆账单如何熔断？&quot;</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>共 <strong>42 套题</strong>，覆盖工程师面试的九大正交维度：<strong>并发与安全</strong>（7 套）、<strong>运行时与语言</strong>（JVM + 基础）、<strong>数据结构</strong>（集合）、<strong>存储与框架</strong>（技术栈 6 套：MySQL/Redis/Spring/MQ/ES/Dubbo）、<strong>计算机基础</strong>（网络/OS/设计模式）、<strong>分布式</strong>（事务/治理/ID）、<strong>实战经验</strong>（Redis/JVM/SQL/DDD/ES/Dubbo 案例）、<strong>前端与全栈</strong>（TS/React/Vue/浏览器/工程化/Node）、<strong>AI Agent 开发</strong>（模型/推理/协议/检索/编码/编排/评测/安全）。合起来能勾勒出候选人在 <strong>AI 时代全栈工程师</strong>的完整能力全貌。</p>
+</blockquote>
+<hr>
+<h2 id="sec-2">二、统一的定级标尺</h2>
+<p>42 套题共用一套 L1–L5 标尺，按&quot;<strong>能达到的最深追问层级</strong>&quot;定级，而非答题正确率：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能力画像</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>L1 初级</strong></td>
+<td>0–2 年</td>
+<td>会用 API，说不清原理</td>
+</tr>
+<tr>
+<td><strong>L2 中级</strong></td>
+<td>2–5 年</td>
+<td>懂基本结构，说不清底层机理</td>
+</tr>
+<tr>
+<td><strong>L3 中高级</strong></td>
+<td>5–8 年</td>
+<td>能讲清核心原理与源码流程</td>
+</tr>
+<tr>
+<td><strong>L4 高级</strong></td>
+<td>8 年+</td>
+<td>有源码级认知 + 生产实战/排障经验</td>
+</tr>
+<tr>
+<td><strong>L5 资深/架构</strong></td>
+<td>10 年+</td>
+<td>跟进技术演进，能做抽象归纳与技术选型</td>
+</tr>
+</tbody></table></div>
+<h3 id="跨主题定级速查矩阵">跨主题定级速查矩阵</h3>
+<p>把候选人在各主题上&quot;答到的最深 Part&quot;填进来，横向对比能看出能力是否均衡：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题 \ 级别</th>
+<th>L1</th>
+<th>L2</th>
+<th>L3</th>
+<th>L4</th>
+<th>L5</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ThreadLocal</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>synchronized</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>AQS</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>线程池</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>volatile+JMM</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>CAS+原子类</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>死锁排查</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>JVM+GC</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>基础语法</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>集合框架</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Spring</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>消息队列</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Elasticsearch</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Dubbo</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>计算机网络</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>操作系统</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>设计模式</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>分布式事务</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>服务治理</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>分布式 ID</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Redis 进阶实战</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>JVM 调优案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>SQL 优化案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>DDD 领域建模</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td><strong>P5</strong></td>
+</tr>
+<tr>
+<td><strong>ES 调优案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Dubbo 调优案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td>TypeScript</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>React</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Vue 3</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>浏览器原理</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>前端工程化</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Node.js 与 SSR</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>LLM 基础与提示工程</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Agent 架构与推理模式</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>MCP 协议</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>RAG 检索增强</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>AI 编码 Agent</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Agent 框架与编排</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Agent 评测可观测</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Agent 安全实践</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>用法：某候选人在 ThreadLocal 到 P3、线程池到 P4、MySQL 只到 P2——说明并发实战强但数据库底层薄弱，综合定 <strong>L3，偏并发实战型</strong>。单点突出不能代表整体，<strong>均衡度本身也是信号</strong>。<br><strong>板块 G 加权</strong>：实战案例题答到 P4（能讲具体排查过程与根因）才算真正的 L4；只会背原理、案例题答不上来的，即使原理题全对也应<strong>压到 L3</strong>。DDD 到 P5（能做体系化建模与选型权衡）是架构级信号；ES 调优案例要能讲出完整的&quot;现象→指标→根因→修复→量化结果&quot;（如深分页、写入 429、集群 red）才算 P4；Dubbo 调优案例要能讲清线程池打满/重试幂等/泛化序列化等真实事故的排查链才算 P4。<br><strong>板块 I 加权</strong>：AI 编码 Agent / 评测可观测 / 安全实践三套是<strong>经验区分器</strong>，案例题（Part 4）答不到 P4（讲不出真实排查、事故复盘、熔断与校准细节）就压到 L3——只会背&quot;提示注入&quot;&quot;LLM-as-judge&quot;名词、没处理过真实失效的，是典型的&quot;AI 八股型&quot;候选人。MCP/RAG/框架答到 P5（能跟进协议演进、做生态选型）是 AI 架构级信号。</p>
+</blockquote>
+<hr>
+<h2 id="sec-3">三、推荐的面试流程（按岗位组装，30–60 分钟）</h2>
+<p><strong>不要 42 套全问完</strong>——那是背书比赛。按岗位挑 4–6 套，每套深挖 8–10 分钟：</p>
+<h3 id="通用流程模板">通用流程模板</h3>
+<ol>
+<li><strong>热身（3 分钟）</strong>：任选一套的 <strong>Part 0（30 秒总答）</strong> 破冰，判断整体档位。<ul>
+<li>五点全中 → 起点高，直接跳该主题的 Part 3。</li>
+<li>只说得出&quot;线程隔离/加锁/数组+链表&quot; → 从 Part 1 逐级问。</li>
+</ul>
+</li>
+<li><strong>主线深挖（15–20 分钟）</strong>：选 1–2 套与岗位最相关的主题，沿追问链下探到答不上为止。</li>
+<li><strong>交叉验证（10 分钟）</strong>：换 1–2 套主题（跨板块），重点问 <strong>Part 4 实战题</strong>，验证&quot;是否真用过&quot;。<strong>中高级以上必从板块 G 抽 1 套案例题</strong>——这是识别&quot;背题型&quot;候选人的最有效手段。</li>
+<li><strong>加分/收尾（5 分钟）</strong>：抛 <strong>Part 5 的 2026 新趋势题</strong>，观察技术视野与学习敏锐度。</li>
+</ol>
+<h3 id="按岗位的选套建议">按岗位的选套建议</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>岗位</th>
+<th>必问</th>
+<th>选问</th>
+<th>重点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>业务后端开发</strong></td>
+<td>线程池、MySQL、SQL 优化案例</td>
+<td>Redis 进阶、集合框架、Spring、消息队列、Elasticsearch</td>
+<td>实战排障、慢 SQL 优化、索引事务、缓存一致性</td>
+</tr>
+<tr>
+<td><strong>高并发/中间件</strong></td>
+<td>AQS、volatile+JMM、CAS</td>
+<td>synchronized、消息队列、Redis 进阶、Dubbo</td>
+<td>源码级理解、无锁编程、内存模型、RPC 内核</td>
+</tr>
+<tr>
+<td><strong>搜索/大数据/日志</strong></td>
+<td>Elasticsearch、ES 调优案例</td>
+<td>MySQL、消息队列、分布式 ID</td>
+<td>倒排索引与分词、分片规划、深分页/聚合、集群排障</td>
+</tr>
+<tr>
+<td><strong>基础架构/平台</strong></td>
+<td>JVM 调优案例、操作系统、计算机网络</td>
+<td>JVM+GC、服务治理、分布式 ID</td>
+<td>GC/索引调优、OS 底层、网络协议、线上诊断</td>
+</tr>
+<tr>
+<td><strong>微服务/分布式</strong></td>
+<td>分布式事务、服务治理、Dubbo</td>
+<td>消息队列、分布式 ID、DDD、Dubbo 调优案例</td>
+<td>CAP 权衡、一致性、注册发现、RPC 内核与幂等</td>
+</tr>
+<tr>
+<td><strong>全栈工程师</strong></td>
+<td>TypeScript、React（或 Vue3）、Node 与 SSR</td>
+<td>浏览器原理、前端工程化 + 后端任选 2 套</td>
+<td>类型系统深度、框架原理、端到端交付、前后端视野均衡</td>
+</tr>
+<tr>
+<td><strong>前端工程师</strong></td>
+<td>TypeScript、React/Vue3、浏览器原理</td>
+<td>前端工程化、Node 与 SSR</td>
+<td>框架底层、渲染/性能、工程化与构建</td>
+</tr>
+<tr>
+<td><strong>应届/初级</strong></td>
+<td>基础语法、集合框架、设计模式</td>
+<td>计算机网络、操作系统、（前端岗加 TypeScript）</td>
+<td>基础扎实度、学习潜力（板块 G 暂不考）</td>
+</tr>
+<tr>
+<td><strong>资深/架构</strong></td>
+<td>DDD、JVM 调优案例 + 任选 2 套深挖</td>
+<td>SQL 优化案例、前端工程化、全领域快问</td>
+<td>体系化建模、技术选型、排障深度、演进视野</td>
+</tr>
+<tr>
+<td><strong>AI Agent 工程师</strong></td>
+<td>LLM 基础、Agent 架构、MCP 协议</td>
+<td>RAG、Agent 框架编排、评测可观测</td>
+<td>模型/采样原理、Agent Loop、协议分层、工具设计</td>
+</tr>
+<tr>
+<td><strong>AI 编码 Agent / IDE 工具</strong></td>
+<td>AI 编码 Agent 与 IDE、Agent 安全实践</td>
+<td>MCP 协议、Agent 评测可观测、Agent 框架</td>
+<td>ACP/MCP 分层、权限与注入防护、stdio 排障、上下文治理</td>
+</tr>
+<tr>
+<td><strong>AI 应用全栈</strong></td>
+<td>TypeScript、React、Agent 架构、RAG</td>
+<td>LLM 基础、MCP、Node 与 SSR、评测可观测</td>
+<td>端到端交付 + 前后端视野 + Agent/RAG 落地能力</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-4">四、防&quot;背题&quot;的三类通用信号</h2>
+<p>42 套题都适用，这是<strong>定级准确性的关键</strong>：</p>
+<ol>
+<li><strong>真实性信号</strong>：能否讲出<strong>具体的生产事故与排查细节</strong>（&quot;jmap dump 定位到脏 Entry&quot; / &quot;jstack 发现两个线程加锁顺序不一致&quot; / &quot;慢 SQL 用 explain 定位到隐式转换导致的索引失效&quot; / &quot;ss 看到大量 TIME_WAIT 定位到短连接未复用&quot; / &quot;arthas stack 定位到热点方法&quot; / &quot;Performance 面板定位到长任务导致 INP 超标&quot; / &quot;用 GC/构建分析定位到首屏 chunk 过大&quot; / &quot;ES 集群 red 用 allocation explain 定位到磁盘水位、深分页超时改 search_after&quot; / &quot;Dubbo Provider 线程池 dump 定位到下游慢 + 重试放大&quot;）。能讲细节 &gt; 教科书答案。<strong>板块 G 六套 + 板块 H 的浏览器/工程化题专门用于放大这一信号</strong>。</li>
+<li><strong>抽象能力信号</strong>：能否跨主题归纳出统一本质——<ul>
+<li>ThreadLocal / MDC / TTL / ScopedValue → &quot;<strong>上下文传播</strong>&quot;</li>
+<li>synchronized / AQS / volatile / CAS → &quot;<strong>同步机制的层次与取舍</strong>&quot;</li>
+<li>线程池 / Semaphore / 限流器 → &quot;<strong>资源池化与背压</strong>&quot;</li>
+<li>HashMap / ConcurrentHashMap / LongAdder → &quot;<strong>数据结构选型与竞争分散</strong>&quot;</li>
+<li>MySQL MVCC / Redis 缓存 / MQ 事务消息 / Seata → &quot;<strong>一致性模型的多层次实现</strong>&quot;</li>
+<li>MySQL B+树（精确查找）/ ES 倒排索引（相关度检索）/ 向量索引（语义近似） → &quot;<strong>索引结构决定检索范式：精确→相关→语义</strong>&quot;</li>
+<li>2PC / TCC / SAGA / 事务消息 / 本地消息表 → &quot;<strong>强一致到最终一致的光谱</strong>&quot;</li>
+<li>雪花 / 号段 / UUIDv7 / Leaf → &quot;<strong>唯一性与有序性的权衡</strong>&quot;</li>
+<li>TCP 滑动窗口 / 限流 / MQ 削峰 / 线程池队列 → &quot;<strong>背压与流量整形</strong>&quot;</li>
+<li>大 Key / 热 Key / 慢查询 / 堆外泄漏 / ES 分片过多与段爆炸 → &quot;<strong>资源竞争点的识别与隔离</strong>&quot;</li>
+<li>限界上下文 / 聚合 / 微服务拆分 → &quot;<strong>边界划分：业务语义 vs 技术约束</strong>&quot;</li>
+<li>React Fiber / Vue 响应式 / 浏览器事件循环 / Node libuv → &quot;<strong>调度与响应式：把变化高效地映射到更新</strong>&quot;</li>
+<li>ESM / Tree Shaking / Vite dev-build 差异 / 类型剥离 → &quot;<strong>编译期 vs 运行时的边界前移</strong>&quot;</li>
+<li>CSR / SSR / SSG / RSC / 边缘渲染 → &quot;<strong>渲染发生在哪里：首屏、SEO 与交互的权衡光谱</strong>&quot;</li>
+<li>LLM / Agent Loop / MCP / RAG / 工具调用 → &quot;<strong>上下文工程：把有限的注意力窗口当好钢用在刀刃上</strong>&quot;</li>
+<li>Agent Loop / 线程池 / 限流 → &quot;<strong>都有循环与预算上限，否则失控</strong>&quot;（步数上限 vs 队列容量，本质是防止资源无界消耗）</li>
+<li>Function Calling / MCP / ACP / LSP → &quot;<strong>都是用结构化协议解耦多对多集成</strong>&quot;（N×M → N+M）</li>
+<li>Dubbo SPI / Spring SPI / ServiceLoader / JDK 代理 → &quot;<strong>扩展点发现与动态代理：把&#39;选择实现&#39;推迟到运行时</strong>&quot;</li>
+<li>提示注入 / SQL 注入 / XSS → &quot;<strong>不可信数据被当成指令执行</strong>&quot;的统一安全本质</li>
+</ul>
+</li>
+<li><strong>权衡能力信号</strong>：能否说清&quot;<strong>什么场景不该用</strong>&quot;——只会讲优点、讲不出适用边界的，通常停在 L2。DDD 题库的&quot;什么时候不该用 DDD&quot;、JVM 调优的&quot;什么时候不该调&quot;、Agent 架构的&quot;什么时候不该用 Agent 而用工作流&quot;、RAG 的&quot;什么时候该微调而非 RAG&quot;是这一信号的直接探针。</li>
+</ol>
+<blockquote>
+<p><strong>一票否决规则</strong>（42 套题通用）：出现根本性概念错误（如&quot;ThreadLocal 是银弹&quot;、&quot;volatile 能保证 i++ 原子性&quot;、&quot;用了 MQ 就不用考虑一致性&quot;、&quot;消费者越多消费越快（与分区数无关）&quot;、&quot;JDK25 默认 GC 是 ZGC&quot;、&quot;三次握手可以省成两次&quot;、&quot;epoll 是异步 I/O&quot;、&quot;雪花算法绝对全局有序&quot;、&quot;TCC 不需要幂等&quot;、&quot;用 DEL 删大 Key 没关系&quot;、&quot;DDD 就是加几层接口&quot;、&quot;LIMIT 一定能减少扫描行数&quot;、&quot;索引建得越多越好&quot;、&quot;any 和 unknown 一样安全&quot;、&quot;Hooks 可以放在 if 里&quot;、&quot;key 用 index 没区别&quot;、&quot;reactive 解构后仍响应式&quot;、&quot;useEffect 依赖数组能省略&quot;、&quot;TS 7 还在预览阶段&quot;、&quot;React Compiler 仍是 beta&quot;、&quot;Vapor Mode 已取代虚拟 DOM&quot;、&quot;ES 能替代 MySQL 做事务&quot;、&quot;text 字段可直接聚合排序 / term 查询会分词 / 主分片数可以随时改 / refresh 就是立即刷盘&quot;、&quot;from+size 深分页没问题 / 分片越多越快 / 集群 red 就重启节点&quot;、&quot;Dubbo 就是注解配置没原理 / SPI 就是 JDK SPI 换个目录 / @Adaptive 是编译期固定实现 / Consumer 直接调 Provider 不经 Invoker/Cluster / 注册中心挂了服务立刻不可用 / 超时就调大 retries 且不管幂等&quot;）→ 无论年限，最高 L2。</p>
+<p><strong>板块 I 追加否决信号</strong>：&quot;token 等同于字符数&quot;、&quot;temperature=0 就完全确定无随机&quot;、&quot;system prompt 是绝对安全边界&quot;、&quot;结构化输出就是提示模型注意输出 JSON&quot;、&quot;Agent 就是 while 循环调 LLM 没技术含量&quot;、&quot;给足工具就一定比确定性工作流好&quot;、&quot;记忆就是全塞进 prompt&quot;、&quot;MCP 是一个具体模型 / tools 与 resources 都是给模型调用的 / stdio 需要走 OAuth&quot;、&quot;把语义相似等同于答案正确 / 切分越小越好&quot;、&quot;ACP 是取代 MCP 的 / 把权限弹窗全关掉没风险 / 规则文件里的指令绝对可信&quot;、&quot;多 Agent 一定比单 Agent 强 / Chain 就是 Agent&quot;、&quot;Agent 用普通单测就够 / 评测分高等于线上效果好 / LLM-as-judge 完全客观无需校准&quot;、&quot;system prompt 写句警告就能防提示注入 / 提示注入已被彻底根治 / 为省事给 Agent 全部权限&quot;→ 无论年限，最高 L2。</p>
+</blockquote>
+<hr>
+<h2 id="sec-5">五、2026 年新增考点（多套题共同覆盖）</h2>
+<p>这些是 2024–2026 的技术演进，<strong>是区分&quot;持续学习者&quot;与&quot;死守旧八股&quot;的试金石</strong>：</p>
+<h3 id="java-平台">Java 平台</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>新考点</th>
+<th>对应主题</th>
+<th>关键结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>JEP 491</strong>（JDK 24）synchronized 不再 pinning</td>
+<td>synchronized / AQS / 死锁</td>
+<td>&quot;虚拟线程下必须换 ReentrantLock&quot;已过时（JDK 24+）</td>
+</tr>
+<tr>
+<td><strong>JEP 506</strong>（JDK 25）ScopedValue 转正</td>
+<td>ThreadLocal / volatile</td>
+<td>上下文传播的现代方案，不可变、自动清理</td>
+</tr>
+<tr>
+<td><strong>JEP 444</strong>（JDK 21）虚拟线程正式</td>
+<td>线程池 / 基础 / JVM 调优</td>
+<td>不池化；CPU 密集仍需池化限流；jstack 输出变化影响排障</td>
+</tr>
+<tr>
+<td><strong>JEP 439/474/490</strong> 分代 ZGC</td>
+<td>JVM+GC / JVM 调优</td>
+<td>分代是 ZGC 内部形态；<strong>JDK25 整体默认 GC 仍是 G1</strong>（易混淆）</td>
+</tr>
+<tr>
+<td><strong>JEP 374</strong>（JDK 15）偏向锁默认禁用</td>
+<td>synchronized</td>
+<td>偏向锁因撤销成本高、收益为负而被淘汰</td>
+</tr>
+<tr>
+<td><strong>JEP 193</strong> VarHandle</td>
+<td>CAS / volatile</td>
+<td>官方替代 Unsafe，类型安全、细粒度内存序</td>
+</tr>
+<tr>
+<td><strong>JEP 395/409/441</strong> Record/Sealed/模式匹配</td>
+<td>基础语法 / 设计模式</td>
+<td>Record=JDK16、Sealed=JDK17、switch 模式匹配=JDK21 正式版；Sealed+模式匹配可简化访问者模式</td>
+</tr>
+<tr>
+<td><strong>JEP 431</strong> SequencedCollection</td>
+<td>集合框架</td>
+<td>JDK 21 新增的统一序列集合接口</td>
+</tr>
+<tr>
+<td><strong>JEP 519/521</strong> 紧凑对象头 / 分代 Shenandoah</td>
+<td>JVM 调优</td>
+<td>内存布局与收集器持续演进，以官方发布为准</td>
+</tr>
+</tbody></table></div>
+<h3 id="技术栈">技术栈</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>新考点</th>
+<th>对应主题</th>
+<th>关键结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>MySQL 8.x</strong> 不可见/降序/函数索引、直方图、Instant DDL</td>
+<td>MySQL</td>
+<td>5.7 时代的&quot;索引优化八股&quot;需要更新</td>
+</tr>
+<tr>
+<td><strong>Redis 8.0</strong>（2025-05 GA）Vector Set / JSON / 概率结构</td>
+<td>Redis / Redis 进阶</td>
+<td>Vector Set 仍是 <strong>Beta</strong>，别编造命令；Redis Stack 模块已内置</td>
+</tr>
+<tr>
+<td><strong>Redis lazyfree / RESP3 客户端缓存</strong></td>
+<td>Redis 进阶</td>
+<td>大 Key 删除用 UNLINK 异步化；RESP3 tracking 支撑客户端缓存</td>
+</tr>
+<tr>
+<td><strong>Spring Boot 4.0 + Framework 7</strong>（2025-11）</td>
+<td>Spring</td>
+<td>JDK 17 基线（拥抱 25）、Jakarta EE 11、模块化、Jackson 3；不确定的细节保守表述</td>
+</tr>
+<tr>
+<td><strong>Kafka 4.0</strong>（2025-03）KRaft-only、KIP-848</td>
+<td>消息队列</td>
+<td>ZooKeeper 已彻底移除，集群必须先在 3.x 迁到 KRaft 才能升 4.x</td>
+</tr>
+<tr>
+<td><strong>Tiered Storage / Quorum Queue</strong></td>
+<td>消息队列</td>
+<td>分层存储解耦存算；RabbitMQ Quorum Queue 基于 Raft 替代镜像队列</td>
+</tr>
+<tr>
+<td><strong>Elasticsearch 9.x</strong>（9.3 于 2026-02 发布）</td>
+<td>Elasticsearch / ES 调优</td>
+<td>基于 <strong>Lucene 10</strong>，索引压缩与检索效率提升；升级需关注 8.x 迁移兼容，具体数值以官方基准为准</td>
+</tr>
+<tr>
+<td><strong>向量/混合检索成 ES 一等公民</strong></td>
+<td>Elasticsearch</td>
+<td><code>dense_vector</code> + HNSW；<strong>DiskBBQ</strong>（磁盘上搜索量化向量、降内存）、<strong>ACORN</strong>（带过滤的向量检索加速）、bfloat16 / on-disk rescoring 降低向量成本；<code>semantic_text</code> 自动 embedding</td>
+</tr>
+<tr>
+<td>**ES</td>
+<td>QL 流式查询语言**</td>
+<td>Elasticsearch / ES 调优</td>
+</tr>
+<tr>
+<td><strong>Columnar Mode / 多模态 semantic field</strong>（技术预览）</td>
+<td>ES 调优</td>
+<td>9.5 的列式存储、VectorDB index mode、多模态语义字段处技术预览/快速演进；须核对 GA 状态，不可当生产稳定承诺</td>
+</tr>
+</tbody></table></div>
+<h3 id="计算机基础与分布式">计算机基础与分布式</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>新考点</th>
+<th>对应主题</th>
+<th>关键结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>HTTP/3（RFC 9114，2022）</strong> 基于 QUIC/UDP</td>
+<td>计算机网络</td>
+<td>解决 TCP 连接级队头阻塞、连接迁移、0/1-RTT；与 HTTP/2 长期并行而非立即取代</td>
+</tr>
+<tr>
+<td><strong>TLS 1.3（RFC 8446）1-RTT/0-RTT</strong></td>
+<td>计算机网络</td>
+<td>0-RTT 无重放保护，非幂等请求禁用——高频追问</td>
+</tr>
+<tr>
+<td><strong>后量子 TLS：X25519MLKEM768</strong></td>
+<td>计算机网络</td>
+<td>经典 X25519 + ML-KEM 混合密钥交换，Chrome/Firefox 等已默认启用；NIST 2024 首批 PQC 标准</td>
+</tr>
+<tr>
+<td><strong>BBR / BBRv3 拥塞控制</strong></td>
+<td>计算机网络</td>
+<td>带宽+RTT 建模 vs 传统丢包驱动；CUBIC 仍是许多系统默认</td>
+</tr>
+<tr>
+<td><strong>EEVDF 调度器（Linux 6.6 起默认）</strong></td>
+<td>操作系统</td>
+<td>替代 CFS，改善延迟敏感任务；&quot;CFS 仍是 Linux 默认调度器&quot;已过时</td>
+</tr>
+<tr>
+<td><strong>io_uring / eBPF / cgroup v2</strong></td>
+<td>操作系统</td>
+<td>io_uring 异步批处理 vs epoll 同步就绪；eBPF 零侵入可观测；cgroup v2 影响容器内 JVM 调优</td>
+</tr>
+<tr>
+<td><strong>Dubbo 3 应用级服务发现 + Triple 协议</strong></td>
+<td>服务治理</td>
+<td>注册从&quot;实例×接口&quot;降为&quot;实例&quot;级；Triple 基于 HTTP/2 兼容 gRPC</td>
+</tr>
+<tr>
+<td><strong>Dubbo 3.3.x 维护线（3.3.7 / 2026-11）</strong></td>
+<td>Dubbo / Dubbo 调优</td>
+<td>Dubbo2(2.7.x) 已 EOL、3.1.x 不再积极维护；3.3.7 支持 JDK 25；&quot;仍用 2.7.x 且说官方还在维护&quot;是过时认知</td>
+</tr>
+<tr>
+<td><strong>Triple X 协议 + AOT + 虚拟线程</strong></td>
+<td>Dubbo / Dubbo 调优</td>
+<td>Triple X 统一南北/东西向流量、gRPC 兼容 + Protobuf、支持 HTTP/1/2/3、Spring Web 平滑迁移；Native Image AOT 适配 Serverless；Project Loom 虚拟线程提升高并发（细节以官方为准）</td>
+</tr>
+<tr>
+<td><strong>Nacos 3.x / Service Mesh / Proxyless Mesh</strong></td>
+<td>服务治理</td>
+<td>Nacos 强化 gRPC/K8s；Mesh 把治理下沉 Sidecar，短期与 RPC 框架互补而非取代</td>
+</tr>
+<tr>
+<td><strong>Seata 2.x（Apache 孵化）/ GraalVM Native</strong></td>
+<td>分布式事务</td>
+<td>AT/TCC/SAGA/XA 四模式；Raft 集群处 beta；Transaction Mesh 仍是探索方向</td>
+</tr>
+<tr>
+<td><strong>UUIDv7（RFC 9562，2024-05）</strong></td>
+<td>分布式 ID</td>
+<td>48 位毫秒时间戳前缀、时间有序、无需 workerId、无时钟回拨，有望替代雪花；但仍 128 位、生态演进中</td>
+</tr>
+</tbody></table></div>
+<h3 id="实战与建模理念">实战与建模理念</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>新考点</th>
+<th>对应主题</th>
+<th>关键结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>容器感知 JVM</strong></td>
+<td>JVM 调优</td>
+<td>UseContainerSupport 默认开启；Xmx 与 cgroup limit 不匹配是被 OOM-Kill 的高频原因</td>
+</tr>
+<tr>
+<td><strong>虚拟线程时代排障</strong></td>
+<td>JVM 调优</td>
+<td>jstack/async-profiler 对海量虚拟线程的观测方式在演进，传统&quot;线程池打满&quot;判断需更新</td>
+</tr>
+<tr>
+<td><strong>DDD 与微服务/中台</strong></td>
+<td>DDD</td>
+<td>限界上下文<strong>不等于</strong>微服务（一个上下文可多服务、一服务可含多上下文）；按业务语义而非技术分层拆</td>
+</tr>
+<tr>
+<td><strong>事件驱动 + CQRS/Event Sourcing</strong></td>
+<td>DDD</td>
+<td>领域事件与 Kafka 结合落地最终一致；Event Sourcing 是强取舍（复杂度换可追溯），非银弹</td>
+</tr>
+<tr>
+<td><strong>AI 辅助领域建模</strong></td>
+<td>DDD</td>
+<td>用 LLM 从需求文档/对话抽取领域概念属探索方向，仍须人工校验统一语言与边界——保守表述</td>
+</tr>
+</tbody></table></div>
+<h3 id="前端与全栈">前端与全栈</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>新考点</th>
+<th>对应主题</th>
+<th>关键结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>TypeScript 7.0</strong>（2026-07 stable）Go 编译器（Corsa）</td>
+<td>TypeScript</td>
+<td>8–12x 提速、<code>strict</code> 默认开启；TS 6 是最后 JS 版；编程式 API 留到 7.1，生态工具短期留在 6.0——&quot;仍是预览&quot;是过时答案</td>
+</tr>
+<tr>
+<td><strong>Node 类型剥离</strong>（v22.18 默认、v25.2 稳定）</td>
+<td>TypeScript / Node</td>
+<td>可直接 <code>node file.ts</code>；仅支持可擦除语法，<code>enum</code>/<code>namespace</code> 需规避；不等于 tsc 完整类型检查</td>
+</tr>
+<tr>
+<td><strong>React 19（2024-12）+ 19.2（2025-10）</strong></td>
+<td>React / Node</td>
+<td>Actions、<code>use</code>、useActionState、ref 作为 prop、稳定 RSC；React 2026-02 转入 Linux 基金会 React Foundation</td>
+</tr>
+<tr>
+<td><strong>React Compiler 1.0</strong>（2025-10 GA）</td>
+<td>React</td>
+<td>自动插入 memo，浏览器原理上&quot;手写 memo 逐步不必要&quot;；&quot;仍 beta&quot;已过时</td>
+</tr>
+<tr>
+<td><strong>Vue 3.5 响应式重构 + Vapor Mode（3.6 仍 RC）</strong></td>
+<td>Vue 3</td>
+<td>Vapor 无虚拟 DOM 编译路径为可选，未取代 vDOM；useTemplateRef 改善类型推导</td>
+</tr>
+<tr>
+<td><strong>INP 取代 FID</strong>（2024-03）</td>
+<td>浏览器原理</td>
+<td>Core Web Vitals 响应性指标更全面；≤200ms 为 good，取 p75；优化重心转向&quot;减少长任务&quot;</td>
+</tr>
+<tr>
+<td><strong>View Transitions / Speculation Rules API</strong></td>
+<td>浏览器原理</td>
+<td>原生页面过渡 + 声明式预渲染；跨文档支持度仍分浏览器，保守表述</td>
+</tr>
+<tr>
+<td><strong>Vite 7 / Rolldown（Rust）</strong></td>
+<td>前端工程化</td>
+<td>Rolldown 为路线图上的未来默认打包器；当前 Vite 7 默认生产打包仍是 Rollup，<code>rolldown-vite</code> 可选尝鲜；要求 Node 20.19+/22.12+</td>
+</tr>
+<tr>
+<td><strong>Rust/Go 工具链</strong>（Rspack/Oxc/SWC/esbuild/Turbopack）</td>
+<td>前端工程化</td>
+<td>用系统级语言换数量级构建性能，前端工具链集体&quot;原生化&quot;</td>
+</tr>
+<tr>
+<td><strong>RSC / Edge SSR / 原生 TS</strong></td>
+<td>Node 与 SSR</td>
+<td>RSC 与 SSR 互补非替代；Edge 运行时受限（仅 Web 标准 API）；框架默认服务端优先</td>
+</tr>
+</tbody></table></div>
+<h3 id="ai-agent-开发">AI Agent 开发</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>新考点</th>
+<th>对应主题</th>
+<th>关键结论</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>MCP 协议版本演进</strong>（2025-06-18 → 2025-11-25 修订）</td>
+<td>MCP 协议</td>
+<td>Streamable HTTP 取代旧 HTTP+SSE（2024-11-05）；2025-11-25 新增实验性 tasks、URL mode elicitation、sampling 工具调用、JSON Schema 2020-12 默认方言；授权基于 OAuth 2.1（stdio 不走 OAuth、从环境取凭据）；答&quot;只有旧版本&quot;是过时答案</td>
+</tr>
+<tr>
+<td><strong>ACP（Agent Client Protocol）生态</strong></td>
+<td>AI 编码 Agent</td>
+<td>Zed 2025-06 建仓、2025-08 提出，JetBrains 2025-12 加入；2026-01-28 上线 ACP Agent Registry；Zed 1.0 核心特性；40+ Agent、多编辑器支持；已有稳定 v1（v2 draft 中），远程 Agent 仍完善中；ACP=编辑器↔Agent、MCP=Agent↔工具、A2A=Agent↔Agent，三者互补</td>
+</tr>
+<tr>
+<td><strong>AGENTS.md 开放指令格式</strong></td>
+<td>AI 编码 Agent</td>
+<td>开放的 Agent 指令文件规范，被大量仓库采用；与 CLAUDE.md 等同类文件一起做上下文/规则注入；具体优先级以各工具文档为准</td>
+</tr>
+<tr>
+<td><strong>推理模型改变提示范式</strong></td>
+<td>LLM 基础 / Agent 架构</td>
+<td>推理（thinking）模型内建长思考，通常<strong>不再需要手动 CoT 提示</strong>；传统提示工程的不少&quot;技巧&quot;对推理模型反而是负优化——考察是否跟进</td>
+</tr>
+<tr>
+<td><strong>Context Engineering 取代 Prompt Engineering</strong></td>
+<td>多套</td>
+<td>从&quot;雕琢一句话&quot;升级为&quot;系统化管理进入上下文的全部信息&quot;（检索/工具结果/记忆/规则），长上下文也未取代 RAG（成本/精度/可溯源仍需 RAG）</td>
+</tr>
+<tr>
+<td><strong>结构化输出 / Constrained Decoding</strong></td>
+<td>LLM 基础</td>
+<td>JSON Schema 约束解码成为可靠结构化输出的主流（非&quot;提示模型注意格式&quot;）；契约化输出是 Agent 工具调用可靠的前提</td>
+</tr>
+<tr>
+<td><strong>LLM-as-judge + 可观测性标准</strong></td>
+<td>Agent 评测可观测</td>
+<td>LLM 裁判成主流但强调校准（位置/长度/自我偏差）；OpenTelemetry GenAI 语义约定与 trace 平台兴起；evals-first、质量门禁进 CI</td>
+</tr>
+<tr>
+<td><strong>OWASP LLM Top 10 / Agentic 安全</strong></td>
+<td>Agent 安全实践</td>
+<td>提示注入常年居首（间接注入更难防）；工具链投毒、MCP 供应链、记忆投毒等新威胁；最小权限 + 沙箱 + HITL + 纵深防御成标配——&quot;提示注入无法根治，只能缓解&quot;</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-6">六、文件清单（共 43 个文件）</h2>
+<pre><code>/Users/cyw/WorkBuddy/2026-11-18-12-26-46/
+├── Java-面试定级体系-总览.md              ← 本文件（体系入口）
+│
+├── 【板块 A · 并发编程 7 套】
+│   ├── Java-ThreadLocal-面试题库.md
+│   ├── Java-synchronized与锁升级-面试题库.md
+│   ├── Java-AQS-面试题库.md
+│   ├── Java-ThreadPoolExecutor-面试题库.md
+│   ├── Java-volatile与JMM-面试题库.md
+│   ├── Java-CAS与原子类-面试题库.md
+│   └── Java-死锁排查-面试题库.md
+│
+├── 【板块 B · JVM 与语言基础 2 套】
+│   ├── Java-JVM与GC-面试题库.md
+│   └── Java-基础与语法核心-面试题库.md
+│
+├── 【板块 C · 集合框架 1 套】
+│   └── Java-集合框架-面试题库.md
+│
+├── 【板块 D · 技术栈 6 套】
+│   ├── MySQL-面试题库.md
+│   ├── Redis-面试题库.md
+│   ├── Spring-面试题库.md
+│   ├── 消息队列-面试题库.md
+│   ├── Elasticsearch-面试题库.md
+│   └── Dubbo-面试题库.md
+│
+├── 【板块 E · 计算机基础 3 套】
+│   ├── 计算机网络-面试题库.md
+│   ├── 操作系统-面试题库.md
+│   └── 设计模式-面试题库.md
+│
+├── 【板块 F · 分布式 3 套】
+│   ├── 分布式事务-面试题库.md
+│   ├── 服务治理-面试题库.md
+│   └── 分布式ID-面试题库.md
+│
+├── 【板块 G · 实战深水区 6 套】⭐ 经验区分器
+│   ├── Redis进阶实战-面试题库.md
+│   ├── JVM调优案例集-面试题库.md
+│   ├── SQL优化案例集-面试题库.md
+│   ├── DDD领域建模-面试题库.md
+│   ├── ES调优案例集-面试题库.md
+│   └── Dubbo调优案例集-面试题库.md
+│
+├── 【板块 H · 前端与全栈 6 套】
+│   ├── TypeScript-面试题库.md
+│   ├── React-面试题库.md
+│   ├── Vue3-面试题库.md
+│   ├── 浏览器原理-面试题库.md
+│   ├── 前端工程化-面试题库.md
+│   └── Node与SSR-面试题库.md
+│
+└── 【板块 I · AI Agent 开发 8 套】⭐ 2026 增量
+    ├── LLM基础与提示工程-面试题库.md
+    ├── Agent架构与推理模式-面试题库.md
+    ├── MCP协议-面试题库.md
+    ├── RAG检索增强-面试题库.md
+    ├── AI编码Agent与IDE集成-面试题库.md
+    ├── Agent框架与编排-面试题库.md
+    ├── Agent评测与可观测性-面试题库.md
+    └── Agent安全与生产实践-面试题库.md
+</code></pre>
+<p>每份题库均可<strong>独立使用</strong>（含完整的定级表和速查表），也可配合本总览组成完整体系。全部 42 套统一为 7 个 Part 结构，共约 16400 行。</p>
+<hr>
+<h2 id="sec-7">七、可扩展方向</h2>
+<p>本体系当前覆盖 Java 语言与平台、主流后端技术栈、计算机基础、分布式、实战案例、前端与全栈主线（TS/React/Vue/浏览器/工程化/Node），以及 AI Agent 开发主线（模型/推理/协议/检索/编码/编排/评测/安全）。若需进一步扩展，可按同样格式增补：</p>
+<ul>
+<li>云原生：Docker/K8s、CI/CD、可观测性（Prometheus/Grafana/OpenTelemetry）</li>
+<li>大数据：Hadoop/Spark/Flink</li>
+<li>质量工程：单元测试与 Mock、持续集成、代码评审</li>
+<li>AI 进阶：Fine-tuning/PEFT、多模态模型、Agent 记忆与强化学习、RAG 评测专项、A2A/多 Agent 协议细节</li>
+<li>其他：Spring Cloud 微服务实战、架构演进案例、跨端（小程序/RN/Flutter）</li>
+</ul>
+<p>需要时按&quot;主题 + 7 Part 结构&quot;复用同一模板即可。</p>
+<hr>
+<p><em>资料整理于 2026-11-23。参考 JDK 官方 JEP（193/374/431/439/444/474/490/491/506/519/521 等）、HotSpot 源码、MySQL/Redis/Spring/Elasticsearch/Apache Lucene/Apache Kafka/Apache Dubbo/Nacos/Seata 官方文档、RFC 9114/8446/9562、TypeScript/React/Vue/Node.js/Vite 官方文档与发布说明、MDN Web Docs、Eric Evans《领域驱动设计》与 Vaughn Vernon《实现领域驱动设计》、阿里 Java 开发手册、《Java 并发编程实战》《深入理解 Java 虚拟机》《设计数据密集型应用》《计算机网络：自顶向下方法》、Anthropic MCP 规范（含 2025-06-18 / 2025-11-25 修订）与 OAuth 2.1 相关 RFC、Agent Client Protocol 官方规范与 Registry 公告、OWASP LLM Applications Top 10、主流 LLM/Agent 框架与评测工具官方文档，及 2026 年全栈与 AI Agent 面试趋势资料。涉及版本细节（含 Elasticsearch 9.x 特性与技术预览状态、Dubbo 3.3.x / Triple X / AOT / 虚拟线程）以官方发布为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

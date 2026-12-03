@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/spring" data-discover="true">spring</a></p><h1>Spring / Spring Boot 面试官地图</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。Spring 题忌只背生命周期名词；用<strong>事务失效、循环依赖、AOP 失效</strong>定中级，用<strong>扩展点与设计取舍</strong>定高级。</p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>画像</th>
+<th>信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>会注入、写 Controller/Service、用注解事务</td>
+<td>懂 IoC/DI 是干什么的</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>懂代理与失效场景、Boot 自动配置</td>
+<td>能排事务/循环依赖坑</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能定分层与扩展规范</td>
+<td>谈自定义 Starter、性能与安全边界</td>
+</tr>
+</tbody></table></div>
+<h2 id="组卷">组卷</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>IoC + Bean 作用域 + <code>@Autowired</code></td>
+</tr>
+<tr>
+<td>中级</td>
+<td>循环依赖 + 事务失效 + AOP 原理</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>自动配置原理 + 扩展点 + 多数据源事务</td>
+</tr>
+</tbody></table></div>
+<p>详情见 <a href="/posts/spring/spring-interview/">Spring 核心面试题</a>。<br>入门笔记：<a href="/posts/java/spring-boot-notes/">Spring Boot 笔记</a>。</p>
+<h2 id="追问链">追问链</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主问（题库）</th>
+<th>初级期望</th>
+<th>中级追问</th>
+<th>高级追问</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/spring/spring-interview/#q1">IoC / DI</a></td>
+<td>解耦、注入方式</td>
+<td>构造器注入为什么更好</td>
+<td>容器启动流程与扩展点</td>
+</tr>
+<tr>
+<td><a href="/posts/spring/spring-interview/#q2">Bean 生命周期</a></td>
+<td>作用域</td>
+<td>BeanPostProcessor 的位置</td>
+<td>自定义扩展的实际案例</td>
+</tr>
+<tr>
+<td><a href="/posts/spring/spring-interview/#q3">循环依赖</a></td>
+<td>知道有这个问题</td>
+<td>三级缓存</td>
+<td>为什么构造器注入解决不了，Boot 2.6 以后的默认行为</td>
+</tr>
+<tr>
+<td><a href="/posts/spring/spring-interview/#q4">AOP</a></td>
+<td>切面概念</td>
+<td>JDK 代理和 CGLIB</td>
+<td>自调用失效与解决方案</td>
+</tr>
+<tr>
+<td><a href="/posts/spring/spring-interview/#q5">事务失效 / 传播</a></td>
+<td><code>@Transactional</code></td>
+<td>失效的六种场景</td>
+<td>REQUIRES_NEW、NESTED 的用法，多数据源事务</td>
+</tr>
+<tr>
+<td><a href="/posts/spring/spring-interview/#q7">自动配置</a></td>
+<td>starter 是什么</td>
+<td>条件注解</td>
+<td>自定义 Starter 的设计</td>
+</tr>
+</tbody></table></div>
+<h2 id="学习材料">学习材料</h2>
+<ul>
+<li>题目与答案：<a href="/posts/spring/spring-interview/">Spring 核心面试题</a></li>
+<li>深度手册：<a href="/posts/spring/spring-handbook/">Spring 生态深度面试手册</a>，含 Cloud 和 Security</li>
+<li>上级地图：<a href="/posts/backend/backend-interview-map/">后端面试官地图</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

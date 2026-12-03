@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/huawei-od" data-discover="true">huawei-od</a></p><h1>华为 OD Java 机考 50 题刷题清单（三阶段）</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>题号为社区流传的 OD 题目编号，<strong>非官方编号</strong>，仅用于搜索定位；实际考试以系统内题目为准。</p>
+<p>用法：按阶段顺序刷，每道题用 IDEA 写 Java，优先牛客华为机试专项提交；核心代码模式题在力扣同步练。
+怎么学见同栏目 <a href="/posts/huawei-od/algorithm-exam-playbook/">算法考题怎么应对、怎么快速学会</a>；已写好题解的见 <a href="/posts/huawei-od/tower-base-01-10/">塔基 1–10 题解</a>。</p>
+</blockquote>
+<hr>
+<h2 id="第一阶段-塔基-1-32-模拟-字符串">第一阶段 · 塔基（1–32）：模拟 + 字符串</h2>
+<p>先练「读题 → 拆规则 → 写对」，不追求速度，追求 Java 写对、边界不漏。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th align="right">序号</th>
+<th align="right">社区题号</th>
+<th>搜索关键词</th>
+<th>考点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">1</td>
+<td align="right">300</td>
+<td>出租车计费</td>
+<td>模拟 / 逻辑分析</td>
+</tr>
+<tr>
+<td align="right">2</td>
+<td align="right">310</td>
+<td>分割数组的最大差值</td>
+<td>逻辑分析 / 前缀和</td>
+</tr>
+<tr>
+<td align="right">3</td>
+<td align="right">371</td>
+<td>增强的strstr</td>
+<td>字符串 / 正则匹配</td>
+</tr>
+<tr>
+<td align="right">4</td>
+<td align="right">397</td>
+<td>最长子字符串的长度 字符成环找偶数</td>
+<td>字符串 / 环</td>
+</tr>
+<tr>
+<td align="right">5</td>
+<td align="right">412</td>
+<td>学生排名 智能成绩表</td>
+<td>字符串 / 排序</td>
+</tr>
+<tr>
+<td align="right">6</td>
+<td align="right">423</td>
+<td>项目排期 最快完成所有工作的天数</td>
+<td>模拟 / 字符串</td>
+</tr>
+<tr>
+<td align="right">7</td>
+<td align="right">428</td>
+<td>连续字母长度</td>
+<td>字符串 / 滑动窗口</td>
+</tr>
+<tr>
+<td align="right">8</td>
+<td align="right">451</td>
+<td>手机App防沉迷系统</td>
+<td>模拟</td>
+</tr>
+<tr>
+<td align="right">9</td>
+<td align="right">460</td>
+<td>模拟目录管理功能</td>
+<td>模拟</td>
+</tr>
+<tr>
+<td align="right">10</td>
+<td align="right">468</td>
+<td>可以处理的最大任务数</td>
+<td>逻辑分析 / 贪心</td>
+</tr>
+<tr>
+<td align="right">11</td>
+<td align="right">478</td>
+<td>字符串拼接 构成指定长度字符串的个数</td>
+<td>字符串 / 枚举</td>
+</tr>
+<tr>
+<td align="right">12</td>
+<td align="right">487</td>
+<td>流浪地球</td>
+<td>模拟</td>
+</tr>
+<tr>
+<td align="right">13</td>
+<td align="right">489</td>
+<td>斗地主之顺子</td>
+<td>字符串 / 排序</td>
+</tr>
+<tr>
+<td align="right">14</td>
+<td align="right">490</td>
+<td>数大雁</td>
+<td>字符串 / 逻辑分析</td>
+</tr>
+<tr>
+<td align="right">15</td>
+<td align="right">494</td>
+<td>猜字谜</td>
+<td>字符串 / 哈希</td>
+</tr>
+<tr>
+<td align="right">16</td>
+<td align="right">496</td>
+<td>猜数字</td>
+<td>字符串 / 模拟</td>
+</tr>
+<tr>
+<td align="right">17</td>
+<td align="right">499</td>
+<td>单词接龙</td>
+<td>字符串</td>
+</tr>
+<tr>
+<td align="right">18</td>
+<td align="right">500</td>
+<td>响应报文时间</td>
+<td>字符串 / 模拟</td>
+</tr>
+<tr>
+<td align="right">19</td>
+<td align="right">508</td>
+<td>字符串分割</td>
+<td>字符串 / 数据结构</td>
+</tr>
+<tr>
+<td align="right">20</td>
+<td align="right">510</td>
+<td>英文输入法</td>
+<td>字符串 / 哈希</td>
+</tr>
+<tr>
+<td align="right">21</td>
+<td align="right">511</td>
+<td>日志采集系统</td>
+<td>字符串</td>
+</tr>
+<tr>
+<td align="right">22</td>
+<td align="right">512</td>
+<td>最左侧冗余覆盖子串</td>
+<td>字符串 / 滑动窗口</td>
+</tr>
+<tr>
+<td align="right">23</td>
+<td align="right">516</td>
+<td>数组拼接</td>
+<td>字符串</td>
+</tr>
+<tr>
+<td align="right">24</td>
+<td align="right">517</td>
+<td>绘图机器</td>
+<td>模拟 / 几何</td>
+</tr>
+<tr>
+<td align="right">25</td>
+<td align="right">518</td>
+<td>敏感字段加密</td>
+<td>字符串</td>
+</tr>
+<tr>
+<td align="right">26</td>
+<td align="right">519</td>
+<td>一种字符串压缩表示的解压</td>
+<td>字符串</td>
+</tr>
+<tr>
+<td align="right">27</td>
+<td align="right">520</td>
+<td>字符串变换最小字符串</td>
+<td>字符串 / 贪心</td>
+</tr>
+<tr>
+<td align="right">28</td>
+<td align="right">523</td>
+<td>分苹果</td>
+<td>模拟 / 逻辑分析</td>
+</tr>
+<tr>
+<td align="right">29</td>
+<td align="right">524</td>
+<td>新工号中数字的最短长度</td>
+<td>字符串 / 数学</td>
+</tr>
+<tr>
+<td align="right">30</td>
+<td align="right">—</td>
+<td>小猫钓鱼纸牌游戏</td>
+<td>模拟 / 状态机</td>
+</tr>
+<tr>
+<td align="right">31</td>
+<td align="right">—</td>
+<td>Skill执行链完整性检测</td>
+<td>状态机 / 滑动窗口</td>
+</tr>
+<tr>
+<td align="right">32</td>
+<td align="right">—</td>
+<td>小学生班长选举</td>
+<td>模拟 / 哈希 / 排序</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="第二阶段-塔身-33-44-哈希-贪心-排序-数学-窗口-双指针-前缀和-二分">第二阶段 · 塔身（33–44）：哈希 / 贪心 / 排序 / 数学 / 窗口 / 双指针 / 前缀和 / 二分</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th align="right">序号</th>
+<th align="right">社区题号</th>
+<th>搜索关键词</th>
+<th>考点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">33</td>
+<td align="right">328</td>
+<td>恢复数字序列</td>
+<td>滑动窗口 / 哈希</td>
+</tr>
+<tr>
+<td align="right">34</td>
+<td align="right">358</td>
+<td>孙悟空吃蟠桃 猴子吃桃</td>
+<td>递归 / 二分答案</td>
+</tr>
+<tr>
+<td align="right">35</td>
+<td align="right">398</td>
+<td>转盘寿司</td>
+<td>数学 / 模拟</td>
+</tr>
+<tr>
+<td align="right">36</td>
+<td align="right">405</td>
+<td>游戏分组</td>
+<td>枚举 / 回溯</td>
+</tr>
+<tr>
+<td align="right">37</td>
+<td align="right">492</td>
+<td>查找充电设备组合 最接近最大输出功率</td>
+<td>二分答案 / 贪心</td>
+</tr>
+<tr>
+<td align="right">38</td>
+<td align="right">493</td>
+<td>最大利润 贪心的商人</td>
+<td>贪心</td>
+</tr>
+<tr>
+<td align="right">39</td>
+<td align="right">501</td>
+<td>构成正方形数量</td>
+<td>数学 / 几何</td>
+</tr>
+<tr>
+<td align="right">40</td>
+<td align="right">503</td>
+<td>最长连续子序列</td>
+<td>前缀和</td>
+</tr>
+<tr>
+<td align="right">41</td>
+<td align="right">504</td>
+<td>整数对最小和</td>
+<td>排序 / 双指针</td>
+</tr>
+<tr>
+<td align="right">42</td>
+<td align="right">505</td>
+<td>高矮个子排队</td>
+<td>滑动窗口 / 模拟</td>
+</tr>
+<tr>
+<td align="right">43</td>
+<td align="right">506</td>
+<td>矩形相交的面积</td>
+<td>几何 / 逻辑分析</td>
+</tr>
+<tr>
+<td align="right">44</td>
+<td align="right">507</td>
+<td>分糖果</td>
+<td>递归 / 数学</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="第三阶段-塔尖-45-50-dp-搜索-图论">第三阶段 · 塔尖（45–50）：DP / 搜索 / 图论</h2>
+<p>决定 200 分题。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th align="right">序号</th>
+<th align="right">社区题号</th>
+<th>搜索关键词</th>
+<th>考点 / 同源练习</th>
+</tr>
+</thead>
+<tbody><tr>
+<td align="right">45</td>
+<td align="right">497</td>
+<td>最大报酬</td>
+<td>背包 DP（对照 LC518 零钱兑换 II）</td>
+</tr>
+<tr>
+<td align="right">46</td>
+<td align="right">—</td>
+<td>充电桩最优布局规划</td>
+<td>二维 DP（n≤2000, m≤200, k≤100）</td>
+</tr>
+<tr>
+<td align="right">47</td>
+<td align="right">413</td>
+<td>计算三叉搜索树的高度</td>
+<td>树 / DFS</td>
+</tr>
+<tr>
+<td align="right">48</td>
+<td align="right">502</td>
+<td>第K个排列</td>
+<td>分治 / 回溯</td>
+</tr>
+<tr>
+<td align="right">49</td>
+<td align="right">513</td>
+<td>过滤组合字符串 字母组合</td>
+<td>回溯 / 剪枝</td>
+</tr>
+<tr>
+<td align="right">50</td>
+<td align="right">—</td>
+<td>迷宫最短路径</td>
+<td>BFS（对照二叉树重复子树查找练 DFS）</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="执行建议">执行建议</h2>
+<ol>
+<li><strong>先慢后快</strong>：前 32 题不追求速度，追求「Java 写对、边界不漏」；每题提交后记下错因。</li>
+<li><strong>模板固化</strong>：ACM 模式用 <code>BufferedReader + StringTokenizer + StringBuilder</code>；核心代码模式只写函数体 <code>return</code>。</li>
+<li><strong>错题回炉</strong>：按考点标签重做，别按题号顺序回头刷。</li>
+<li><strong>限时模拟</strong>：刷完 50 题后，做一次 150 分钟三题模拟，检验是否过 150 分线。</li>
+<li><strong>Java 坑</strong>：<code>int</code> 求和 / 累乘换 <code>long</code>；排序比较器写清优先级；<code>String.split</code> 正则要转义。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>Kubernetes 面试题库：原理 + 集群搭建 + 场景设计 + YAML / Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 Kubernetes 1.29+ 为准。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、架构与核心概念</h2>
+<h3 id="q1">1. K8s 的整体架构？</h3>
+<p><strong>主问：</strong> K8s 的整体架构？
+<strong>控制平面（Master）</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>kube-apiserver</td>
+<td>所有组件的唯一入口，REST API，认证鉴权准入，唯一直接读写 etcd 的组件</td>
+</tr>
+<tr>
+<td>etcd</td>
+<td>存储集群所有状态（Raft 强一致）</td>
+</tr>
+<tr>
+<td>kube-scheduler</td>
+<td>为未调度的 Pod 选择节点</td>
+</tr>
+<tr>
+<td>kube-controller-manager</td>
+<td>各种控制器（Deployment、ReplicaSet、Node、Job 等），不断把实际状态调整为期望状态</td>
+</tr>
+<tr>
+<td>cloud-controller-manager</td>
+<td>对接云厂商（LB、磁盘、路由）</td>
+</tr>
+</tbody></table></div>
+<p><strong>工作节点（Node）</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>kubelet</td>
+<td>管理本节点 Pod 生命周期，调用容器运行时（CRI），上报状态</td>
+</tr>
+<tr>
+<td>kube-proxy</td>
+<td>维护 Service 转发规则（iptables / IPVS）</td>
+</tr>
+<tr>
+<td>容器运行时</td>
+<td>containerd / CRI-O（1.24 起移除 dockershim）</td>
+</tr>
+<tr>
+<td>CNI 插件</td>
+<td>Pod 网络（Calico、Flannel、Cilium）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：K8s 的核心设计思想？</strong> <strong>声明式 API + 控制循环（Reconcile）</strong>：用户声明期望状态，控制器通过 List-Watch 感知变化，持续对比实际状态并调整，最终一致。</li>
+<li><strong>追问：List-Watch 机制？</strong> 组件启动时 List 全量资源，再 Watch 增量事件（HTTP 长连接 chunked）；client-go 的 <strong>Informer</strong> 在本地维护缓存（Indexer），事件放入 WorkQueue，控制器从队列取出处理，减少对 apiserver 的压力。resourceVersion 用于断线续传。</li>
+</ul>
+<h3 id="q2">2. 创建一个 Deployment 的完整流程？（必问）</h3>
+<p><strong>主问：</strong> 创建一个 Deployment 的完整流程？（必问）</p>
+<ol>
+<li><code>kubectl apply</code> → apiserver：认证（证书 / Token）→ 鉴权（RBAC）→ 准入控制（Mutating Webhook → Schema 校验 → Validating Webhook）→ 写入 etcd。</li>
+<li>Deployment Controller Watch 到新 Deployment → 创建 ReplicaSet。</li>
+<li>ReplicaSet Controller → 按副本数创建 Pod（此时 <code>nodeName</code> 为空）。</li>
+<li>Scheduler Watch 到未调度 Pod → <strong>过滤</strong>（资源够不够、亲和性、污点）→ <strong>打分</strong>（资源均衡、镜像本地已有）→ 绑定（写 <code>nodeName</code>）。</li>
+<li>目标节点 kubelet Watch 到分配给自己的 Pod → 调用 CRI 创建 pause 容器（Sandbox，持有网络命名空间）→ CNI 分配 IP → 拉镜像 → 启动 init 容器 → 启动业务容器 → 执行探针。</li>
+<li>kubelet 上报 Pod 状态；Endpoints / EndpointSlice Controller 把 Ready 的 Pod IP 加入 Service 后端；kube-proxy 更新转发规则。</li>
+</ol>
+<h3 id="q3">3. Pod 是什么？为什么需要 pause 容器？</h3>
+<p><strong>主问：</strong> Pod 是什么？为什么需要 pause 容器？</p>
+<ul>
+<li>Pod 是最小调度单元，一组共享<strong>网络命名空间</strong>（同一 IP、localhost 互通）和<strong>存储卷</strong>的容器。</li>
+<li><strong>pause 容器</strong>：最先启动，持有 Network / IPC 命名空间，其他容器加入它的命名空间；业务容器重启不影响 Pod IP；还作为 PID 1 回收僵尸进程（开启共享 PID 命名空间时）。</li>
+<li><strong>追问：多容器 Pod 的模式？</strong> Sidecar（日志收集、Envoy 代理，1.29 起原生 sidecar：<code>initContainers</code> + <code>restartPolicy: Always</code>）、Ambassador（代理外部访问）、Adapter（统一输出格式）。</li>
+</ul>
+<h3 id="q4">4. Pod 生命周期和探针？（必问）</h3>
+<p><strong>主问：</strong> Pod 生命周期和探针？（必问）</p>
+<ul>
+<li>Phase：Pending → Running → Succeeded / Failed / Unknown。</li>
+<li>重启策略：Always（Deployment 默认）、OnFailure（Job）、Never。<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>探针</th>
+<th>失败后</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>startupProbe</strong></td>
+<td>重启容器</td>
+<td>启动慢的应用，成功前不执行另外两种探针</td>
+</tr>
+<tr>
+<td><strong>livenessProbe</strong></td>
+<td>重启容器</td>
+<td>检测死锁、卡死</td>
+</tr>
+<tr>
+<td><strong>readinessProbe</strong></td>
+<td>从 Service Endpoints 摘除，不重启</td>
+<td>检测是否能接流量（依赖未就绪、预热中）</td>
+</tr>
+</tbody></table></div>
+</li>
+<li>探针方式：httpGet、tcpSocket、exec、grpc。</li>
+<li><strong>追问：liveness 配错会怎样？</strong> 依赖数据库的检查写在 liveness 里，数据库一抖动所有 Pod 被重启，雪崩。liveness 只检查进程自身是否健康，依赖检查放 readiness。<code>initialDelaySeconds</code> 太短会导致启动中的应用被反复重启（CrashLoopBackOff），用 startupProbe 解决。</li>
+<li><strong>追问：CrashLoopBackOff 怎么排查？</strong> <code>kubectl describe pod</code> 看 Events 和 Last State（退出码），<code>kubectl logs --previous</code> 看上次崩溃日志。退出码 137 = 被 SIGKILL（常见 OOMKilled），1 = 应用错误，143 = SIGTERM。</li>
+</ul>
+<h3 id="q5">5. 优雅终止流程？</h3>
+<p><strong>主问：</strong> 优雅终止流程？</p>
+<ol>
+<li>Pod 被删除 → 状态变为 Terminating，<strong>同时</strong>从 Endpoints 摘除（异步，有延迟）。</li>
+<li>执行 <code>preStop</code> 钩子（比如 <code>sleep 10</code>，等 kube-proxy / Ingress 把它从转发规则中移除）。</li>
+<li>向容器 PID 1 发送 <strong>SIGTERM</strong>，应用开始优雅停机（停止接收新请求、处理完在途请求）。</li>
+<li>超过 <code>terminationGracePeriodSeconds</code>（默认 30 秒）还没退出 → SIGKILL。</li>
+</ol>
+<ul>
+<li><strong>追问：为什么滚动发布时还会有少量 502？</strong> 摘除 Endpoints 和 SIGTERM 几乎同时发生，转发规则还没更新应用就退出了。解决：preStop sleep 5~15 秒；应用正确处理 SIGTERM（Spring Boot <code>server.shutdown=graceful</code>）；容器 PID 1 必须是 Java 进程（用 <code>exec java ...</code> 或 tini，否则 shell 不转发信号）。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、工作负载与调度</h2>
+<h3 id="q6">6. 常用控制器？</h3>
+<p><strong>主问：</strong> 常用控制器？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>控制器</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Deployment</td>
+<td>无状态应用，管理 ReplicaSet，支持滚动更新和回滚</td>
+</tr>
+<tr>
+<td>StatefulSet</td>
+<td>有状态应用：稳定网络标识（<code>pod-0.svc</code>）、稳定存储（每个 Pod 一个 PVC）、有序启停</td>
+</tr>
+<tr>
+<td>DaemonSet</td>
+<td>每个节点一个 Pod（日志采集、监控 agent、CNI）</td>
+</tr>
+<tr>
+<td>Job / CronJob</td>
+<td>一次性 / 定时任务</td>
+</tr>
+<tr>
+<td>HPA</td>
+<td>根据 CPU、内存、自定义指标自动扩缩副本</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：Deployment 滚动更新参数？</strong> <code>maxSurge</code>（最多多出几个，默认 25%）、<code>maxUnavailable</code>（最多不可用几个，默认 25%）。要零停机：<code>maxUnavailable: 0</code> + readiness 探针。回滚：<code>kubectl rollout undo deployment/x --to-revision=2</code>。</li>
+<li><strong>追问：StatefulSet 和 Deployment 的区别？</strong> 见上表；StatefulSet 依赖 Headless Service 提供稳定 DNS；删除 StatefulSet 不会删除 PVC。适合 MySQL 主从、ZK、Kafka、ES。</li>
+</ul>
+<h3 id="q7">7. 资源 requests 和 limits？QoS？</h3>
+<p><strong>主问：</strong> 资源 requests 和 limits？QoS？</p>
+<ul>
+<li><strong>requests</strong>：调度依据（节点可分配资源 - 已分配 requests ≥ 本 Pod requests 才能调度）。</li>
+<li><strong>limits</strong>：运行上限。CPU 超了被 <strong>限流（throttling，CFS 配额）</strong>，不会被杀；内存超了被 <strong>OOMKilled</strong>。<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>QoS</th>
+<th>条件</th>
+<th>节点资源不足时</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Guaranteed</td>
+<td>所有容器 requests = limits</td>
+<td>最后被驱逐</td>
+</tr>
+<tr>
+<td>Burstable</td>
+<td>设置了 requests 但不等于 limits</td>
+<td>中间</td>
+</tr>
+<tr>
+<td>BestEffort</td>
+<td>都没设</td>
+<td>最先被驱逐</td>
+</tr>
+</tbody></table></div>
+</li>
+<li><strong>追问：Java 应用在容器里怎么设？</strong> JDK 10+ 能感知容器限制，用 <code>-XX:MaxRAMPercentage=70</code> 而不是写死 Xmx；内存 limit 留出堆外空间（见 JVM 题库场景 6）。CPU limit 太小会导致 GC 线程被限流，停顿变长，核心服务可以不设 CPU limit 只设 requests。</li>
+</ul>
+<h3 id="q8">8. 调度相关机制？</h3>
+<p><strong>主问：</strong> 调度相关机制？</p>
+<ul>
+<li><strong>nodeSelector / nodeAffinity</strong>：调度到带特定标签的节点（required 硬性、preferred 软性）。</li>
+<li><strong>podAffinity / podAntiAffinity</strong>：和某些 Pod 在一起 / 分开（同一服务的副本分散到不同节点或可用区，<code>topologyKey: kubernetes.io/hostname</code>）。</li>
+<li><strong>Taint / Toleration</strong>：节点打污点（<code>NoSchedule</code>、<code>PreferNoSchedule</code>、<code>NoExecute</code>），只有容忍该污点的 Pod 能调度上去（GPU 节点、专用节点、Master 节点）。</li>
+<li><strong>topologySpreadConstraints</strong>：按可用区均匀分布。</li>
+<li><strong>PriorityClass + 抢占</strong>：高优先级 Pod 资源不足时可以驱逐低优先级 Pod。</li>
+<li><strong>追问：Pod 一直 Pending？</strong> <code>kubectl describe</code> 看 Events：资源不足（Insufficient cpu）、没有满足亲和性的节点、污点不容忍、PVC 未绑定、镜像拉取前就卡在调度。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、网络</h2>
+<h3 id="q9">9. K8s 网络模型？</h3>
+<p><strong>主问：</strong> K8s 网络模型？</p>
+<ul>
+<li>每个 Pod 有独立 IP；所有 Pod 之间不经过 NAT 直接通信；节点和 Pod 之间直接通信。</li>
+<li>由 CNI 插件实现：<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>插件</th>
+<th>方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Flannel</td>
+<td>VXLAN overlay（封包），简单</td>
+</tr>
+<tr>
+<td>Calico</td>
+<td>BGP 路由（无封包，性能好）或 IPIP / VXLAN，支持 NetworkPolicy</td>
+</tr>
+<tr>
+<td>Cilium</td>
+<td>eBPF，高性能、可替代 kube-proxy、L7 可观测</td>
+</tr>
+</tbody></table></div>
+</li>
+<li><strong>追问：同节点 Pod 通信？</strong> veth pair 一端在 Pod 内、一端连到节点网桥（cni0）或直接路由。<strong>跨节点</strong>：overlay 封装 VXLAN 包经节点网络发出，或 BGP 直接路由。</li>
+</ul>
+<h3 id="q10">10. Service 原理？（必问）</h3>
+<p><strong>主问：</strong> Service 原理？（必问）</p>
+<ul>
+<li>Service 提供稳定的虚拟 IP（ClusterIP）和 DNS 名（<code>svc.ns.svc.cluster.local</code>），通过 label selector 选择后端 Pod。</li>
+<li><strong>类型</strong>：ClusterIP（集群内，默认）、NodePort（每个节点开端口 30000-32767）、LoadBalancer（云厂商 LB）、ExternalName（CNAME）、<strong>Headless</strong>（<code>clusterIP: None</code>，DNS 直接返回 Pod IP，StatefulSet 用）。</li>
+<li><strong>kube-proxy 实现</strong>：<ul>
+<li><strong>iptables</strong>：DNAT 规则随机选择后端，规则数量随 Service 增加线性增长，规则多时更新慢；</li>
+<li><strong>IPVS</strong>：内核 LVS，哈希表 O(1)，支持多种负载均衡算法，大规模推荐；</li>
+<li><strong>eBPF</strong>（Cilium）：绕过 iptables。</li>
+</ul>
+</li>
+<li><strong>追问：ClusterIP 能 ping 通吗？</strong> iptables 模式下 ping 不通（只有针对端口的 DNAT 规则，没有真实网卡）；IPVS 模式下 IP 绑在 kube-ipvs0 上，可以 ping 通。</li>
+<li><strong>追问：Service 是长连接负载均衡吗？</strong> kube-proxy 是 L4，连接级别负载均衡。gRPC / HTTP2 长连接会一直打到同一个 Pod，导致负载不均：用客户端负载均衡（Headless + 客户端解析多个 IP）或 Service Mesh（L7）。</li>
+</ul>
+<h3 id="q11">11. Ingress 和 Gateway API？</h3>
+<p><strong>主问：</strong> Ingress 和 Gateway API？</p>
+<ul>
+<li>Ingress：L7 HTTP 路由（按域名、路径转发到 Service），由 Ingress Controller 实现（Nginx Ingress、Traefik、云厂商 ALB）。</li>
+<li>Gateway API（GA 于 1.29 左右）：Ingress 的下一代，角色分离（GatewayClass、Gateway、HTTPRoute），支持流量切分、Header 匹配、gRPC / TCP 路由。</li>
+<li><strong>追问：灰度发布怎么做？</strong> Nginx Ingress 的 canary 注解（按权重、Header、Cookie）；Gateway API 的 HTTPRoute <code>backendRefs</code> 权重；或 Argo Rollouts / Istio。</li>
+</ul>
+<h3 id="q12">12. CoreDNS 和 DNS 解析问题？</h3>
+<p><strong>主问：</strong> CoreDNS 和 DNS 解析问题？</p>
+<ul>
+<li>Pod 的 <code>/etc/resolv.conf</code> 指向 CoreDNS，<code>search</code> 域包含 <code>ns.svc.cluster.local svc.cluster.local cluster.local</code>，<code>ndots:5</code>。</li>
+<li><strong>追问：为什么访问外部域名慢？</strong> <code>ndots:5</code> 导致 <code>api.example.com</code>（点数少于 5）先依次尝试拼接 search 域查询多次，失败后才查原始域名。解决：域名末尾加点（FQDN）、调小 ndots、NodeLocal DNSCache。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、存储与配置</h2>
+<h3 id="q13">13. PV、PVC、StorageClass？</h3>
+<p><strong>主问：</strong> PV、PVC、StorageClass？</p>
+<ul>
+<li><strong>PV</strong>：集群级存储资源（NFS、云盘、Ceph）。<strong>PVC</strong>：用户的存储申请（大小、访问模式）。<strong>StorageClass</strong>：动态供给，PVC 创建时自动创建 PV。</li>
+<li>访问模式：RWO（单节点读写）、ROX、RWX（多节点读写，NFS / CephFS）、RWOP。</li>
+<li>回收策略：Retain（保留，手动处理）、Delete（删除 PVC 时删除底层存储）。</li>
+<li><strong>追问：<code>volumeBindingMode: WaitForFirstConsumer</code>？</strong> 延迟到 Pod 调度后再创建 PV，保证云盘和 Pod 在同一可用区。</li>
+</ul>
+<h3 id="q14">14. ConfigMap 和 Secret？</h3>
+<p><strong>主问：</strong> ConfigMap 和 Secret？</p>
+<ul>
+<li>ConfigMap 存配置，Secret 存敏感数据（只是 base64 编码，不是加密！需开启 etcd 加密或用 External Secrets / Vault）。</li>
+<li>使用方式：环境变量（修改后不会热更新，需重启 Pod）、Volume 挂载（文件会在约 1 分钟内自动更新，但 <code>subPath</code> 挂载不会更新）。</li>
+<li><strong>追问：配置变更怎么让 Pod 自动重启？</strong> 在 Deployment 模板注解里放配置的哈希（Helm 常用 <code>checksum/config</code>），配置变了模板变化触发滚动更新；或用 Reloader。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、可用性与运维</h2>
+<h3 id="q15">15. HPA 原理？</h3>
+<p><strong>主问：</strong> HPA 原理？</p>
+<ul>
+<li>每 15 秒从 metrics-server（或 Prometheus Adapter 自定义指标）获取指标，<code>期望副本数 = ceil(当前副本数 × 当前指标 / 目标指标)</code>。</li>
+<li>扩容快、缩容慢（默认缩容稳定窗口 5 分钟），防止抖动。</li>
+<li><strong>追问：HPA 前提？</strong> Pod 必须设置 requests（CPU 利用率 = 使用量 / requests）。</li>
+<li><strong>追问：Java 应用用 CPU 扩容有什么问题？</strong> 启动时 JIT 编译 CPU 很高，刚扩出来的 Pod 又触发扩容；可以按 QPS 等业务指标扩缩，或者配置 <code>behavior</code> 调整扩容速度。VPA 调整 requests；KEDA 按 Kafka 积压、队列长度事件驱动扩缩（包括缩到 0）。</li>
+</ul>
+<h3 id="q16">16. PDB 和高可用？</h3>
+<p><strong>主问：</strong> PDB 和高可用？</p>
+<ul>
+<li><strong>PodDisruptionBudget</strong>：自愿中断（节点维护 <code>kubectl drain</code>、集群升级）时保证最少可用副本数（<code>minAvailable</code> / <code>maxUnavailable</code>）。</li>
+<li>高可用清单：多副本 + podAntiAffinity 分散节点 / 可用区 + PDB + readiness 探针 + 优雅终止 + 资源 requests；控制平面 3 个 Master、etcd 3/5 节点。</li>
+</ul>
+<h3 id="q17">17. etcd 相关？</h3>
+<p><strong>主问：</strong> etcd 相关？</p>
+<ul>
+<li>Raft 强一致，奇数节点；所有集群状态都在 etcd，必须定期备份（<code>etcdctl snapshot save</code>）。</li>
+<li>性能对磁盘延迟敏感（fsync），用 SSD；数据量建议 &lt; 8GB；大量 Event、频繁更新的 CRD 会给 etcd 造成压力。</li>
+<li><strong>追问：etcd 挂了集群会怎样？</strong> apiserver 无法读写，无法创建修改资源，但已运行的 Pod 继续运行（kubelet 本地管理），Service 转发规则已在节点上，流量基本不受影响。</li>
+</ul>
+<h3 id="q18">18. RBAC？</h3>
+<p><strong>主问：</strong> RBAC？</p>
+<ul>
+<li>Role / ClusterRole（权限：资源 + 动作）、RoleBinding / ClusterRoleBinding（绑定到 User、Group、ServiceAccount）。</li>
+<li>Pod 内应用访问 apiserver 用 ServiceAccount Token（自动挂载到 <code>/var/run/secrets/kubernetes.io/serviceaccount</code>，1.24+ 是有时效的投射 Token）。</li>
+<li>最小权限原则；不需要访问 API 的 Pod 设置 <code>automountServiceAccountToken: false</code>。</li>
+</ul>
+<hr>
+<h2 id="sec-6">六、搭建本地集群（kind 多节点 + docker-compose 周边）</h2>
+<p>K8s 集群本身不用 docker-compose 搭建，本地最方便的是 <strong>kind</strong>（Kubernetes in Docker，每个节点是一个容器）。</p>
+<pre><code class="language-yaml"># kind-config.yaml：1 个控制平面 + 3 个工作节点
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: demo
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: &quot;ingress-ready=true&quot;
+    extraPortMappings:                 # 让宿主机 80/443 访问 Ingress
+      - { containerPort: 80, hostPort: 80, protocol: TCP }
+      - { containerPort: 443, hostPort: 443, protocol: TCP }
+  - role: worker
+    labels: { zone: a }
+  - role: worker
+    labels: { zone: b }
+  - role: worker
+    labels: { zone: c }
+networking:
+  kubeProxyMode: ipvs                  # 体验 IPVS 模式
+</code></pre>
+<pre><code class="language-bash">brew install kind kubectl helm
+kind create cluster --config kind-config.yaml
+kubectl get nodes -o wide
+
+# Ingress Controller
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+
+# metrics-server（HPA 需要；kind 里要加 --kubelet-insecure-tls）
+helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/
+helm install metrics-server metrics-server/metrics-server -n kube-system --set args={--kubelet-insecure-tls}
+
+# 把本地构建的镜像加载进集群（不用推仓库）
+docker build -t demo-app:1.0 .
+kind load docker-image demo-app:1.0 --name demo
+</code></pre>
+<p><strong>周边：本地镜像仓库（docker-compose）</strong></p>
+<pre><code class="language-yaml"># docker-compose.yml
+services:
+  registry:
+    image: registry:2
+    ports: [&quot;5001:5000&quot;]
+    volumes: [&quot;./registry:/var/lib/registry&quot;]
+</code></pre>
+<blockquote>
+<p>也可以用 minikube、k3d（k3s in Docker，更轻量）。生产用 kubeadm、或云厂商托管（EKS / ACK / TKE）。</p>
+</blockquote>
+<ul>
+<li><strong>追问：演示自愈？</strong> <code>kubectl delete pod xxx</code>，ReplicaSet 立即补一个；<code>docker stop demo-worker</code>（停掉一个节点容器），约 5 分钟后（<code>node-monitor-grace-period</code> + 驱逐）Pod 在其他节点重建。</li>
+</ul>
+<hr>
+<h2 id="sec-7">七、场景设计题</h2>
+<h3 id="场景1-spring-boot-应用上-k8s-的完整清单">场景1：Spring Boot 应用上 K8s 的完整清单</h3>
+<ul>
+<li>镜像：多阶段构建、分层 jar（<code>layertools</code>）、非 root 用户、<code>exec java</code> 保证收到 SIGTERM。</li>
+<li>资源：requests / limits、<code>MaxRAMPercentage</code>。</li>
+<li>探针：startup（启动慢）、liveness（<code>/actuator/health/liveness</code>）、readiness（<code>/actuator/health/readiness</code>）。</li>
+<li>优雅终止：preStop sleep + <code>server.shutdown=graceful</code> + <code>terminationGracePeriodSeconds</code>。</li>
+<li>配置：ConfigMap / Secret，或者 Nacos。</li>
+<li>高可用：多副本 + 反亲和 + PDB + HPA。</li>
+<li>日志：输出到 stdout，DaemonSet（Filebeat / Fluent Bit）采集。
+（完整 YAML 见第八部分）</li>
+</ul>
+<h3 id="场景2-零停机发布">场景2：零停机发布</h3>
+<ol>
+<li>滚动更新 <code>maxUnavailable: 0, maxSurge: 1</code>；</li>
+<li>readiness 探针通过才接流量（Spring Boot 的 readiness 在应用完全启动、预热后才 UP）；</li>
+<li>优雅终止（preStop + graceful shutdown）；</li>
+<li>数据库变更向前兼容（先加字段再发代码，不能直接删字段 / 改名）；</li>
+<li>更高要求用金丝雀（Argo Rollouts 按比例 + 指标自动判断回滚）或蓝绿。</li>
+</ol>
+<h3 id="场景3-pod-频繁-oomkilled">场景3：Pod 频繁 OOMKilled</h3>
+<ul>
+<li><code>kubectl describe pod</code> 看 <code>Last State: OOMKilled</code>，退出码 137。</li>
+<li>区分：JVM 堆 OOM（应用日志有 <code>OutOfMemoryError</code>，不会是 OOMKilled，除非设了 ExitOnOutOfMemoryError）vs 容器总内存超 limit（内核杀，堆外内存、线程栈、Metaspace）。</li>
+<li>处理：调整 <code>MaxRAMPercentage</code>、限制直接内存、NMT 分析、适当增加 limit。</li>
+</ul>
+<h3 id="场景4-服务访问不通排查">场景4：服务访问不通排查</h3>
+<ol>
+<li><code>kubectl get pod -o wide</code> Pod 是否 Running &amp; Ready；</li>
+<li><code>kubectl get endpoints svc-name</code> 后端是否有 IP（没有 → selector 标签不匹配或 readiness 未通过）；</li>
+<li>集群内 <code>kubectl run tmp --rm -it --image=nicolaka/netshoot -- bash</code>，<code>curl svc:port</code>、<code>nslookup svc</code>；</li>
+<li>直接 curl Pod IP（排除 Service 层）；</li>
+<li>检查 NetworkPolicy、容器监听地址（应用监听 127.0.0.1 而不是 0.0.0.0 会导致外部访问不到）、targetPort 是否正确；</li>
+<li>Ingress：查看 Ingress Controller 日志、域名和路径规则。</li>
+</ol>
+<h3 id="场景5-节点-notready">场景5：节点 NotReady</h3>
+<ul>
+<li><code>kubectl describe node</code> 看 Conditions：MemoryPressure、DiskPressure（镜像和日志占满磁盘）、PIDPressure、kubelet 停止上报。</li>
+<li>登录节点：<code>systemctl status kubelet</code>、<code>journalctl -u kubelet</code>、containerd 状态、磁盘空间、证书过期（kubelet 证书默认 1 年）。</li>
+<li>节点 NotReady 超过一定时间，节点上的 Pod 被打上 <code>NoExecute</code> 污点并驱逐重建。</li>
+</ul>
+<h3 id="场景6-多租户-多环境隔离">场景6：多租户 / 多环境隔离</h3>
+<ul>
+<li>Namespace 隔离 + ResourceQuota（限制命名空间总资源）+ LimitRange（默认 requests / limits）+ RBAC + NetworkPolicy（默认拒绝跨命名空间访问）。</li>
+<li>强隔离（不同客户）用独立集群或虚拟集群（vcluster）。</li>
+</ul>
+<h3 id="场景7-有状态服务-mysql-redis-集群-要不要上-k8s">场景7：有状态服务（MySQL、Redis 集群）要不要上 K8s？</h3>
+<ul>
+<li>可以，用 StatefulSet + PVC + Headless Service，更推荐 Operator（MySQL Operator、Redis Operator、Strimzi Kafka）处理主从切换、备份、扩容。</li>
+<li>注意：本地盘性能好但 Pod 绑死节点；云盘可漂移但有延迟；核心数据库很多公司仍用云托管服务。</li>
+</ul>
+<h3 id="场景8-写一个-operator-控制器">场景8：写一个 Operator / 控制器</h3>
+<ul>
+<li>CRD 定义自定义资源（比如 <code>RedisCluster</code>），控制器 Watch 它和它管理的子资源，在 Reconcile 函数里对比期望和实际状态并创建、修改 StatefulSet、Service、ConfigMap。</li>
+<li>Go 用 kubebuilder / controller-runtime；Java 用 Java Operator SDK 或 fabric8。（Java 示例见第八部分）</li>
+</ul>
+<hr>
+<h2 id="sec-8">八、YAML 与 Java 实现</h2>
+<h3 id="s8-1">8.1 Dockerfile（分层 + 非 root + 正确接收信号）</h3>
+<pre><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+WORKDIR /app
+COPY target/app.jar app.jar
+RUN java -Djarmode=tools -jar app.jar extract --layers --launcher --destination extracted
+
+FROM eclipse-temurin:21-jre
+RUN useradd -r -u 1001 app
+WORKDIR /app
+# 依赖层很少变化，放前面以利用镜像缓存
+COPY --from=build /app/extracted/dependencies/ ./
+COPY --from=build /app/extracted/spring-boot-loader/ ./
+COPY --from=build /app/extracted/snapshot-dependencies/ ./
+COPY --from=build /app/extracted/application/ ./
+USER 1001
+ENV JAVA_OPTS=&quot;-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError&quot;
+# exec 让 java 成为 PID 1，直接收到 SIGTERM
+ENTRYPOINT [&quot;sh&quot;, &quot;-c&quot;, &quot;exec java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher&quot;]
+</code></pre>
+<h3 id="s8-2">8.2 application.yml（探针和优雅停机）</h3>
+<pre><code class="language-yaml">server:
+  shutdown: graceful
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true            # 暴露 /actuator/health/liveness 和 /readiness
+      group:
+        readiness:
+          include: readinessState,db,redis   # 依赖检查只放 readiness
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+</code></pre>
+<h3 id="s8-3">8.3 Deployment + Service + HPA + PDB + Ingress</h3>
+<pre><code class="language-yaml">apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  labels: { app: order-service }
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }     # 零停机
+  selector:
+    matchLabels: { app: order-service }
+  template:
+    metadata:
+      labels: { app: order-service }
+      annotations:
+        prometheus.io/scrape: &quot;true&quot;
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: &quot;8080&quot;
+    spec:
+      terminationGracePeriodSeconds: 45
+      affinity:
+        podAntiAffinity:                                   # 副本分散到不同节点
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector: { matchLabels: { app: order-service } }
+      topologySpreadConstraints:                           # 按可用区均匀分布
+        - maxSkew: 1
+          topologyKey: zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: order-service } }
+      containers:
+        - name: app
+          image: demo-app:1.0
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: order-secret, key: db-password } }
+          envFrom:
+            - configMapRef: { name: order-config }
+          resources:
+            requests: { cpu: &quot;500m&quot;, memory: &quot;1Gi&quot; }
+            limits:   { memory: &quot;1Gi&quot; }                    # 核心服务不设 CPU limit，避免 GC 被限流
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 30                            # 最多等 150 秒启动
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          lifecycle:
+            preStop:
+              exec: { command: [&quot;sh&quot;, &quot;-c&quot;, &quot;sleep 10&quot;] }   # 等转发规则摘除
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: order-service }
+spec:
+  selector: { app: order-service }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: order-service }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: order-service }
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 60 } }
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60                      # 避免启动时 JIT 高 CPU 引起连锁扩容
+      policies: [{ type: Percent, value: 100, periodSeconds: 60 }]
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: order-service }
+spec:
+  minAvailable: 2
+  selector: { matchLabels: { app: order-service } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: order-service
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: order.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: order-service, port: { name: http } } }
+</code></pre>
+<h3 id="s8-4">8.4 金丝雀（Nginx Ingress 按 Header + 权重）</h3>
+<pre><code class="language-yaml">apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: order-service-canary
+  annotations:
+    nginx.ingress.kubernetes.io/canary: &quot;true&quot;
+    nginx.ingress.kubernetes.io/canary-by-header: &quot;X-Gray&quot;     # 带 X-Gray: always 的请求进灰度
+    nginx.ingress.kubernetes.io/canary-weight: &quot;10&quot;            # 其余流量 10% 进灰度
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: order.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: order-service-v2, port: { number: 80 } } }
+</code></pre>
+<h3 id="s8-5">8.5 NetworkPolicy：只允许网关访问订单服务</h3>
+<pre><code class="language-yaml">apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: order-allow-gateway }
+spec:
+  podSelector: { matchLabels: { app: order-service } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: gateway } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+      ports: [{ port: 8080 }]
+</code></pre>
+<blockquote>
+<p>NetworkPolicy 需要 CNI 支持（Calico / Cilium）；kind 默认的 kindnet 不支持。</p>
+</blockquote>
+<h3 id="s8-6">8.6 Java：用 fabric8 客户端操作集群 + Informer</h3>
+<pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;io.fabric8&lt;/groupId&gt;
+  &lt;artifactId&gt;kubernetes-client&lt;/artifactId&gt;
+  &lt;version&gt;6.13.1&lt;/version&gt;
+&lt;/dependency&gt;
+</code></pre>
+<pre><code class="language-java">public class K8sDemo {
+    public static void main(String[] args) throws Exception {
+        try (KubernetesClient k8s = new KubernetesClientBuilder().build()) {   // 集群内自动用 ServiceAccount
+            // 1. 查询
+            k8s.pods().inNamespace(&quot;default&quot;).withLabel(&quot;app&quot;, &quot;order-service&quot;).list().getItems()
+               .forEach(p -&gt; System.out.println(p.getMetadata().getName() + &quot; &quot; + p.getStatus().getPhase()));
+
+            // 2. 扩缩容
+            k8s.apps().deployments().inNamespace(&quot;default&quot;).withName(&quot;order-service&quot;).scale(5);
+
+            // 3. Informer：List-Watch + 本地缓存，事件驱动
+            SharedIndexInformer&lt;Pod&gt; informer = k8s.pods().inNamespace(&quot;default&quot;).inform(new ResourceEventHandler&lt;&gt;() {
+                public void onAdd(Pod p) { System.out.println(&quot;ADD &quot; + p.getMetadata().getName()); }
+                public void onUpdate(Pod o, Pod n) {
+                    if (!Objects.equals(o.getStatus().getPhase(), n.getStatus().getPhase()))
+                        System.out.println(&quot;UPDATE &quot; + n.getMetadata().getName() + &quot; -&gt; &quot; + n.getStatus().getPhase());
+                }
+                public void onDelete(Pod p, boolean unknown) { System.out.println(&quot;DELETE &quot; + p.getMetadata().getName()); }
+            }, 30_000L);                                                      // 30 秒 resync
+            Thread.sleep(Long.MAX_VALUE);
+        }
+    }
+}
+</code></pre>
+<blockquote>
+<p>需要的 RBAC：给 ServiceAccount 绑定 pods 的 get/list/watch、deployments/scale 的 update 权限。</p>
+</blockquote>
+<h3 id="s8-7">8.7 Java Operator：简易 Reconcile（Java Operator SDK）</h3>
+<pre><code class="language-java">// CRD：kind: AppConfig，spec.replicas、spec.image；控制器负责创建对应的 Deployment
+@Group(&quot;demo.io&quot;) @Version(&quot;v1&quot;)
+public class AppConfig extends CustomResource&lt;AppConfigSpec, AppConfigStatus&gt; implements Namespaced {}
+public record AppConfigSpec(String image, int replicas) {}
+public class AppConfigStatus { public int readyReplicas; }
+
+@ControllerConfiguration
+public class AppConfigReconciler implements Reconciler&lt;AppConfig&gt; {
+
+    @Override
+    public UpdateControl&lt;AppConfig&gt; reconcile(AppConfig cr, Context&lt;AppConfig&gt; ctx) {
+        KubernetesClient k8s = ctx.getClient();
+        String ns = cr.getMetadata().getNamespace();
+        String name = cr.getMetadata().getName();
+
+        Deployment desired = new DeploymentBuilder()
+                .withNewMetadata().withName(name).withNamespace(ns)
+                    .addToLabels(&quot;app&quot;, name)
+                    .withOwnerReferences(new OwnerReferenceBuilder()       // 级联删除：删 CR 时删 Deployment
+                        .withApiVersion(cr.getApiVersion()).withKind(cr.getKind())
+                        .withName(name).withUid(cr.getMetadata().getUid()).withController(true).build())
+                .endMetadata()
+                .withNewSpec().withReplicas(cr.getSpec().replicas())
+                    .withNewSelector().addToMatchLabels(&quot;app&quot;, name).endSelector()
+                    .withNewTemplate()
+                        .withNewMetadata().addToLabels(&quot;app&quot;, name).endMetadata()
+                        .withNewSpec().addNewContainer().withName(&quot;app&quot;).withImage(cr.getSpec().image()).endContainer().endSpec()
+                    .endTemplate()
+                .endSpec().build();
+
+        // 声明式：Server-Side Apply，期望状态和实际状态由 apiserver 合并
+        Deployment actual = k8s.apps().deployments().inNamespace(ns).resource(desired).serverSideApply();
+
+        AppConfigStatus st = new AppConfigStatus();
+        st.readyReplicas = actual.getStatus() == null || actual.getStatus().getReadyReplicas() == null
+                ? 0 : actual.getStatus().getReadyReplicas();
+        cr.setStatus(st);
+        return UpdateControl.patchStatus(cr).rescheduleAfter(Duration.ofSeconds(30));   // 周期性再对账
+    }
+}
+</code></pre>
+<h3 id="s8-8">8.8 亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>exec java</code> + preStop + graceful</td>
+<td>优雅终止、信号传递</td>
+</tr>
+<tr>
+<td>startup / liveness / readiness 分工</td>
+<td>探针配错导致雪崩</td>
+</tr>
+<tr>
+<td>不设 CPU limit、<code>MaxRAMPercentage</code></td>
+<td>CFS 限流、容器内存</td>
+</tr>
+<tr>
+<td><code>maxUnavailable: 0</code></td>
+<td>零停机滚动</td>
+</tr>
+<tr>
+<td>反亲和 + 拓扑分布 + PDB</td>
+<td>高可用</td>
+</tr>
+<tr>
+<td>HPA behavior</td>
+<td>Java 启动高 CPU 的连锁扩容</td>
+</tr>
+<tr>
+<td>Informer</td>
+<td>List-Watch、本地缓存</td>
+</tr>
+<tr>
+<td>Operator + OwnerReference + SSA</td>
+<td>声明式控制循环、级联删除</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-9">九、答题模板</h2>
+<ol>
+<li><strong>架构</strong>：apiserver / etcd / scheduler / controller / kubelet / kube-proxy，声明式 + 控制循环。</li>
+<li><strong>Pod</strong>：pause 容器、探针、优雅终止。</li>
+<li><strong>调度和资源</strong>：requests / limits / QoS、亲和性、污点。</li>
+<li><strong>网络</strong>：CNI、Service（iptables / IPVS）、Ingress、DNS。</li>
+<li><strong>运维</strong>：HPA、PDB、排查（Pending、CrashLoopBackOff、OOMKilled、网络不通）。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

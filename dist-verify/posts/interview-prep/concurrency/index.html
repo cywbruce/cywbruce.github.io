@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>Java 并发面试题库：原理 + 实验环境 + 场景设计 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 JDK 17 / 21 为准。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、线程基础与 JMM</h2>
+<h3 id="q1">1. 线程有哪些状态？</h3>
+<p><strong>主问：</strong> 线程有哪些状态？
+NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）/ WAITING（<code>wait()</code>、<code>join()</code>、<code>LockSupport.park()</code>）/ TIMED_WAITING（带超时）→ TERMINATED。</p>
+<ul>
+<li><strong>追问：BLOCKED 和 WAITING 区别？</strong> BLOCKED 只发生在竞争 synchronized 的 Monitor；<code>ReentrantLock.lock()</code> 等锁时线程是 WAITING（底层是 park）。</li>
+<li><strong>追问：<code>sleep</code> 和 <code>wait</code> 区别？</strong> sleep 是 Thread 的静态方法，不释放锁；wait 是 Object 的方法，必须在 synchronized 内调用，会释放锁，需要 notify 或超时唤醒。</li>
+<li><strong>追问：怎么正确停止线程？</strong> 用 <code>interrupt()</code> 设置中断标志，线程里检查 <code>isInterrupted()</code> 或在阻塞方法处捕获 <code>InterruptedException</code> 退出；捕获后要么退出、要么 <code>Thread.currentThread().interrupt()</code> 恢复标志，不能吞掉。<code>stop()</code> 已废弃（会释放所有锁导致数据不一致）。</li>
+</ul>
+<h3 id="q2">2. Java 内存模型（JMM）？可见性、原子性、有序性？</h3>
+<p><strong>主问：</strong> Java 内存模型（JMM）？可见性、原子性、有序性？</p>
+<ul>
+<li>JMM 规定：所有变量在主内存，每个线程有工作内存（CPU 缓存 / 寄存器的抽象），线程操作的是副本。</li>
+<li><strong>可见性</strong>：一个线程改了，另一个线程不一定马上看到。<code>volatile</code>、<code>synchronized</code>、<code>final</code>、<code>Lock</code> 能保证。</li>
+<li><strong>原子性</strong>：<code>i++</code> 是读-改-写三步，不是原子的。用 synchronized、Lock、Atomic 类。</li>
+<li><strong>有序性</strong>：编译器和 CPU 会指令重排。volatile 和 synchronized 禁止特定重排。</li>
+<li><strong>happens-before 规则</strong>：程序顺序、监视器锁（解锁 hb 后续加锁）、volatile（写 hb 后续读）、线程 start、线程 join、传递性。</li>
+</ul>
+<h3 id="q3">3. volatile 原理？</h3>
+<p><strong>主问：</strong> volatile 原理？</p>
+<ul>
+<li><strong>可见性</strong>：写 volatile 变量时，JIT 生成带 <code>lock</code> 前缀的指令，把缓存行写回主存并让其他 CPU 的缓存行失效（MESI 缓存一致性协议）。</li>
+<li><strong>禁止重排</strong>：插入内存屏障（写前 StoreStore、写后 StoreLoad、读后 LoadLoad + LoadStore）。</li>
+<li><strong>不保证原子性</strong>：<code>volatile int count; count++</code> 仍然不安全。</li>
+<li><strong>追问：双重检查单例为什么要 volatile？</strong> <code>instance = new Singleton()</code> 分三步：分配内存、初始化、赋值引用。重排成&quot;分配 → 赋值 → 初始化&quot;时，另一个线程看到 instance 非空但对象还没初始化。volatile 禁止这种重排。</li>
+<li><strong>追问：伪共享？</strong> 两个变量在同一个 64 字节缓存行，不同线程分别写会互相让缓存行失效。用 <code>@Contended</code>（需 <code>-XX:-RestrictContended</code>）或填充字段，<code>LongAdder</code> 的 Cell 就用了它。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、锁</h2>
+<h3 id="q4">4. synchronized 原理？</h3>
+<p><strong>主问：</strong> synchronized 原理？</p>
+<ul>
+<li>同步代码块编译成 <code>monitorenter</code> / <code>monitorexit</code>；同步方法用 <code>ACC_SYNCHRONIZED</code> 标志。</li>
+<li>底层是对象头 Mark Word 关联的 <strong>ObjectMonitor</strong>：<code>_owner</code>（持有线程）、<code>_recursions</code>（重入次数）、<code>_EntryList</code>（等待锁的线程）、<code>_WaitSet</code>（调用 wait 的线程）。</li>
+<li>锁升级：无锁 → 轻量级锁（CAS 替换 Mark Word 为栈中 Lock Record 指针）→ 重量级锁（膨胀为 Monitor，阻塞线程）。偏向锁 JDK 15 默认关闭。</li>
+<li><strong>追问：synchronized 可重入吗？公平吗？</strong> 可重入、非公平。</li>
+<li><strong>追问：锁消除、锁粗化？</strong> JIT 逃逸分析发现锁对象不逃逸就去掉锁；循环里反复加锁解锁会合并成一次。</li>
+</ul>
+<h3 id="q5">5. AQS 原理？（必问）</h3>
+<p><strong>主问：</strong> AQS 原理？（必问）</p>
+<ul>
+<li><strong>AbstractQueuedSynchronizer</strong>：一个 <code>volatile int state</code> + 一个 CLH 变体的双向 FIFO 等待队列。</li>
+<li>获取锁：CAS 修改 state，成功就持有；失败就把线程包装成 Node 入队，前驱是头节点时再尝试，否则 <code>park</code> 挂起。</li>
+<li>释放锁：修改 state，唤醒后继节点（<code>unpark</code>）。</li>
+<li><strong>独占模式</strong>：ReentrantLock（state 表示重入次数）。<strong>共享模式</strong>：Semaphore（state 是许可数）、CountDownLatch（state 是计数）、ReentrantReadWriteLock（高 16 位读锁、低 16 位写锁）。</li>
+<li><strong>Condition</strong>：每个 Condition 一个单向等待队列，<code>await</code> 释放锁进入条件队列，<code>signal</code> 转移到同步队列。</li>
+<li><strong>追问：公平锁和非公平锁实现区别？</strong> 非公平锁 <code>lock()</code> 一上来先 CAS 抢一次（插队），失败再入队；公平锁先检查队列里有没有排队的（<code>hasQueuedPredecessors</code>）。非公平吞吐更高（减少线程切换），但可能饥饿。</li>
+<li><strong>追问：为什么用双向队列？</strong> 取消节点时需要找前驱；唤醒时从尾部往前找有效节点（因为入队时 <code>prev</code> 先设置、<code>next</code> 后设置，从后往前遍历才可靠）。</li>
+</ul>
+<h3 id="q6">6. ReentrantLock 和 synchronized 怎么选？</h3>
+<p><strong>主问：</strong> ReentrantLock 和 synchronized 怎么选？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>synchronized</th>
+<th>ReentrantLock</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>实现</td>
+<td>JVM</td>
+<td>AQS（Java 代码）</td>
+</tr>
+<tr>
+<td>释放</td>
+<td>自动</td>
+<td>必须 finally 里 unlock</td>
+</tr>
+<tr>
+<td>可中断</td>
+<td>不可</td>
+<td><code>lockInterruptibly</code></td>
+</tr>
+<tr>
+<td>超时</td>
+<td>不支持</td>
+<td><code>tryLock(timeout)</code></td>
+</tr>
+<tr>
+<td>公平</td>
+<td>非公平</td>
+<td>可选</td>
+</tr>
+<tr>
+<td>条件</td>
+<td>一个 wait/notify</td>
+<td>多个 Condition</td>
+</tr>
+<tr>
+<td>虚拟线程</td>
+<td>JDK 21~23 会 pin 住载体线程</td>
+<td>不会</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>简单场景用 synchronized；需要超时、可中断、多条件、虚拟线程时用 ReentrantLock。</li>
+</ul>
+<h3 id="q7">7. 读写锁、StampedLock？</h3>
+<p><strong>主问：</strong> 读写锁、StampedLock？</p>
+<ul>
+<li><code>ReentrantReadWriteLock</code>：读读共享、读写互斥、写写互斥；支持写锁降级为读锁，不支持读锁升级（会死锁）。读多写少时可能导致写线程饥饿。</li>
+<li><code>StampedLock</code>：乐观读（<code>tryOptimisticRead</code> 不加锁，读完 <code>validate(stamp)</code> 校验期间是否有写，失败再升级为悲观读），读性能更高；不可重入、不支持 Condition。</li>
+</ul>
+<h3 id="q8">8. CAS 和 ABA 问题？</h3>
+<p><strong>主问：</strong> CAS 和 ABA 问题？</p>
+<ul>
+<li>CAS：比较内存值和预期值，相等才更新，CPU 指令 <code>cmpxchg</code> 保证原子。Java 用 <code>Unsafe</code> / <code>VarHandle</code>。</li>
+<li>问题：<strong>ABA</strong>（值从 A 变 B 又变 A，CAS 认为没变）→ <code>AtomicStampedReference</code> 加版本号；<strong>自旋开销</strong>（竞争激烈时一直失败重试）→ <code>LongAdder</code> 分散热点；只能保证一个变量原子。</li>
+<li><strong>追问：LongAdder 为什么比 AtomicLong 快？</strong> AtomicLong 所有线程 CAS 同一个值；LongAdder 有 base + Cell 数组，竞争时不同线程 CAS 不同 Cell，<code>sum()</code> 时累加。代价是 sum 不是精确快照，适合统计计数。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、线程池</h2>
+<h3 id="q9">9. ThreadPoolExecutor 七个参数和执行流程？（必问）</h3>
+<p><strong>主问：</strong> ThreadPoolExecutor 七个参数和执行流程？（必问）
+参数：<code>corePoolSize</code>、<code>maximumPoolSize</code>、<code>keepAliveTime</code>、<code>unit</code>、<code>workQueue</code>、<code>threadFactory</code>、<code>handler</code>。</p>
+<p><strong>流程</strong>：</p>
+<ol>
+<li>线程数 &lt; core：新建核心线程执行。</li>
+<li>否则放入队列。</li>
+<li>队列满了且线程数 &lt; max：新建非核心线程。</li>
+<li>线程数达到 max 且队列满：执行拒绝策略。</li>
+</ol>
+<p><strong>拒绝策略</strong>：AbortPolicy（抛异常，默认）、CallerRunsPolicy（调用者线程执行，天然背压）、DiscardPolicy（丢弃）、DiscardOldestPolicy（丢弃最老的）。</p>
+<ul>
+<li><strong>追问：为什么先放队列而不是先扩到最大线程？</strong> 线程创建和切换成本高，优先复用核心线程，队列做缓冲。Tomcat 的线程池反过来：先扩线程再入队（IO 密集，要尽快响应）。</li>
+<li><strong>追问：为什么阿里规约禁止用 Executors 创建？</strong> <code>newFixedThreadPool</code> / <code>newSingleThreadExecutor</code> 用无界 <code>LinkedBlockingQueue</code>，任务堆积会 OOM；<code>newCachedThreadPool</code> 最大线程数是 <code>Integer.MAX_VALUE</code>，会创建大量线程。</li>
+<li><strong>追问：核心线程数怎么设？</strong> CPU 密集：CPU 核数 + 1；IO 密集：核数 × (1 + 等待时间/计算时间)，经验值 2N。最终靠压测，并做成可动态调整（<code>setCorePoolSize</code> 可以运行时修改）。</li>
+<li><strong>追问：线程池里的线程抛异常会怎样？</strong> <code>execute</code> 提交的任务异常会打印并导致该线程终止，线程池补一个新线程；<code>submit</code> 提交的异常被封装在 Future 里，不调 <code>get()</code> 就看不到（异常被&quot;吞掉&quot;）。</li>
+<li><strong>追问：怎么优雅关闭？</strong> <code>shutdown()</code>（不接新任务，执行完队列）→ <code>awaitTermination</code> → 超时再 <code>shutdownNow()</code>（中断正在执行的线程，返回未执行任务）。</li>
+</ul>
+<h3 id="q10">10. 阻塞队列有哪些？</h3>
+<p><strong>主问：</strong> 阻塞队列有哪些？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>队列</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ArrayBlockingQueue</td>
+<td>有界数组，一把锁</td>
+</tr>
+<tr>
+<td>LinkedBlockingQueue</td>
+<td>默认无界（容量 Integer.MAX_VALUE），两把锁（读写分离）</td>
+</tr>
+<tr>
+<td>SynchronousQueue</td>
+<td>不存储，必须一对一交付（CachedThreadPool）</td>
+</tr>
+<tr>
+<td>PriorityBlockingQueue</td>
+<td>优先级无界</td>
+</tr>
+<tr>
+<td>DelayQueue</td>
+<td>延迟到期才能取（定时任务）</td>
+</tr>
+<tr>
+<td>LinkedTransferQueue</td>
+<td>生产者可以等待消费者接收</td>
+</tr>
+</tbody></table></div>
+<h3 id="q11">11. ThreadLocal 原理？</h3>
+<p><strong>主问：</strong> ThreadLocal 原理？</p>
+<ul>
+<li>每个 Thread 有 <code>ThreadLocalMap</code>，key 是 ThreadLocal（弱引用），value 是值（强引用）。开放地址法解决哈希冲突。</li>
+<li><strong>内存泄漏</strong>：ThreadLocal 外部引用没了 → key 被回收变 null → value 还被线程引用；线程池线程长期存活就一直泄漏。用完 <code>remove()</code>。</li>
+<li><strong>追问：子线程怎么拿到父线程的值？</strong> <code>InheritableThreadLocal</code> 在创建子线程时复制；但线程池线程是复用的，复制只在创建时发生，所以用阿里 <code>TransmittableThreadLocal</code>（提交任务时捕获、执行时回放）。</li>
+<li><strong>追问：虚拟线程适合 ThreadLocal 吗？</strong> 虚拟线程可能有百万个，每个一份 ThreadLocal 占内存大。JDK 21 预览 <code>ScopedValue</code>（不可变、有作用域）替代。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、并发容器与工具</h2>
+<h3 id="q12">12. ConcurrentHashMap 原理？（必问）</h3>
+<p><strong>主问：</strong> ConcurrentHashMap 原理？（必问）</p>
+<ul>
+<li><strong>JDK 7</strong>：Segment 分段锁（继承 ReentrantLock），默认 16 段，并发度固定。</li>
+<li><strong>JDK 8</strong>：数组 + 链表 / 红黑树，<strong>CAS + synchronized 锁桶头节点</strong>。<ul>
+<li>put：桶为空 CAS 放入；桶头是 <code>MOVED</code>（-1）说明在扩容，当前线程协助扩容；否则 synchronized 锁头节点插入。链表长度 ≥ 8 且数组长度 ≥ 64 转红黑树。</li>
+<li>get：不加锁，Node 的 <code>val</code> 和 <code>next</code> 是 volatile。</li>
+<li>size：<code>baseCount</code> + <code>CounterCell[]</code>（和 LongAdder 一样）。</li>
+<li>扩容：多线程协助迁移，每个线程领一段桶（<code>transferIndex</code>），迁移完的桶放 ForwardingNode。</li>
+</ul>
+</li>
+<li><strong>追问：为什么 key 和 value 不能为 null？</strong> 并发下 <code>get</code> 返回 null 无法区分&quot;不存在&quot;还是&quot;值为 null&quot;（HashMap 可以用 containsKey 再判断，但并发下两步之间可能变化）。</li>
+<li><strong>追问：<code>size()</code> 准确吗？</strong> 不保证强一致，是某一时刻的估计值。</li>
+<li><strong>追问：复合操作安全吗？</strong> <code>if (!map.containsKey(k)) map.put(k, v)</code> 不安全，用 <code>putIfAbsent</code>、<code>computeIfAbsent</code>、<code>merge</code>。注意 <code>computeIfAbsent</code> 的函数里不能再修改同一个 map（JDK 8 有死循环 bug）。</li>
+</ul>
+<h3 id="q13">13. HashMap 线程不安全的表现？</h3>
+<p><strong>主问：</strong> HashMap 线程不安全的表现？
+JDK 7 头插法并发扩容可能形成环形链表导致 get 死循环（CPU 100%）；JDK 8 改尾插法解决了死循环，但仍会数据覆盖丢失、size 不准。</p>
+<h3 id="q14">14. CountDownLatch、CyclicBarrier、Semaphore？</h3>
+<p><strong>主问：</strong> CountDownLatch、CyclicBarrier、Semaphore？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>工具</th>
+<th>作用</th>
+<th>可复用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CountDownLatch</td>
+<td>一个或多个线程等其他 N 个任务完成</td>
+<td>否</td>
+</tr>
+<tr>
+<td>CyclicBarrier</td>
+<td>N 个线程互相等待到齐后一起继续，可带回调</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Semaphore</td>
+<td>控制同时访问资源的数量（限流、连接池）</td>
+<td>是</td>
+</tr>
+<tr>
+<td>Phaser</td>
+<td>多阶段、动态增减参与者</td>
+<td>是</td>
+</tr>
+</tbody></table></div>
+<h3 id="q15">15. CompletableFuture？</h3>
+<p><strong>主问：</strong> CompletableFuture？</p>
+<ul>
+<li>异步编排：<code>supplyAsync</code>、<code>thenApply</code>（转换）、<code>thenCompose</code>（扁平化依赖）、<code>thenCombine</code>（两个合并）、<code>allOf</code> / <code>anyOf</code>、<code>exceptionally</code> / <code>handle</code>（异常）、<code>orTimeout</code> / <code>completeOnTimeout</code>（JDK 9）。</li>
+<li><strong>追问：默认用什么线程池？</strong> <code>ForkJoinPool.commonPool()</code>（核数 - 1 个线程），IO 任务会把公共池占满，影响其他用到公共池的代码（parallelStream），所以必须传自定义线程池。</li>
+<li><strong>追问：<code>thenApply</code> 和 <code>thenApplyAsync</code>？</strong> 不带 Async 时，如果前一阶段已完成，就在当前调用线程执行；否则在完成前一阶段的线程执行。带 Async 提交到线程池。</li>
+</ul>
+<h3 id="q16">16. 虚拟线程（JDK 21）？</h3>
+<p><strong>主问：</strong> 虚拟线程（JDK 21）？</p>
+<ul>
+<li>由 JVM 调度的轻量线程，挂载在少量平台线程（载体线程，ForkJoinPool）上；遇到阻塞 IO 时卸载，载体线程去跑其他虚拟线程。可以创建百万个。</li>
+<li>适合 IO 密集的&quot;一个请求一个线程&quot;模型（不用写响应式代码）；不适合 CPU 密集。</li>
+<li><strong>注意</strong>：不要池化虚拟线程（用 <code>Executors.newVirtualThreadPerTaskExecutor()</code>）；synchronized 内阻塞会 pinning（JDK 24 解决）；用 Semaphore 控制对下游的并发（以前靠线程池大小限流，现在没了）。</li>
+<li>Spring Boot 3.2+：<code>spring.threads.virtual.enabled=true</code>。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、实验环境：docker-compose 压测并发问题</h2>
+<pre><code class="language-yaml"># docker-compose.yml：应用 + Redis + MySQL + JMeter 压测（非 GUI 模式）
+services:
+  app:
+    image: eclipse-temurin:21-jdk
+    working_dir: /app
+    volumes: [&quot;./target/concurrency-lab.jar:/app/app.jar&quot;]
+    command: java -XX:+UseG1GC -Xmx512m -jar app.jar
+    ports: [&quot;8080:8080&quot;]
+    deploy: { resources: { limits: { cpus: &quot;2&quot;, memory: 1g } } }
+  mysql:
+    image: mysql:8.0
+    environment: { MYSQL_ROOT_PASSWORD: root123, MYSQL_DATABASE: demo }
+    ports: [&quot;3306:3306&quot;]
+  redis:
+    image: redis:7.2
+    ports: [&quot;6379:6379&quot;]
+  jmeter:
+    image: justb4/jmeter:5.6.3
+    volumes: [&quot;./jmeter:/jmeter&quot;]
+    command: -n -t /jmeter/test.jmx -l /jmeter/result.jtl -e -o /jmeter/report
+    depends_on: [app]
+    profiles: [&quot;bench&quot;]          # docker compose --profile bench up jmeter
+</code></pre>
+<blockquote>
+<p>用来复现：线程不安全计数丢失、线程池打满拒绝、超卖。限制容器 CPU 为 2 核时，<code>Runtime.availableProcessors()</code> 返回 2，可以观察线程池参数的影响。</p>
+</blockquote>
+<hr>
+<h2 id="sec-6">六、场景设计题</h2>
+<h3 id="场景1-接口聚合查询优化">场景1：接口聚合查询优化（商品详情页并行调用 5 个服务）</h3>
+<ul>
+<li>串行 5 × 100ms = 500ms；用 CompletableFuture + 自定义线程池并行，总耗时接近最慢的那个。</li>
+<li>每个子调用设超时和降级（<code>completeOnTimeout</code> 返回默认值），一个失败不影响整体。</li>
+<li><strong>追问：线程池怎么隔离？</strong> 核心依赖和非核心依赖不同线程池，非核心池满了直接降级。</li>
+<li><strong>追问：ThreadLocal（用户信息、traceId）怎么传？</strong> TaskDecorator 或 TTL。</li>
+</ul>
+<h3 id="场景2-线程池参数动态调整-监控">场景2：线程池参数动态调整 + 监控</h3>
+<ul>
+<li>参数放配置中心，监听变更调用 <code>setCorePoolSize</code> / <code>setMaximumPoolSize</code>；队列容量 <code>LinkedBlockingQueue</code> 是 final 不能改，需要自定义可调整容量的队列（美团动态线程池方案）。</li>
+<li>监控：活跃线程数、队列长度、拒绝次数、任务耗时；队列使用率超过 80% 告警。</li>
+<li><strong>追问：先改 core 还是先改 max？</strong> 调大时先调 max 再调 core；调小时先调 core 再调 max，否则 <code>core &gt; max</code> 抛 IllegalArgumentException。</li>
+</ul>
+<h3 id="场景3-批量任务并行处理">场景3：批量任务并行处理（100 万条数据处理并汇总）</h3>
+<ul>
+<li>分片（每 1000 条一批）提交到线程池，CountDownLatch 或 <code>CompletableFuture.allOf</code> 等待；结果用 ConcurrentHashMap / LongAdder 汇总。</li>
+<li>有界队列 + CallerRunsPolicy 背压，防止一次提交 1000 批导致内存暴涨。</li>
+<li><strong>追问：某一批失败？</strong> 记录失败批次重试，不影响其他批；整体做断点续跑（记录已完成的批次号）。</li>
+</ul>
+<h3 id="场景4-生产者消费者">场景4：生产者消费者</h3>
+<ul>
+<li>BlockingQueue 实现（<code>put</code> / <code>take</code>）；或 <code>wait/notify</code>（必须用 while 判断条件，防止虚假唤醒）；或 Condition 双条件（notFull、notEmpty）。</li>
+</ul>
+<h3 id="场景5-多线程交替打印">场景5：多线程交替打印（ABC 循环 / 奇偶）</h3>
+<ul>
+<li>经典手写题：ReentrantLock + 3 个 Condition，或 Semaphore 依次传递许可。（代码见第七部分）</li>
+</ul>
+<h3 id="场景6-本地缓存防击穿">场景6：本地缓存防击穿（同一个 key 只加载一次）</h3>
+<ul>
+<li><code>ConcurrentHashMap&lt;String, CompletableFuture&lt;V&gt;&gt;</code>，<code>computeIfAbsent</code> 放入 Future，多个线程拿到同一个 Future 等待结果（single-flight）。Caffeine 的 <code>LoadingCache</code> 已内置。</li>
+</ul>
+<h3 id="场景7-限制对下游的并发">场景7：限制对下游的并发（下游只能承受 50 并发）</h3>
+<ul>
+<li>Semaphore(50)，<code>tryAcquire(timeout)</code> 拿不到就降级；虚拟线程时代尤其重要。</li>
+</ul>
+<h3 id="场景8-定时任务">场景8：定时任务</h3>
+<ul>
+<li><code>ScheduledThreadPoolExecutor</code>（DelayedWorkQueue 小顶堆）；<code>scheduleAtFixedRate</code> 任务抛异常会导致后续不再执行，必须 try-catch。</li>
+<li>分布式环境多实例重复执行：分布式锁、或 XXL-JOB / ElasticJob。</li>
+<li><strong>追问：时间轮？</strong> Netty <code>HashedWheelTimer</code>、Kafka 分层时间轮：大量定时任务时插入删除 O(1)，比堆的 O(logN) 好。</li>
+</ul>
+<hr>
+<h2 id="sec-7">七、Java 实现</h2>
+<h3 id="s7-1">7.1 生产级线程池（命名、有界、拒绝、监控、优雅关闭）</h3>
+<pre><code class="language-java">@Configuration
+public class ExecutorConfig {
+
+    @Bean(destroyMethod = &quot;shutdown&quot;)
+    public ThreadPoolExecutor ioExecutor(MeterRegistry registry) {
+        int cpu = Runtime.getRuntime().availableProcessors();
+        ThreadPoolExecutor ex = new ThreadPoolExecutor(
+                cpu * 2, cpu * 4, 60, TimeUnit.SECONDS,
+                new ArrayBlockingQueue&lt;&gt;(2000),
+                new ThreadFactory() {
+                    private final AtomicInteger n = new AtomicInteger();
+                    public Thread newThread(Runnable r) {
+                        Thread t = new Thread(r, &quot;io-pool-&quot; + n.incrementAndGet());
+                        t.setUncaughtExceptionHandler((th, e) -&gt;
+                                LoggerFactory.getLogger(&quot;io-pool&quot;).error(&quot;uncaught in {}&quot;, th.getName(), e));
+                        return t;
+                    }
+                },
+                (r, executor) -&gt; {
+                    Metrics.counter(&quot;pool.rejected&quot;, &quot;pool&quot;, &quot;io&quot;).increment();
+                    new ThreadPoolExecutor.CallerRunsPolicy().rejectedExecution(r, executor);   // 背压
+                });
+        ex.allowCoreThreadTimeOut(false);
+        ex.prestartAllCoreThreads();                         // 预热核心线程
+        // Micrometer 自动暴露 active、queued、completed 等指标
+        ExecutorServiceMetrics.monitor(registry, ex, &quot;io-pool&quot;);
+        return ex;
+    }
+}
+</code></pre>
+<h3 id="s7-2">7.2 CompletableFuture 并行聚合 + 超时降级</h3>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class ItemDetailService {
+
+    private final ThreadPoolExecutor ioExecutor;
+    private final ItemClient item;
+    private final PriceClient price;
+    private final StockClient stock;
+    private final CommentClient comment;
+
+    public ItemDetail detail(long id) {
+        var itemF = CompletableFuture.supplyAsync(() -&gt; item.get(id), ioExecutor)
+                .orTimeout(300, TimeUnit.MILLISECONDS);                  // 核心数据：超时就失败
+        var priceF = CompletableFuture.supplyAsync(() -&gt; price.get(id), ioExecutor)
+                .completeOnTimeout(Price.UNKNOWN, 200, TimeUnit.MILLISECONDS)
+                .exceptionally(e -&gt; Price.UNKNOWN);                     // 降级
+        var stockF = CompletableFuture.supplyAsync(() -&gt; stock.get(id), ioExecutor)
+                .completeOnTimeout(-1, 200, TimeUnit.MILLISECONDS)
+                .exceptionally(e -&gt; -1);
+        var commentF = CompletableFuture.supplyAsync(() -&gt; comment.top(id, 3), ioExecutor)
+                .completeOnTimeout(List.of(), 200, TimeUnit.MILLISECONDS)
+                .exceptionally(e -&gt; List.of());
+
+        try {
+            CompletableFuture.allOf(itemF, priceF, stockF, commentF).join();
+        } catch (CompletionException e) {
+            throw new BizException(503, &quot;商品信息加载失败&quot;);             // 核心数据失败才整体失败
+        }
+        return new ItemDetail(itemF.join(), priceF.join(), stockF.join(), commentF.join());
+    }
+}
+</code></pre>
+<h3 id="s7-3">7.3 Single-flight：同一个 key 并发只加载一次</h3>
+<pre><code class="language-java">public class SingleFlightCache&lt;K, V&gt; {
+    private final ConcurrentHashMap&lt;K, V&gt; cache = new ConcurrentHashMap&lt;&gt;();
+    private final ConcurrentHashMap&lt;K, CompletableFuture&lt;V&gt;&gt; inflight = new ConcurrentHashMap&lt;&gt;();
+
+    public V get(K key, Function&lt;K, V&gt; loader) {
+        V v = cache.get(key);
+        if (v != null) return v;
+        CompletableFuture&lt;V&gt; f = inflight.computeIfAbsent(key, k -&gt;
+                CompletableFuture.supplyAsync(() -&gt; {
+                    V loaded = loader.apply(k);           // 只有一个线程真正查数据库
+                    cache.put(k, loaded);
+                    return loaded;
+                }).whenComplete((r, e) -&gt; inflight.remove(k)));
+        return f.join();                                  // 其他线程等同一个结果
+    }
+}
+</code></pre>
+<h3 id="s7-4">7.4 三个线程交替打印 ABC（ReentrantLock + Condition）</h3>
+<pre><code class="language-java">public class PrintABC {
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition[] conds = { lock.newCondition(), lock.newCondition(), lock.newCondition() };
+    private int turn = 0;
+
+    private void run(int me, char ch, int times) {
+        for (int i = 0; i &lt; times; i++) {
+            lock.lock();
+            try {
+                while (turn != me) conds[me].await();     // while 防虚假唤醒
+                System.out.print(ch);
+                turn = (me + 1) % 3;
+                conds[turn].signal();                      // 精准唤醒下一个
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        PrintABC p = new PrintABC();
+        new Thread(() -&gt; p.run(0, &#39;A&#39;, 10)).start();
+        new Thread(() -&gt; p.run(1, &#39;B&#39;, 10)).start();
+        new Thread(() -&gt; p.run(2, &#39;C&#39;, 10)).start();
+    }
+}
+</code></pre>
+<p><strong>Semaphore 版</strong></p>
+<pre><code class="language-java">Semaphore a = new Semaphore(1), b = new Semaphore(0), c = new Semaphore(0);
+Runnable pa = () -&gt; { for (int i = 0; i &lt; 10; i++) { a.acquireUninterruptibly(); System.out.print(&#39;A&#39;); b.release(); } };
+Runnable pb = () -&gt; { for (int i = 0; i &lt; 10; i++) { b.acquireUninterruptibly(); System.out.print(&#39;B&#39;); c.release(); } };
+Runnable pc = () -&gt; { for (int i = 0; i &lt; 10; i++) { c.acquireUninterruptibly(); System.out.print(&#39;C&#39;); a.release(); } };
+</code></pre>
+<h3 id="s7-5">7.5 手写阻塞队列（wait/notify）</h3>
+<pre><code class="language-java">public class MyBlockingQueue&lt;T&gt; {
+    private final Object[] items;
+    private int head, tail, count;
+
+    public MyBlockingQueue(int cap) { items = new Object[cap]; }
+
+    public synchronized void put(T t) throws InterruptedException {
+        while (count == items.length) wait();     // 必须 while：被唤醒后条件可能又不满足
+        items[tail] = t;
+        tail = (tail + 1) % items.length;
+        count++;
+        notifyAll();                               // 用 notifyAll：notify 可能唤醒同类导致&quot;假死&quot;
+    }
+
+    @SuppressWarnings(&quot;unchecked&quot;)
+    public synchronized T take() throws InterruptedException {
+        while (count == 0) wait();
+        T t = (T) items[head];
+        items[head] = null;
+        head = (head + 1) % items.length;
+        count--;
+        notifyAll();
+        return t;
+    }
+}
+</code></pre>
+<h3 id="s7-6">7.6 批量并行处理 + 背压 + 汇总</h3>
+<pre><code class="language-java">public BatchResult processAll(List&lt;Long&gt; ids, Function&lt;List&lt;Long&gt;, Integer&gt; worker) {
+    ThreadPoolExecutor pool = new ThreadPoolExecutor(8, 8, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue&lt;&gt;(16), new ThreadPoolExecutor.CallerRunsPolicy());
+    LongAdder ok = new LongAdder();
+    Queue&lt;Integer&gt; failedBatches = new ConcurrentLinkedQueue&lt;&gt;();
+    List&lt;List&lt;Long&gt;&gt; batches = partition(ids, 1000);
+    CountDownLatch latch = new CountDownLatch(batches.size());
+
+    for (int i = 0; i &lt; batches.size(); i++) {
+        final int idx = i;
+        final List&lt;Long&gt; batch = batches.get(i);
+        pool.execute(() -&gt; {
+            try {
+                ok.add(worker.apply(batch));
+            } catch (Exception e) {
+                failedBatches.add(idx);            // 记录失败批次，之后重试
+            } finally {
+                latch.countDown();                 // finally 里 countDown，避免异常时永远等待
+            }
+        });
+    }
+    try {
+        if (!latch.await(10, TimeUnit.MINUTES)) throw new IllegalStateException(&quot;timeout&quot;);
+    } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+    } finally {
+        pool.shutdown();
+    }
+    return new BatchResult(ok.sum(), List.copyOf(failedBatches));
+}
+
+static &lt;T&gt; List&lt;List&lt;T&gt;&gt; partition(List&lt;T&gt; list, int size) {
+    List&lt;List&lt;T&gt;&gt; r = new ArrayList&lt;&gt;();
+    for (int i = 0; i &lt; list.size(); i += size) r.add(list.subList(i, Math.min(i + size, list.size())));
+    return r;
+}
+</code></pre>
+<h3 id="s7-7">7.7 虚拟线程 + Semaphore 限制下游并发</h3>
+<pre><code class="language-java">public List&lt;String&gt; fetchAll(List&lt;String&gt; urls) throws Exception {
+    Semaphore limit = new Semaphore(50);                          // 下游最多 50 并发
+    HttpClient http = HttpClient.newHttpClient();
+    try (var ex = Executors.newVirtualThreadPerTaskExecutor()) { // 每个任务一个虚拟线程，不要池化
+        List&lt;Future&lt;String&gt;&gt; fs = urls.stream().map(u -&gt; ex.submit(() -&gt; {
+            limit.acquire();
+            try {
+                return http.send(HttpRequest.newBuilder(URI.create(u)).build(),
+                        HttpResponse.BodyHandlers.ofString()).body();
+            } finally {
+                limit.release();
+            }
+        })).toList();
+        List&lt;String&gt; r = new ArrayList&lt;&gt;();
+        for (Future&lt;String&gt; f : fs) r.add(f.get());
+        return r;
+    }   // close() 等待所有任务完成
+}
+</code></pre>
+<h3 id="s7-8">7.8 线程不安全复现（面试讲给面试官听）</h3>
+<pre><code class="language-java">// 1. 计数丢失：结果通常小于 200000
+int[] c = {0};
+Thread t1 = new Thread(() -&gt; { for (int i = 0; i &lt; 100000; i++) c[0]++; });
+Thread t2 = new Thread(() -&gt; { for (int i = 0; i &lt; 100000; i++) c[0]++; });
+t1.start(); t2.start(); t1.join(); t2.join();
+System.out.println(c[0]);   // 修复：AtomicInteger / LongAdder / synchronized
+
+// 2. 可见性：不加 volatile 时，子线程可能永远不退出（JIT 把读提到循环外）
+static boolean running = true;
+new Thread(() -&gt; { while (running) {} System.out.println(&quot;stop&quot;); }).start();
+Thread.sleep(1000);
+running = false;
+</code></pre>
+<h3 id="s7-9">7.9 代码亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>代码点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>有界队列 + CallerRunsPolicy</td>
+<td>防 OOM + 背压</td>
+</tr>
+<tr>
+<td>线程命名 + UncaughtExceptionHandler + 监控</td>
+<td>可观测性</td>
+</tr>
+<tr>
+<td><code>orTimeout</code> / <code>completeOnTimeout</code></td>
+<td>核心和非核心依赖分开降级</td>
+</tr>
+<tr>
+<td>single-flight</td>
+<td><code>computeIfAbsent</code> + Future 防击穿</td>
+</tr>
+<tr>
+<td>Condition 精准唤醒、while 防虚假唤醒</td>
+<td>AQS 条件队列</td>
+</tr>
+<tr>
+<td>finally 里 countDown</td>
+<td>异常不会导致永久等待</td>
+</tr>
+<tr>
+<td>虚拟线程 + Semaphore</td>
+<td>虚拟线程不池化，用信号量限流</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-8">八、答题模板</h2>
+<ol>
+<li><strong>JMM</strong>：三大特性、happens-before、volatile。</li>
+<li><strong>锁</strong>：synchronized 升级、AQS、公平和非公平、CAS。</li>
+<li><strong>线程池</strong>：参数、流程、拒绝策略、参数怎么定、异常和关闭。</li>
+<li><strong>容器</strong>：ConcurrentHashMap 7 和 8、复合操作。</li>
+<li><strong>工具和新特性</strong>：CountDownLatch 等、CompletableFuture、虚拟线程。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

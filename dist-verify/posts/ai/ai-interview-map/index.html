@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/ai" data-discover="true">ai</a></p><h1>AI 工程师面试官地图：总览、组卷与定级</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>面向<strong>面试官</strong>。AI 工程岗位重点考<strong>把模型可靠地接进业务</strong>，不考训练算法。最有区分度的是：<strong>评测意识、幻觉治理、成本与延迟、安全。</strong></p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>画像</th>
+<th>定级信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>会调 API、写 Prompt、做过 Demo</td>
+<td>懂 token、temperature、基础 RAG</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>做过上线的 RAG 或 Agent</td>
+<td>讲得清检索质量、切块、重排、工具调用的坑</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>负责 AI 平台或核心 AI 产品</td>
+<td>评测体系、成本模型、安全合规、推理部署</td>
+</tr>
+</tbody></table></div>
+<h2 id="60-分钟组卷">60 分钟组卷</h2>
+<ol>
+<li><strong>开场 10 分钟</strong>：用一次真实请求，把 LLM → Embedding → 检索 → Tool → Agent 串起来讲</li>
+<li><strong>RAG 20 分钟</strong>：全链路、幻觉、怎么证明效果变好了</li>
+<li><strong>Agent / MCP 15 分钟</strong>：工具调用原理、循环防护、写操作安全</li>
+<li><strong>工程 10 分钟</strong>：成本延迟优化、高并发接口，或推理部署</li>
+<li><strong>收尾 5 分钟</strong></li>
+</ol>
+<h2 id="模块-级别">模块 × 级别</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模块</th>
+<th>初级</th>
+<th>中级</th>
+<th>高级</th>
+<th>答案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>模型基础</td>
+<td>Token、上下文、采样参数</td>
+<td>注意力直觉</td>
+<td>—</td>
+<td><a href="/posts/ai/ai-engineer-tiered-interview/#sec-1">AI 分级题 · 一</a></td>
+</tr>
+<tr>
+<td>Prompt</td>
+<td>写一个生产 Prompt</td>
+<td>结构化输出、注入防护</td>
+<td>—</td>
+<td><a href="/posts/ai/ai-engineer-tiered-interview/#sec-2">AI 分级题 · 二</a></td>
+</tr>
+<tr>
+<td>向量与检索</td>
+<td>余弦相似度</td>
+<td>ANN 选型、相似不等于相关</td>
+<td>—</td>
+<td><a href="/posts/ai/java-ai-engineering-interview/#sec-2">Java 转 AI · 二</a></td>
+</tr>
+<tr>
+<td>RAG</td>
+<td>基本链路</td>
+<td>切块、混合检索、RRF、重排、知识同步</td>
+<td>评测与持续监控</td>
+<td><a href="/posts/ai/java-ai-engineering-interview/#sec-3">Java 转 AI · 三</a></td>
+</tr>
+<tr>
+<td>Tool / Skills / MCP</td>
+<td>模型是否自己调接口</td>
+<td>工具集收敛、MCP 原语</td>
+<td>MCP 生产安全</td>
+<td><a href="/posts/ai/java-ai-engineering-interview/#sec-4">Java 转 AI · 四</a></td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>基本循环</td>
+<td>生产级 ReAct 防护</td>
+<td>多 Agent 编排与治理</td>
+<td><a href="/posts/ai/java-ai-engineering-interview/#sec-5">Java 转 AI · 五</a></td>
+</tr>
+<tr>
+<td>工程化</td>
+<td>—</td>
+<td>成本与延迟</td>
+<td>高并发 AI 接口、推理部署</td>
+<td><a href="/posts/ai/ai-engineer-tiered-interview/#sec-3">AI 分级题 · 三、四</a></td>
+</tr>
+<tr>
+<td>训练取舍</td>
+<td>—</td>
+<td>微调和 RAG 怎么选、LoRA</td>
+<td>小模型落地场景</td>
+<td><a href="/posts/ai/ai-engineer-tiered-interview/">AI 分级题</a> · <a href="/posts/ai/small-model-finetune-scenarios/">小模型场景</a></td>
+</tr>
+<tr>
+<td>安全合规</td>
+<td>—</td>
+<td>输出过滤</td>
+<td>面向客户的 AI 安全体系</td>
+<td><a href="/posts/ai/ai-engineer-tiered-interview/#q13">AI 分级题 · 13</a></td>
+</tr>
+</tbody></table></div>
+<h2 id="高区分度追问">高区分度追问</h2>
+<ol>
+<li>你怎么证明这次改动让 RAG 变好了？用的什么数据集和指标？</li>
+<li>用户问到知识库里没有的内容，系统会怎样？</li>
+<li>一次请求花多少钱、多少毫秒？怎么降一半？</li>
+<li>Agent 调用写接口（下单、退款）之前，你加了哪些防线？</li>
+</ol>
+<h2 id="面经">面经</h2>
+<ul>
+<li><a href="/posts/ai/ai-engineer-mock-interview/">AI 工程师模拟面经（三轮）</a></li>
+<li><a href="/posts/ai/java-ai-engineering-interview/">Java 后端转 AI 工程面试题</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

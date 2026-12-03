@@ -100,7 +100,7 @@ export function extractQuestionsFromHtml(
         postTitle: meta.title,
         ...(meta.category ? { category: meta.category } : {}),
         levels: parseLevels(heading.text),
-        ...(trackOf(meta.category) ? { track: trackOf(meta.category) } : {}),
+        ...(trackOf(meta.category, meta.slug) ? { track: trackOf(meta.category, meta.slug) } : {}),
       });
     });
   }

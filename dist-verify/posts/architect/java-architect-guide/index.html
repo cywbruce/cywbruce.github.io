@@ -1,0 +1,2363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/architect" data-discover="true">architect</a></p><h1>Java 架构师完全教程</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><blockquote>
+<p>面向 3-5 年+ Java 开发者的架构师进阶指南，涵盖技术深度、架构思维、团队协作与商业视角。</p>
+</blockquote>
+<hr>
+<h2 id="第一章-架构师角色认知">第一章 架构师角色认知</h2>
+<h3 id="s1-1">1.1 架构师到底做什么？</h3>
+<p>很多人以为架构师就是&quot;画框图的人&quot;，这是对架构师最大的误解。架构师的核心职责是 <strong>在约束条件下做出最优技术决策</strong>。这些约束包括：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>约束维度</th>
+<th>举例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>业务约束</strong></td>
+<td>功能需求、业务增长预期、合规要求</td>
+</tr>
+<tr>
+<td><strong>技术约束</strong></td>
+<td>团队技术栈能力、现有系统遗留债务</td>
+</tr>
+<tr>
+<td><strong>资源约束</strong></td>
+<td>预算（人/钱/时间）、基础设施</td>
+</tr>
+<tr>
+<td><strong>组织约束</strong></td>
+<td>团队规模、跨团队协作成本、上线时间窗口</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>💡 <strong>关键认知</strong>：架构不是追求&quot;最先进&quot;，而是追求&quot;最合适&quot;。一个在 10 人团队落不了地的微服务架构，还不如一个精心设计的单体。</p>
+</blockquote>
+<h3 id="s1-2">1.2 架构师的能力模型</h3>
+<pre><code>┌─────────────────────────────────────────┐
+│           架构师能力金字塔               │
+├─────────────────────────────────────────┤
+│  ▲  商业思维 (ROI / TCO / 成本效益)     │
+│  │  技术领导力 (RFC / ADR / Tech Radar) │
+│  │  架构设计能力 (模式 / 权衡 / 演进)    │
+│  │  工程实践 (CI/CD / 可观测性 / SRE)   │
+│  ▼  编码功底 (Java 核心 / 框架源码)      │
+└─────────────────────────────────────────┘
+</code></pre>
+<ul>
+<li><strong>编码功底</strong>：不写代码的架构师做不出好架构。你必须理解 JVM 调优、并发模型、框架源码。</li>
+<li><strong>工程实践</strong>：CI/CD 流水线、可观测性三支柱（Metrics / Logging / Tracing）、SRE 文化。</li>
+<li><strong>架构设计能力</strong>：掌握主流架构模式，能做 <strong>Trade-off（权衡）</strong>，能推动架构演进。</li>
+<li><strong>技术领导力</strong>：通过 RFC（Request for Comments）、ADR（Architecture Decision Record）影响技术方向。</li>
+<li><strong>商业思维</strong>：理解 <strong>ROI（投资回报率）</strong>、<strong>TCO（总拥有成本）</strong>，能用业务语言与管理层沟通。</li>
+</ul>
+<h3 id="s1-3">1.3 架构师 vs 高级开发 vs 技术经理</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>高级开发</th>
+<th>架构师</th>
+<th>技术经理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>关注点</strong></td>
+<td>模块/功能实现</td>
+<td>系统整体结构 &amp; 技术方向</td>
+<td>团队管理 &amp; 项目交付</td>
+</tr>
+<tr>
+<td><strong>决策范围</strong></td>
+<td>代码级</td>
+<td>系统/跨系统级</td>
+<td>组织/流程级</td>
+</tr>
+<tr>
+<td><strong>核心输出</strong></td>
+<td>代码、单元测试</td>
+<td>架构文档、技术方案、ADR</td>
+<td>排期、周报、绩效</td>
+</tr>
+<tr>
+<td><strong>沟通对象</strong></td>
+<td>同组开发</td>
+<td>多团队 + 产品 + 管理层</td>
+<td>团队 + 上级</td>
+</tr>
+<tr>
+<td><strong>成功标准</strong></td>
+<td>功能按时交付</td>
+<td>系统满足 NFR（非功能需求）</td>
+<td>团队产出 &amp; 人才培养</td>
+</tr>
+</tbody></table></div>
+<h3 id="s1-4">1.4 架构师的日常工作</h3>
+<ol>
+<li><strong>架构评审（Architecture Review）</strong>：审查关键设计方案，确保符合整体架构原则</li>
+<li><strong>技术选型</strong>：评估新技术/框架的 <strong>POC（Proof of Concept，概念验证）</strong></li>
+<li><strong>技术债务管理</strong>：识别和优先级排序 <strong>Tech Debt（技术债务）</strong></li>
+<li><strong>容量规划（Capacity Planning）</strong>：根据业务增长预测系统容量需求</li>
+<li><strong>故障复盘（Post-Mortem / RCA）</strong>：Root Cause Analysis，建立改进措施</li>
+<li><strong>编写 ADR</strong>：记录关键架构决策的上下文、方案、决策理由</li>
+</ol>
+<hr>
+<h2 id="第二章-架构设计核心原则">第二章 架构设计核心原则</h2>
+<h3 id="s2-1">2.1 SOLID 原则（面向对象设计）</h3>
+<p>SOLID 不仅仅是写代码的原则，在架构层面同样适用：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>原则</th>
+<th>全称</th>
+<th>架构层含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>S</strong></td>
+<td>Single Responsibility（单一职责）</td>
+<td>一个服务只负责一个业务域</td>
+</tr>
+<tr>
+<td><strong>O</strong></td>
+<td>Open-Closed（开闭原则）</td>
+<td>系统通过扩展点演进，而非修改核心逻辑</td>
+</tr>
+<tr>
+<td><strong>L</strong></td>
+<td>Liskov Substitution（里氏替换）</td>
+<td>服务接口的兼容性，新版本向后兼容</td>
+</tr>
+<tr>
+<td><strong>I</strong></td>
+<td>Interface Segregation（接口隔离）</td>
+<td>API 按消费者需求拆分，避免&quot;胖接口&quot;</td>
+</tr>
+<tr>
+<td><strong>D</strong></td>
+<td>Dependency Inversion（依赖倒置）</td>
+<td>上层模块不依赖下层实现，通过接口/事件解耦</td>
+</tr>
+</tbody></table></div>
+<h3 id="s2-2">2.2 CAP 定理与 BASE 理论</h3>
+<p><strong>CAP 定理</strong>：分布式系统最多同时满足两项：</p>
+<ul>
+<li><strong>C（Consistency，一致性）</strong>：所有节点在同一时刻看到相同数据</li>
+<li><strong>A（Availability，可用性）</strong>：每个请求都能收到非错误响应</li>
+<li><strong>P（Partition Tolerance，分区容错）</strong>：网络分区时系统仍能运作</li>
+</ul>
+<blockquote>
+<p>⚠️ 网络分区（P）在分布式中不可避免，所以实际是在 <strong>CP（强一致 + 分区容错）</strong> 和 <strong>AP（高可用 + 分区容错）</strong> 之间取舍。</p>
+</blockquote>
+<p><strong>BASE 理论</strong>——对 CAP 中 AP 的延伸：</p>
+<ul>
+<li><strong>BA（Basically Available）</strong>：基本可用，允许响应时间延长或功能降级</li>
+<li><strong>S（Soft State）</strong>：软状态，允许中间状态存在</li>
+<li><strong>E（Eventually Consistent）</strong>：最终一致性，经过一定时间后数据达到一致</li>
+</ul>
+<h3 id="s2-3">2.3 架构设计原则</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>原则</th>
+<th>英文</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>KISS</strong></td>
+<td>Keep It Simple, Stupid</td>
+<td>简单是终极的复杂——避免过度设计</td>
+</tr>
+<tr>
+<td><strong>YAGNI</strong></td>
+<td>You Aren&#39;t Gonna Need It</td>
+<td>不要为假想的未来需求买单</td>
+</tr>
+<tr>
+<td><strong>DRY</strong></td>
+<td>Don&#39;t Repeat Yourself</td>
+<td>避免重复——但在微服务中要适度，过度 DRY 导致耦合</td>
+</tr>
+<tr>
+<td><strong>关注点分离</strong></td>
+<td>Separation of Concerns（SoC）</td>
+<td>不同关注点（业务/技术/横切）分层处理</td>
+</tr>
+<tr>
+<td><strong>最小惊讶原则</strong></td>
+<td>Principle of Least Astonishment</td>
+<td>系统行为应符合使用者的预期</td>
+</tr>
+<tr>
+<td><strong>演进式架构</strong></td>
+<td>Evolutionary Architecture</td>
+<td>架构不是一步到位，而是迭代演进</td>
+</tr>
+</tbody></table></div>
+<h3 id="s2-4">2.4 架构质量属性（NFR，非功能需求）</h3>
+<p>架构师最核心的工作是确保系统满足 <strong>NFR（Non-Functional Requirements）</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>质量属性</th>
+<th>英文</th>
+<th>度量指标</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>可用性</strong></td>
+<td>Availability</td>
+<td>SLA（如 99.99% = 年停机 52 分钟）</td>
+</tr>
+<tr>
+<td><strong>可扩展性</strong></td>
+<td>Scalability</td>
+<td>水平扩展能力、QPS 上限</td>
+</tr>
+<tr>
+<td><strong>性能</strong></td>
+<td>Performance</td>
+<td>P99 延迟、吞吐量（TPS / QPS）</td>
+</tr>
+<tr>
+<td><strong>可靠性</strong></td>
+<td>Reliability</td>
+<td>MTBF（平均故障间隔）、MTTR（平均恢复时间）</td>
+</tr>
+<tr>
+<td><strong>可维护性</strong></td>
+<td>Maintainability</td>
+<td>代码复杂度、部署频率、变更失败率</td>
+</tr>
+<tr>
+<td><strong>安全性</strong></td>
+<td>Security</td>
+<td>漏洞数、攻击面大小</td>
+</tr>
+<tr>
+<td><strong>可观测性</strong></td>
+<td>Observability</td>
+<td>故障发现时间（TTD）、故障定位时间（TTR）</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>📐 <strong>SLA（Service Level Agreement，服务等级协议）</strong> 的&quot;几个9&quot;：</p>
+<ul>
+<li>99.9% → 年停机 8.76 小时</li>
+<li>99.99% → 年停机 52.56 分钟</li>
+<li>99.999% → 年停机 5.26 分钟</li>
+</ul>
+</blockquote>
+<h3 id="s2-5">2.5 架构决策记录（ADR）</h3>
+<p><strong>ADR（Architecture Decision Record）</strong> 是记录关键架构决策的轻量级文档模板：</p>
+<pre><code class="language-markdown"># ADR-001: 选择 Kafka 作为核心消息队列
+
+## 状态
+已接受 (Accepted)
+
+## 上下文 (Context)
+系统需要支撑日均 5000 万消息，要求高吞吐、消息持久化、支持回溯消费。
+现有 RabbitMQ 在 2000 万/天时已出现积压。
+
+## 决策 (Decision)
+核心消息链路迁移至 Apache Kafka，保留 RabbitMQ 用于延迟消息场景。
+
+## 理由 (Rationale)
+- Kafka 吞吐量可达百万级 TPS，满足增长预期
+- 分区机制天然支持水平扩展
+- 消息持久化 + 消费者组支持回溯消费
+- 团队已有 Kafka 运维经验
+
+## 后果 (Consequences)
+- 需要引入 Kafka 集群运维成本（3 节点起步）
+- 延迟消息场景仍依赖 RabbitMQ，增加运维复杂度
+- 需要培训团队 Kafka 消费者组 Rebalance 调优知识
+</code></pre>
+<hr>
+<h2 id="第三章-高可用架构设计">第三章 高可用架构设计</h2>
+<h3 id="s3-1">3.1 高可用概述</h3>
+<p><strong>高可用（High Availability, HA）</strong> 是指系统在面对各种故障时仍能持续提供服务的能力。衡量指标是 <strong>SLA（Service Level Agreement）</strong> 中的可用性百分比。</p>
+<p>架构师需要回答的核心问题：<strong>如果某个组件挂了，系统还能正常服务吗？</strong></p>
+<h3 id="s3-2">3.2 冗余设计（Redundancy）</h3>
+<p>高可用的第一原则是 <strong>消除单点故障（SPOF, Single Point of Failure）</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层级</th>
+<th>冗余方案</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>应用层</strong></td>
+<td>多实例 + 负载均衡</td>
+<td>Nginx / Gateway / K8s Service</td>
+</tr>
+<tr>
+<td><strong>数据库</strong></td>
+<td>主从复制 / 双主 / 集群</td>
+<td>MySQL 主从、PXC、MGR</td>
+</tr>
+<tr>
+<td><strong>缓存</strong></td>
+<td>Redis Sentinel / Cluster</td>
+<td>自动故障转移</td>
+</tr>
+<tr>
+<td><strong>消息队列</strong></td>
+<td>Kafka 多副本 / RocketMQ 主从</td>
+<td>数据不丢失</td>
+</tr>
+<tr>
+<td><strong>机房</strong></td>
+<td>同城双活 / 异地多活</td>
+<td>容灾级别从高到低</td>
+</tr>
+</tbody></table></div>
+<h3 id="s3-3">3.3 限流（Rate Limiting）</h3>
+<p><strong>限流</strong>的目标是保护系统在突发流量下不被打垮。</p>
+<p>令牌桶算法（Token Bucket）</p>
+<pre><code class="language-java">// Guava RateLimiter 示例
+RateLimiter limiter = RateLimiter.create(100.0); // 每秒 100 个令牌
+
+if (limiter.tryAcquire()) {
+    // 获取令牌成功，处理请求
+    processRequest();
+} else {
+    // 被限流，快速失败
+    return Result.fail(&quot;系统繁忙，请稍后重试&quot;);
+}
+</code></pre>
+<p>漏桶算法（Leaky Bucket）</p>
+<ul>
+<li>请求以任意速率进入桶中</li>
+<li>以固定速率从桶中流出处理</li>
+<li>桶满则丢弃新请求</li>
+<li>特点：<strong>平滑输出</strong>，但无法应对突发流量</li>
+</ul>
+<p>令牌桶 vs 漏桶</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>对比项</th>
+<th>令牌桶</th>
+<th>漏桶</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>突发流量</td>
+<td>✅ 允许一定程度突发</td>
+<td>❌ 严格平滑</td>
+</tr>
+<tr>
+<td>输出速率</td>
+<td>可变</td>
+<td>固定</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>API 限流、秒杀入口</td>
+<td>流量整形、日志输出</td>
+</tr>
+</tbody></table></div>
+<p>滑动窗口计数器</p>
+<p>将时间窗口分成多个小格子，每个格子独立计数，窗口滑动时淘汰过期格子。兼顾精度和性能，是 <strong>Sentinel</strong> 采用的核心限流算法。</p>
+<h3 id="s3-4">3.4 熔断（Circuit Breaker）</h3>
+<p><strong>熔断器模式</strong>借鉴电路保险丝，防止故障级联传播（<strong>Cascading Failure，级联故障</strong>）。</p>
+<pre><code>状态机：CLOSED → OPEN → HALF_OPEN → CLOSED / OPEN
+
+[CLOSED]  ──(失败率 &gt; 阈值)──→  [OPEN]  ──(超时窗口到)──→  [HALF_OPEN]
+    ↑                                                          │
+    └──────────(探测成功)──────────────────────────────────────┘
+                                                               │
+                           [OPEN] ←──(探测失败)────────────────┘
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>状态</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>CLOSED（关闭）</strong></td>
+<td>正常放行请求，统计失败率</td>
+</tr>
+<tr>
+<td><strong>OPEN（打开）</strong></td>
+<td>拒绝所有请求，直接走 Fallback（降级逻辑）</td>
+</tr>
+<tr>
+<td><strong>HALF_OPEN（半开）</strong></td>
+<td>放行少量探测请求，成功则恢复，失败则继续熔断</td>
+</tr>
+</tbody></table></div>
+<p>框架：Sentinel（阿里）/ Resilience4j / Hystrix（Netflix，已停更）</p>
+<h3 id="s3-5">3.5 降级（Degradation / Fallback）</h3>
+<p>当依赖方不可用时，返回 <strong>兜底数据</strong> 保证主链路可用：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>降级策略</th>
+<th>说明</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>返回默认值</strong></td>
+<td>静态兜底</td>
+<td>推荐列表挂了 → 返回热门榜单缓存</td>
+</tr>
+<tr>
+<td><strong>缓存兜底</strong></td>
+<td>读本地/Redis 缓存</td>
+<td>商品详情服务挂了 → 读 Redis 快照</td>
+</tr>
+<tr>
+<td><strong>功能降级</strong></td>
+<td>关闭非核心功能</td>
+<td>大促时关闭评论、推荐、积分等</td>
+</tr>
+<tr>
+<td><strong>写降级</strong></td>
+<td>异步补偿</td>
+<td>日志/埋点写入失败 → 先写本地文件后补</td>
+</tr>
+</tbody></table></div>
+<h3 id="s3-6">3.6 隔离（Isolation）</h3>
+<p>防止一个故障模块拖垮整个系统：</p>
+<ul>
+<li><strong>线程池隔离</strong>：每个依赖方使用独立线程池（Hystrix 默认策略）- 优点：严格隔离</li>
+<li>缺点：线程上下文切换开销</li>
+<li><strong>信号量隔离</strong>：通过计数器限制并发数（Sentinel 默认策略）- 优点：轻量级，无线程切换</li>
+<li>缺点：无法设置超时</li>
+</ul>
+<h3 id="s3-7">3.7 超时与重试</h3>
+<pre><code class="language-java">// 指数退避 + 抖动（Exponential Backoff with Jitter）
+long delay = Math.min(
+    BASE_DELAY * (long) Math.pow(2, retryCount),
+    MAX_DELAY
+);
+delay += ThreadLocalRandom.current().nextLong(0, delay / 2); // 加抖动
+Thread.sleep(delay);
+</code></pre>
+<blockquote>
+<p>⚠️ <strong>重试风暴（Retry Storm）</strong>：如果所有调用方同时重试，会放大下游压力。解决方案：</p>
+<ul>
+<li>加随机抖动（Jitter）</li>
+<li>限制最大重试次数</li>
+<li>重试只在 <strong>可重试错误</strong>（超时、5xx）时触发，<strong>非幂等操作</strong> 不重试</li>
+</ul>
+</blockquote>
+<h3 id="s3-8">3.8 幂等设计（Idempotency）</h3>
+<p><strong>幂等</strong>：同一操作执行一次和执行多次的效果相同。在分布式系统中，网络重试、MQ 重复消费都要求接口幂等。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>原理</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Token 机制</strong></td>
+<td>请求前获取 Token，服务端一次性消费</td>
+<td>表单重复提交</td>
+</tr>
+<tr>
+<td><strong>数据库唯一约束</strong></td>
+<td>UNIQUE KEY 去重</td>
+<td>订单创建、支付</td>
+</tr>
+<tr>
+<td><strong>状态机</strong></td>
+<td>只允许合法的状态流转</td>
+<td>订单状态变更</td>
+</tr>
+<tr>
+<td><strong>Redis SETNX</strong></td>
+<td>幂等 Key 存 Redis，TTL 过期自动清理</td>
+<td>高并发去重</td>
+</tr>
+<tr>
+<td><strong>乐观锁（版本号）</strong></td>
+<td>UPDATE ... SET version=version+1 WHERE version=?</td>
+<td>库存扣减</td>
+</tr>
+</tbody></table></div>
+<h3 id="s3-9">3.9 同城双活与异地多活</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>架构模式</th>
+<th>说明</th>
+<th>RPO</th>
+<th>RTO</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>冷备</strong></td>
+<td>备份数据到异地，手动切换</td>
+<td>小时级</td>
+<td>小时级</td>
+</tr>
+<tr>
+<td><strong>同城双活</strong></td>
+<td>同城两个机房，实时同步</td>
+<td>秒级</td>
+<td>分钟级</td>
+</tr>
+<tr>
+<td><strong>异地多活</strong></td>
+<td>多城市多机房，各自可读写</td>
+<td>秒级</td>
+<td>秒级</td>
+</tr>
+</tbody></table></div>
+<p>名词解释：</p>
+<ul>
+<li><strong>RPO（Recovery Point Objective，恢复点目标）</strong>：最多能丢失多少数据</li>
+<li><strong>RTO（Recovery Time Objective，恢复时间目标）</strong>：系统从故障到恢复需要多长时间</li>
+</ul>
+<p>异地多活的核心挑战：<strong>数据一致性</strong>。通常按用户维度做 <strong>单元化（Unit）</strong> 架构：</p>
+<ul>
+<li>每个用户的数据归属一个 <strong>逻辑单元</strong></li>
+<li>单元内是强一致的</li>
+<li>跨单元是最终一致的</li>
+</ul>
+<hr>
+<h2 id="第四章-高并发架构设计">第四章 高并发架构设计</h2>
+<h3 id="s4-1">4.1 高并发核心指标</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>QPS</strong></td>
+<td>Queries Per Second</td>
+<td>每秒查询数（读）</td>
+</tr>
+<tr>
+<td><strong>TPS</strong></td>
+<td>Transactions Per Second</td>
+<td>每秒事务数（写）</td>
+</tr>
+<tr>
+<td><strong>RT</strong></td>
+<td>Response Time</td>
+<td>响应时间（通常看 P99，即 99% 请求的响应时间）</td>
+</tr>
+<tr>
+<td><strong>并发数</strong></td>
+<td>Concurrency</td>
+<td>同时处理的请求数</td>
+</tr>
+<tr>
+<td><strong>吞吐量</strong></td>
+<td>Throughput</td>
+<td>单位时间处理的请求总量</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>📐 <strong>利特尔法则（Little&#39;s Law）</strong>：并发数 = QPS × 平均 RT 例如：QPS=1000，RT=200ms → 并发数 = 1000 × 0.2 = 200</p>
+</blockquote>
+<h3 id="s4-2">4.2 缓存化（Caching）</h3>
+<p><strong>缓存是高并发的第一利器</strong>。多级缓存架构：</p>
+<pre><code>客户端缓存 → CDN → Nginx 本地缓存 → 网关缓存
+→ 应用 L1 缓存（Caffeine） → L2 缓存（Redis） → 数据库
+</code></pre>
+<p>关键概念：</p>
+<ul>
+<li><strong>Cache Hit Ratio（缓存命中率）</strong>：命中率低于 90% 时需优化</li>
+<li><strong>Cache Aside Pattern</strong>：先查缓存 → 未命中查 DB → 写回缓存</li>
+<li><strong>缓存击穿/穿透/雪崩</strong>：详见前述缓存专题</li>
+</ul>
+<h3 id="s4-3">4.3 异步化（Asynchronous）</h3>
+<p>用 <strong>消息队列（MQ）</strong> 做流量削峰填谷：</p>
+<pre><code>同步链路：下单 → 扣库存 → 生成订单 → 发短信 → 送积分  (串行 800ms)
+异步链路：下单 → 扣库存 → 生成订单 → 发 MQ → 返回成功  (核心 200ms)
+                                      ↓
+                              消费者异步：发短信 + 送积分
+</code></pre>
+<p><strong>异步化原则</strong>：核心链路同步保证，非核心链路异步解耦。</p>
+<h3 id="s4-4">4.4 池化（Pooling）</h3>
+<p>复用昂贵资源，减少创建/销毁开销：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>池类型</th>
+<th>技术实现</th>
+<th>核心参数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>线程池</strong></td>
+<td>ThreadPoolExecutor</td>
+<td>coreSize / maxSize / queueCapacity</td>
+</tr>
+<tr>
+<td><strong>数据库连接池</strong></td>
+<td>HikariCP / Druid</td>
+<td>maximumPoolSize / connectionTimeout</td>
+</tr>
+<tr>
+<td><strong>HTTP 连接池</strong></td>
+<td>OkHttp / Apache HttpClient</td>
+<td>maxIdleConnections / keepAlive</td>
+</tr>
+<tr>
+<td><strong>对象池</strong></td>
+<td>Apache Commons Pool</td>
+<td>maxTotal / maxIdle / minIdle</td>
+</tr>
+</tbody></table></div>
+<h3 id="s4-5">4.5 预计算（Pre-computation）</h3>
+<p>将热点数据提前计算好，避免实时计算：</p>
+<ul>
+<li>排行榜：定时任务每 5 分钟刷新 Redis ZSet</li>
+<li>首页推荐：离线计算 + 定时推送到 Redis</li>
+<li>商品库存：Redis 预热，避免大促开始瞬间击穿 DB</li>
+</ul>
+<h3 id="s4-6">4.6 分而治之（Divide &amp; Conquer）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>说明</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>分库分表</strong></td>
+<td>数据水平拆分，降低单库压力</td>
+<td>订单表、用户表</td>
+</tr>
+<tr>
+<td><strong>读写分离</strong></td>
+<td>主库写 / 从库读</td>
+<td>读多写少的业务</td>
+</tr>
+<tr>
+<td><strong>CDN 分发</strong></td>
+<td>静态资源就近访问</td>
+<td>图片、视频、JS/CSS</td>
+</tr>
+<tr>
+<td><strong>服务拆分</strong></td>
+<td>按业务域拆分为独立服务</td>
+<td>用户服务、订单服务、支付服务</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="第五章-分布式系统架构">第五章 分布式系统架构</h2>
+<h3 id="s5-1">5.1 分布式锁</h3>
+<p>分布式环境下多节点对共享资源的互斥访问。三种主流方案：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>实现</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Redis</strong></td>
+<td>SETNX + Lua + 看门狗续期</td>
+<td>高性能、简单</td>
+<td>主从切换可能丢锁</td>
+</tr>
+<tr>
+<td><strong>ZooKeeper</strong></td>
+<td>临时有序节点 + Watcher</td>
+<td>强一致、可靠</td>
+<td>性能较低</td>
+</tr>
+<tr>
+<td><strong>MySQL</strong></td>
+<td>SELECT ... FOR UPDATE / 唯一索引</td>
+<td>不引入新组件</td>
+<td>性能最低</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-java">// Redisson 分布式锁（推荐生产使用）
+RLock lock = redisson.getLock(&quot;order:lock:&quot; + orderId);
+try {
+    // 等待 5 秒获取锁，锁自动续期（看门狗 30 秒）
+    if (lock.tryLock(5, TimeUnit.SECONDS)) {
+        // 业务逻辑
+        processOrder(orderId);
+    }
+} finally {
+    if (lock.isHeldByCurrentThread()) {
+        lock.unlock();
+    }
+}
+</code></pre>
+<blockquote>
+<p>💡 <strong>看门狗（Watchdog）机制</strong>：Redisson 后台线程每 10 秒检查锁持有者是否存活，存活则续期 30 秒，防止业务未完成锁就过期。</p>
+</blockquote>
+<h3 id="s5-2">5.2 分布式事务</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>一致性</th>
+<th>性能</th>
+<th>侵入性</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>2PC / XA</strong></td>
+<td>强一致</td>
+<td>低（同步阻塞）</td>
+<td>低</td>
+<td>传统数据库跨库事务</td>
+</tr>
+<tr>
+<td><strong>TCC</strong></td>
+<td>最终一致</td>
+<td>中</td>
+<td>高（需写 T/C/C 三套）</td>
+<td>资金类高一致性场景</td>
+</tr>
+<tr>
+<td><strong>SAGA</strong></td>
+<td>最终一致</td>
+<td>高</td>
+<td>中</td>
+<td>长流程业务编排</td>
+</tr>
+<tr>
+<td><strong>本地消息表</strong></td>
+<td>最终一致</td>
+<td>高</td>
+<td>中</td>
+<td>跨服务数据同步</td>
+</tr>
+<tr>
+<td><strong>最大努力通知</strong></td>
+<td>弱一致</td>
+<td>高</td>
+<td>低</td>
+<td>通知类（短信/邮件）</td>
+</tr>
+</tbody></table></div>
+<p><strong>TCC 三阶段</strong>：</p>
+<ol>
+<li><strong>Try</strong>：预留资源（冻结库存、冻结余额）</li>
+<li><strong>Confirm</strong>：确认提交（扣减冻结库存、扣减冻结余额）</li>
+<li><strong>Cancel</strong>：释放资源（解冻库存、解冻余额）</li>
+</ol>
+<blockquote>
+<p>⚠️ TCC 的坑：空回滚（Try 未执行但收到 Cancel）、悬挂（Cancel 先于 Try 到达）、幂等（网络重试导致重复调用）。</p>
+</blockquote>
+<h3 id="s5-3">5.3 分布式唯一 ID</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>有序性</th>
+<th>性能</th>
+<th>依赖</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>UUID</strong></td>
+<td>❌ 无序</td>
+<td>极高</td>
+<td>无</td>
+<td>无序影响索引、占空间 36 字节</td>
+</tr>
+<tr>
+<td><strong>Snowflake</strong></td>
+<td>✅ 趋势递增</td>
+<td>极高</td>
+<td>时钟</td>
+<td>时钟回拨问题</td>
+</tr>
+<tr>
+<td><strong>号段模式</strong></td>
+<td>✅ 趋势递增</td>
+<td>高</td>
+<td>DB</td>
+<td>DB 宕机影响</td>
+</tr>
+<tr>
+<td><strong>Redis INCR</strong></td>
+<td>✅ 递增</td>
+<td>高</td>
+<td>Redis</td>
+<td>Redis 宕机影响</td>
+</tr>
+</tbody></table></div>
+<p><strong>Snowflake 位分配（64 位）</strong>：</p>
+<pre><code>0 | 41 位时间戳 | 10 位机器 ID | 12 位序列号
+  | (69年)      | (1024节点)   | (4096/ms)
+</code></pre>
+<h3 id="s5-4">5.4 一致性算法</h3>
+<p><strong>Raft 协议</strong>（比 Paxos 更易理解，被 etcd、Consul、Nacos 采用）：</p>
+<ol>
+<li><strong>Leader 选举</strong>：Follower 超时未收到心跳 → 转为 Candidate → 请求投票 → 获得多数票当选 Leader</li>
+<li><strong>日志复制</strong>：Leader 接收写请求 → 追加日志 → 并行发送给 Follower → 多数确认后提交</li>
+<li><strong>安全性</strong>：只有包含最新已提交日志的节点才能当选 Leader</li>
+</ol>
+<h3 id="s5-5">5.5 服务治理</h3>
+<pre><code>┌──────────────────────────────────────────────────┐
+│                    服务治理全景                    │
+├──────────────────────────────────────────────────┤
+│  注册发现：Nacos / Consul / Eureka               │
+│  配置管理：Nacos Config / Apollo                  │
+│  负载均衡：Ribbon / Spring Cloud LoadBalancer     │
+│  服务网关：Spring Cloud Gateway / Kong            │
+│  熔断降级：Sentinel / Resilience4j               │
+│  链路追踪：SkyWalking / Zipkin / Jaeger          │
+│  服务网格：Istio + Envoy (Service Mesh)           │
+└──────────────────────────────────────────────────┘
+</code></pre>
+<hr>
+<h2 id="第六章-微服务架构">第六章 微服务架构</h2>
+<h3 id="s6-1">6.1 单体 → 微服务演进路线</h3>
+<pre><code>单体应用 → 垂直拆分（按业务模块） → SOA（ESB 企业服务总线）
+→ 微服务（去中心化） → 云原生（容器 + 服务网格 + Serverless）
+</code></pre>
+<h3 id="s6-2">6.2 服务拆分原则</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>原则</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>单一职责</strong></td>
+<td>一个服务只负责一个业务域（DDD 限界上下文）</td>
+</tr>
+<tr>
+<td><strong>高内聚低耦合</strong></td>
+<td>服务内部高度内聚，服务之间松耦合</td>
+</tr>
+<tr>
+<td><strong>团队自治</strong></td>
+<td><strong>康威定律（Conway&#39;s Law）</strong>：系统结构反映组织结构</td>
+</tr>
+<tr>
+<td><strong>数据自治</strong></td>
+<td>每个服务独占自己的数据库（Database per Service）</td>
+</tr>
+<tr>
+<td><strong>渐进拆分</strong></td>
+<td>不要一步到位，先拆最痛的点（<strong>Strangler Fig Pattern，绞杀者模式</strong>）</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>💡 <strong>康威定律</strong>：组织沟通结构决定系统架构。反过来说，如果你想要微服务架构，先把团队拆成自治小组。</p>
+</blockquote>
+<h3 id="s6-3">6.3 服务间通信</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>协议</th>
+<th>特点</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>同步 - REST</strong></td>
+<td>HTTP/JSON</td>
+<td>简单、通用、调试方便</td>
+<td>对外 API、CRUD 操作</td>
+</tr>
+<tr>
+<td><strong>同步 - gRPC</strong></td>
+<td>HTTP/2 + Protobuf</td>
+<td>高性能、强类型、流式</td>
+<td>内部服务间高频调用</td>
+</tr>
+<tr>
+<td><strong>异步 - MQ</strong></td>
+<td>Kafka/RocketMQ</td>
+<td>解耦、削峰、可靠</td>
+<td>跨服务事件通知</td>
+</tr>
+<tr>
+<td><strong>异步 - Event</strong></td>
+<td>Spring Cloud Stream</td>
+<td>事件驱动架构</td>
+<td>领域事件传播</td>
+</tr>
+</tbody></table></div>
+<h3 id="s6-4">6.4 API 设计规范</h3>
+<p><strong>RESTful API 成熟度模型（Richardson Maturity Model）</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>描述</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0</td>
+<td>单一 URI，POST 为主</td>
+<td>POST /api</td>
+</tr>
+<tr>
+<td>1</td>
+<td>引入资源（URI 定位）</td>
+<td>/api/orders/{id}</td>
+</tr>
+<tr>
+<td>2</td>
+<td>正确使用 HTTP 动词</td>
+<td>GET/POST/PUT/DELETE</td>
+</tr>
+<tr>
+<td>3</td>
+<td>HATEOAS（超媒体驱动）</td>
+<td>响应中包含可用链接</td>
+</tr>
+</tbody></table></div>
+<p><strong>API 版本管理策略</strong>：</p>
+<ul>
+<li>URI 版本：<code>/api/v1/orders</code>、<code>/api/v2/orders</code></li>
+<li>Header 版本：<code>Accept: application/vnd.company.v2+json</code></li>
+<li>Query 参数：<code>/api/orders?version=2</code></li>
+</ul>
+<h3 id="s6-5">6.5 服务网格（Service Mesh）</h3>
+<p><strong>Service Mesh</strong> 将服务治理能力（限流/熔断/路由/观测）从应用代码下沉到基础设施层：</p>
+<pre><code>┌─────────────────────────────────┐
+│ Service A                       │
+│  ┌──────┐    ┌──────────────┐   │
+│  │ App  │───→│ Sidecar Proxy│───┼──→ Service B
+│  └──────┘    │ (Envoy)      │   │
+│              └──────────────┘   │
+└─────────────────────────────────┘
+         ↕ 控制面（Istio）
+</code></pre>
+<ul>
+<li><strong>数据面（Data Plane）</strong>：Envoy Sidecar 代理，处理入站/出站流量</li>
+<li><strong>控制面（Control Plane）</strong>：Istio，下发路由规则、安全策略、遥测配置</li>
+</ul>
+<h3 id="s6-6">6.6 部署策略</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>原理</th>
+<th>风险</th>
+<th>回滚速度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>蓝绿部署（Blue-Green）</strong></td>
+<td>两套完整环境，流量整体切换</td>
+<td>低</td>
+<td>秒级切回</td>
+</tr>
+<tr>
+<td><strong>金丝雀发布（Canary）</strong></td>
+<td>新版本先接 5-10% 流量，逐步扩大</td>
+<td>低</td>
+<td>分钟级</td>
+</tr>
+<tr>
+<td><strong>滚动更新（Rolling Update）</strong></td>
+<td>K8s 默认，逐个 Pod 替换</td>
+<td>中</td>
+<td>分钟级</td>
+</tr>
+<tr>
+<td><strong>A/B 测试</strong></td>
+<td>按用户/地区分流</td>
+<td>低</td>
+<td>即时</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>💡 <strong>灰度发布（Gray Release）</strong> 是金丝雀发布的中文别名，核心思想：新版本小流量验证，确认无问题再全量。</p>
+</blockquote>
+<hr>
+<h2 id="第七章-数据架构">第七章 数据架构</h2>
+<h3 id="s7-1">7.1 数据分层架构</h3>
+<pre><code>┌─────────────────────────────────────┐
+│  ODS   │ 原始数据层，接入原始日志/DB │
+├────────┼────────────────────────────┤
+│  DWD   │ 明细数据层，清洗 + 标准化   │
+├────────┼────────────────────────────┤
+│  DWS   │ 汇总数据层，按主题聚合     │
+├────────┼────────────────────────────┤
+│  ADS   │ 应用数据层，面向报表/API   │
+└────────┴────────────────────────────┘
+</code></pre>
+<p>名词：</p>
+<ul>
+<li><strong>ODS（Operational Data Store）</strong>：操作数据存储</li>
+<li><strong>DWD（Data Warehouse Detail）</strong>：明细数据</li>
+<li><strong>DWS（Data Warehouse Summary）</strong>：汇总数据</li>
+<li><strong>ADS（Application Data Service）</strong>：应用数据服务</li>
+<li><strong>ETL（Extract, Transform, Load）</strong>：数据抽取、转换、加载</li>
+</ul>
+<h3 id="s7-2">7.2 OLTP vs OLAP</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>OLTP</th>
+<th>OLAP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>全称</strong></td>
+<td>Online Transaction Processing</td>
+<td>Online Analytical Processing</td>
+</tr>
+<tr>
+<td><strong>目标</strong></td>
+<td>快速事务处理</td>
+<td>复杂分析查询</td>
+</tr>
+<tr>
+<td><strong>典型 SQL</strong></td>
+<td>单行 INSERT/UPDATE</td>
+<td>多表 JOIN + GROUP BY</td>
+</tr>
+<tr>
+<td><strong>数据量</strong></td>
+<td>GB ~ TB</td>
+<td>TB ~ PB</td>
+</tr>
+<tr>
+<td><strong>代表</strong></td>
+<td>MySQL, PostgreSQL</td>
+<td>ClickHouse, Hive, Doris</td>
+</tr>
+</tbody></table></div>
+<h3 id="s7-3">7.3 数据同步方案</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>原理</th>
+<th>实时性</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>双写</strong></td>
+<td>应用同时写两个存储</td>
+<td>实时</td>
+<td>简单场景，但一致性难保证</td>
+</tr>
+<tr>
+<td><strong>CDC（Change Data Capture）</strong></td>
+<td>监听 Binlog 变更</td>
+<td>准实时（秒级）</td>
+<td>MySQL → ES / Redis / 数据仓库</td>
+</tr>
+<tr>
+<td><strong>ETL 批处理</strong></td>
+<td>定时全量/增量同步</td>
+<td>分钟 ~ 小时</td>
+<td>数据仓库离线分析</td>
+</tr>
+<tr>
+<td><strong>MQ 事件驱动</strong></td>
+<td>业务事件 → MQ → 消费者写入</td>
+<td>准实时</td>
+<td>跨服务数据同步</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>💡 <strong>CDC 工具</strong>：Canal（阿里，MySQL 专用）、Debezium（开源，支持多种 DB）、Maxwell、Flink CDC。</p>
+</blockquote>
+<h3 id="s7-4">7.4 分库分表</h3>
+<p><strong>水平分片策略</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>原理</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Hash 取模</strong></td>
+<td>hash(shardKey) % N</td>
+<td>数据均匀</td>
+<td>扩容困难（数据迁移）</td>
+</tr>
+<tr>
+<td><strong>Range 范围</strong></td>
+<td>按时间/ID 范围</td>
+<td>扩容方便</td>
+<td>可能热点</td>
+</tr>
+<tr>
+<td><strong>一致性 Hash</strong></td>
+<td>虚拟节点 + Hash 环</td>
+<td>扩容影响小</td>
+<td>实现复杂</td>
+</tr>
+</tbody></table></div>
+<p><strong>跨库问题及解决</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>问题</th>
+<th>解决方案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>跨库 Join</td>
+<td>字段冗余 / 全局表 / 应用层组装</td>
+</tr>
+<tr>
+<td>全局排序分页</td>
+<td>各分片取 TopN → 内存归并</td>
+</tr>
+<tr>
+<td>分布式主键</td>
+<td>Snowflake / 号段模式</td>
+</tr>
+<tr>
+<td>跨库事务</td>
+<td>Seata / 本地消息表</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="第八章-安全架构">第八章 安全架构</h2>
+<h3 id="s8-1">8.1 认证与授权</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>概念</th>
+<th>英文</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>认证</strong></td>
+<td>Authentication（AuthN）</td>
+<td>你是谁？（验证身份）</td>
+</tr>
+<tr>
+<td><strong>授权</strong></td>
+<td>Authorization（AuthZ）</td>
+<td>你能做什么？（验证权限）</td>
+</tr>
+</tbody></table></div>
+<p><strong>常用认证方案</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>原理</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Session + Cookie</strong></td>
+<td>服务端存储会话状态</td>
+<td>传统 Web 应用</td>
+</tr>
+<tr>
+<td><strong>JWT（JSON Web Token）</strong></td>
+<td>无状态令牌，自包含用户信息</td>
+<td>微服务、前后端分离</td>
+</tr>
+<tr>
+<td><strong>OAuth 2.0</strong></td>
+<td>授权框架，支持第三方授权</td>
+<td>开放平台、SSO</td>
+</tr>
+<tr>
+<td><strong>SSO（Single Sign-On）</strong></td>
+<td>一次登录访问多个系统</td>
+<td>企业内部系统</td>
+</tr>
+</tbody></table></div>
+<p><strong>JWT 结构</strong>：</p>
+<pre><code>Header.Payload.Signature
+  ↓        ↓        ↓
+算法类型  用户信息   签名验证
+(Base64) (Base64)  (HMAC/RSA)
+</code></pre>
+<blockquote>
+<p>⚠️ JWT 的坑：</p>
+<ul>
+<li>无法主动失效（解决：维护 Token 黑名单 / 短有效期 + Refresh Token）</li>
+<li>Payload 不加密（不要放敏感信息）</li>
+<li>Token 体积大（每次请求都携带）</li>
+</ul>
+</blockquote>
+<p><strong>OAuth 2.0 四种授权模式</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>英文</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>授权码模式</td>
+<td>Authorization Code</td>
+<td>Web 后端应用（最安全）</td>
+</tr>
+<tr>
+<td>隐式模式</td>
+<td>Implicit</td>
+<td>SPA 单页应用（已不推荐）</td>
+</tr>
+<tr>
+<td>密码模式</td>
+<td>Password</td>
+<td>高度信任的自有应用</td>
+</tr>
+<tr>
+<td>客户端凭证</td>
+<td>Client Credentials</td>
+<td>服务间调用（M2M）</td>
+</tr>
+</tbody></table></div>
+<h3 id="s8-2">8.2 权限模型</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>全称</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>RBAC</strong></td>
+<td>Role-Based Access Control</td>
+<td>基于角色的权限控制（最常用）</td>
+</tr>
+<tr>
+<td><strong>ABAC</strong></td>
+<td>Attribute-Based Access Control</td>
+<td>基于属性（用户/资源/环境）的动态权限</td>
+</tr>
+<tr>
+<td><strong>ACL</strong></td>
+<td>Access Control List</td>
+<td>基于访问控制列表</td>
+</tr>
+</tbody></table></div>
+<p><strong>RBAC 模型</strong>：</p>
+<pre><code>用户 ──(1:N)──→ 角色 ──(N:M)──→ 权限
+  │                                 │
+  └── 张三 → [管理员]              └── [user:create, user:delete, order:view]
+  └── 李四 → [运营]                └── [order:view, report:export]
+</code></pre>
+<h3 id="s8-3">8.3 接口安全</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>安全措施</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>HTTPS</strong></td>
+<td>TLS 加密传输，防中间人攻击（<strong>MITM, Man-In-The-Middle</strong>）</td>
+</tr>
+<tr>
+<td><strong>接口签名</strong></td>
+<td>请求参数 + 时间戳 + 密钥 → 签名（防篡改）</td>
+</tr>
+<tr>
+<td><strong>防重放</strong></td>
+<td>Nonce（一次性随机数）+ 时间戳窗口</td>
+</tr>
+<tr>
+<td><strong>限流</strong></td>
+<td>防暴力破解、CC 攻击</td>
+</tr>
+<tr>
+<td><strong>参数校验</strong></td>
+<td>防 <strong>SQL 注入 / XSS（跨站脚本） / CSRF（跨站请求伪造）</strong></td>
+</tr>
+<tr>
+<td><strong>脱敏</strong></td>
+<td>手机号、身份证号等 <strong>PII（Personally Identifiable Information）</strong> 脱敏处理</td>
+</tr>
+</tbody></table></div>
+<h3 id="s8-4">8.4 数据安全</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层面</th>
+<th>措施</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>传输安全</strong></td>
+<td>TLS 1.2+ / mTLS（双向 TLS）</td>
+</tr>
+<tr>
+<td><strong>存储安全</strong></td>
+<td>敏感字段加密（AES-256）、密码哈希（BCrypt / Argon2）</td>
+</tr>
+<tr>
+<td><strong>访问审计</strong></td>
+<td>操作日志、数据访问日志</td>
+</tr>
+<tr>
+<td><strong>数据分级</strong></td>
+<td>按敏感等级分类管理（公开 / 内部 / 机密 / 绝密）</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="第九章-云原生与-devops">第九章 云原生与 DevOps</h2>
+<h3 id="s9-1">9.1 云原生概念</h3>
+<p><strong>云原生（Cloud Native）</strong> 是一套技术体系和方法论，核心特征：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>要素</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>容器化</strong></td>
+<td>Docker 封装应用 + 依赖，保证环境一致性</td>
+</tr>
+<tr>
+<td><strong>微服务</strong></td>
+<td>服务独立部署、独立扩缩</td>
+</tr>
+<tr>
+<td><strong>服务网格</strong></td>
+<td>Istio/Envoy 管理服务间通信</td>
+</tr>
+<tr>
+<td><strong>不可变基础设施</strong></td>
+<td>基础设施通过 <strong>IaC（Infrastructure as Code）</strong> 管理，如 Terraform</td>
+</tr>
+<tr>
+<td><strong>声明式 API</strong></td>
+<td>描述期望状态，系统自动收敛，如 Kubernetes YAML</td>
+</tr>
+<tr>
+<td><strong>DevOps</strong></td>
+<td>开发运维一体化</td>
+</tr>
+</tbody></table></div>
+<h3 id="s9-2">9.2 Docker 核心概念</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>概念</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Image（镜像）</strong></td>
+<td>只读模板，包含应用 + 依赖 + 配置</td>
+</tr>
+<tr>
+<td><strong>Container（容器）</strong></td>
+<td>镜像的运行实例，隔离的进程</td>
+</tr>
+<tr>
+<td><strong>Dockerfile</strong></td>
+<td>构建镜像的脚本</td>
+</tr>
+<tr>
+<td><strong>Registry（仓库）</strong></td>
+<td>存储和分发镜像（Docker Hub、Harbor）</td>
+</tr>
+<tr>
+<td><strong>Namespace</strong></td>
+<td>Linux 内核隔离机制（PID/网络/文件系统）</td>
+</tr>
+<tr>
+<td><strong>Cgroup</strong></td>
+<td>资源限制（CPU/内存/IO）</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-dockerfile"># 多阶段构建（Multi-stage Build）——减小镜像体积
+FROM maven:3.8-openjdk-17 AS builder
+COPY . /app
+RUN mvn package -DskipTests
+
+FROM eclipse-temurin:17-jre-alpine
+COPY --from=builder /app/target/app.jar /app.jar
+EXPOSE 8080
+ENTRYPOINT [&quot;java&quot;, &quot;-jar&quot;, &quot;/app.jar&quot;]
+</code></pre>
+<h3 id="s9-3">9.3 Kubernetes 核心概念</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>概念</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Pod</strong></td>
+<td>最小调度单位，包含 1+ 容器</td>
+</tr>
+<tr>
+<td><strong>Deployment</strong></td>
+<td>管理 Pod 副本数、滚动更新</td>
+</tr>
+<tr>
+<td><strong>Service</strong></td>
+<td>为 Pod 提供稳定的访问入口（ClusterIP / NodePort / LoadBalancer）</td>
+</tr>
+<tr>
+<td><strong>Ingress</strong></td>
+<td>七层（HTTP）流量入口，类似 Nginx</td>
+</tr>
+<tr>
+<td><strong>ConfigMap / Secret</strong></td>
+<td>配置管理 / 敏感信息管理</td>
+</tr>
+<tr>
+<td><strong>HPA（Horizontal Pod Autoscaler）</strong></td>
+<td>根据 CPU/内存/自定义指标自动扩缩容</td>
+</tr>
+<tr>
+<td><strong>PV / PVC</strong></td>
+<td>持久化存储卷</td>
+</tr>
+<tr>
+<td><strong>Namespace</strong></td>
+<td>逻辑隔离（类似租户）</td>
+</tr>
+</tbody></table></div>
+<h3 id="s9-4">9.4 CI/CD 流水线</h3>
+<p><strong>CI（Continuous Integration，持续集成）</strong> + <strong>CD（Continuous Delivery / Deployment，持续交付/部署）</strong></p>
+<pre><code>代码提交 → 代码扫描（SonarQube）→ 单元测试 → 构建镜像
+→ 推送 Registry → 部署 Dev → 自动化测试 → 部署 Staging
+→ 审批 → 部署 Production（金丝雀/蓝绿）
+</code></pre>
+<p>工具链：</p>
+<ul>
+<li><strong>CI</strong>：Jenkins / GitLab CI / GitHub Actions</li>
+<li><strong>代码质量</strong>：SonarQube / SpotBugs / Checkstyle</li>
+<li><strong>制品管理</strong>：Nexus / Harbor / JFrog Artifactory</li>
+<li><strong>部署</strong>：ArgoCD（GitOps）/ Helm / Kustomize</li>
+</ul>
+<h3 id="s9-5">9.5 可观测性三支柱</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>支柱</th>
+<th>英文</th>
+<th>工具</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>指标</strong></td>
+<td>Metrics</td>
+<td>Prometheus + Grafana</td>
+<td>系统健康吗？（QPS/RT/Error Rate）</td>
+</tr>
+<tr>
+<td><strong>日志</strong></td>
+<td>Logging</td>
+<td>ELK（Elasticsearch + Logstash + Kibana）/ Loki</td>
+<td>发生了什么？</td>
+</tr>
+<tr>
+<td><strong>链路</strong></td>
+<td>Tracing</td>
+<td>SkyWalking / Jaeger / Zipkin</td>
+<td>请求经过了哪里？</td>
+</tr>
+</tbody></table></div>
+<p><strong>关键指标框架</strong>：</p>
+<ul>
+<li><strong>USE（Utilization, Saturation, Errors）</strong>：面向资源（CPU/内存/磁盘/网络）</li>
+<li><strong>RED（Rate, Errors, Duration）</strong>：面向服务（QPS、错误率、延迟）</li>
+<li><strong>四个黄金信号（Google SRE）</strong>：Latency / Traffic / Errors / Saturation</li>
+</ul>
+<h3 id="s9-6">9.6 SRE 核心概念</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>SLI</strong></td>
+<td>Service Level Indicator</td>
+<td>服务质量指标（如 P99 &lt; 200ms）</td>
+</tr>
+<tr>
+<td><strong>SLO</strong></td>
+<td>Service Level Objective</td>
+<td>服务质量目标（如 99.9% 请求 P99 &lt; 200ms）</td>
+</tr>
+<tr>
+<td><strong>SLA</strong></td>
+<td>Service Level Agreement</td>
+<td>服务等级协议（对外承诺 + 违约赔偿）</td>
+</tr>
+<tr>
+<td><strong>Error Budget</strong></td>
+<td>—</td>
+<td>错误预算 = 1 - SLO，用完则冻结上线</td>
+</tr>
+<tr>
+<td><strong>Toil</strong></td>
+<td>—</td>
+<td>重复性手工操作，SRE 目标是消除 Toil</td>
+</tr>
+<tr>
+<td><strong>Post-Mortem</strong></td>
+<td>—</td>
+<td>故障复盘（无指责文化，聚焦改进）</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>📐 <strong>SLI → SLO → SLA 关系</strong>： SLI 是你能测量的指标 → SLO 是你内部设定的目标 → SLA 是你对外承诺的协议</p>
+</blockquote>
+<hr>
+<h2 id="第十章-架构决策与技术管理">第十章 架构决策与技术管理</h2>
+<h3 id="s10-1">10.1 ROI（Return on Investment，投资回报率）</h3>
+<p>架构师做任何技术决策都要回答一个问题：<strong>这件事值不值得做？</strong></p>
+<pre><code>ROI = (收益 - 成本) / 成本 × 100%
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>量化方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>收益</strong></td>
+<td>提升吞吐量 → 节省服务器 → 每年省 X 万</td>
+</tr>
+<tr>
+<td><strong>收益</strong></td>
+<td>减少故障 → 减少赔付/客诉 → 每年省 X 万</td>
+</tr>
+<tr>
+<td><strong>收益</strong></td>
+<td>提升开发效率 → 减少人力投入 → 每年省 X 人月</td>
+</tr>
+<tr>
+<td><strong>成本</strong></td>
+<td>开发工时 + 测试工时 + 迁移风险 + 运维成本</td>
+</tr>
+</tbody></table></div>
+<blockquote>
+<p>💡 <strong>技巧</strong>：和老板/PM 沟通技术方案时，把技术语言翻译成业务语言。</p>
+<ul>
+<li>❌ &quot;我们要引入 Redis Cluster 做多级缓存&quot;</li>
+<li>✅ &quot;通过架构优化，预计节省 40% 数据库服务器成本，每年节省约 50 万，投入 2 个人月即可完成&quot;</li>
+</ul>
+</blockquote>
+<h3 id="s10-2">10.2 TCO（Total Cost of Ownership，总拥有成本）</h3>
+<p><strong>TCO</strong> 不仅仅是买软件/硬件的钱，还包括：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>成本项</th>
+<th>举例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>采购成本</strong></td>
+<td>服务器、云服务费、License</td>
+</tr>
+<tr>
+<td><strong>开发成本</strong></td>
+<td>开发人员工时</td>
+</tr>
+<tr>
+<td><strong>运维成本</strong></td>
+<td>部署/监控/升级/故障处理</td>
+</tr>
+<tr>
+<td><strong>迁移成本</strong></td>
+<td>数据迁移、接口改造</td>
+</tr>
+<tr>
+<td><strong>学习成本</strong></td>
+<td>团队培训、爬坡期效率损失</td>
+</tr>
+<tr>
+<td><strong>机会成本</strong></td>
+<td>做了 A 就做不了 B</td>
+</tr>
+</tbody></table></div>
+<h3 id="s10-3">10.3 技术选型方法论</h3>
+<p><strong>技术选型决策矩阵</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>评估维度</th>
+<th>权重</th>
+<th>方案 A</th>
+<th>方案 B</th>
+<th>方案 C</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>功能满足度</td>
+<td>30%</td>
+<td>8</td>
+<td>9</td>
+<td>7</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>20%</td>
+<td>9</td>
+<td>7</td>
+<td>8</td>
+</tr>
+<tr>
+<td>团队熟悉度</td>
+<td>20%</td>
+<td>9</td>
+<td>5</td>
+<td>6</td>
+</tr>
+<tr>
+<td>社区活跃度</td>
+<td>15%</td>
+<td>8</td>
+<td>9</td>
+<td>6</td>
+</tr>
+<tr>
+<td>运维复杂度</td>
+<td>15%</td>
+<td>7</td>
+<td>6</td>
+<td>8</td>
+</tr>
+<tr>
+<td><strong>加权总分</strong></td>
+<td>—</td>
+<td><strong>8.25</strong></td>
+<td><strong>7.35</strong></td>
+<td><strong>7.05</strong></td>
+</tr>
+</tbody></table></div>
+<h3 id="s10-4">10.4 技术雷达（Tech Radar）</h3>
+<p><strong>Technology Radar（技术雷达）</strong> 由 ThoughtWorks 提出，将技术/工具分为四个环：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>环</th>
+<th>英文</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>采纳</strong></td>
+<td>Adopt</td>
+<td>已在生产验证，推荐使用</td>
+</tr>
+<tr>
+<td><strong>试验</strong></td>
+<td>Trial</td>
+<td>值得在非关键项目试点</td>
+</tr>
+<tr>
+<td><strong>评估</strong></td>
+<td>Assess</td>
+<td>值得关注和调研</td>
+</tr>
+<tr>
+<td><strong>暂缓</strong></td>
+<td>Hold</td>
+<td>不推荐使用（过时/风险高）</td>
+</tr>
+</tbody></table></div>
+<p>建议每个团队维护自己的技术雷达，每季度更新。</p>
+<h3 id="s10-5">10.5 RFC 流程（Request for Comments）</h3>
+<p>重大技术方案通过 RFC 流程决策：</p>
+<ol>
+<li><strong>作者撰写 RFC</strong>：问题背景 → 方案选项 → 推荐方案 → 风险评估</li>
+<li><strong>团队评审</strong>：利益相关人提出 Comments</li>
+<li><strong>决策</strong>：架构师/Tech Lead 最终决策</li>
+<li><strong>归档</strong>：存入技术文档库，成为 ADR</li>
+</ol>
+<h3 id="s10-6">10.6 技术债务管理</h3>
+<p><strong>Tech Debt（技术债务）</strong> 就像金融债务，有&quot;利息&quot;——会拖慢未来的开发速度。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>债务类型</th>
+<th>举例</th>
+<th>利息</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>架构债</strong></td>
+<td>未拆分的巨石服务、过时框架</td>
+<td>每次改动都很痛苦</td>
+</tr>
+<tr>
+<td><strong>代码债</strong></td>
+<td>复制粘贴、魔法数字、无单测</td>
+<td>Bug 频出、回归测试成本高</td>
+</tr>
+<tr>
+<td><strong>文档债</strong></td>
+<td>无 API 文档、无运维手册</td>
+<td>新人上手慢、故障定位慢</td>
+</tr>
+<tr>
+<td><strong>基础设施债</strong></td>
+<td>手动部署、无监控告警</td>
+<td>故障频繁、恢复慢</td>
+</tr>
+</tbody></table></div>
+<p>管理方法：</p>
+<ul>
+<li>建立 <strong>技术债看板</strong>（和产品需求平行管理）</li>
+<li>每个迭代预留 <strong>20% 时间</strong> 偿还技术债</li>
+<li>用 <strong>影响 × 偿还成本</strong> 矩阵排优先级</li>
+</ul>
+<hr>
+<h2 id="第十一章-架构师常用术语与名词词典">第十一章 架构师常用术语与名词词典</h2>
+<blockquote>
+<p>按字母顺序排列，方便查阅。在面试、技术方案评审、架构文档中高频出现。</p>
+</blockquote>
+<h3 id="a">A</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>ACID</strong></td>
+<td>Atomicity, Consistency, Isolation, Durability</td>
+<td>数据库事务四大特性：原子性、一致性、隔离性、持久性</td>
+</tr>
+<tr>
+<td><strong>ADR</strong></td>
+<td>Architecture Decision Record</td>
+<td>架构决策记录</td>
+</tr>
+<tr>
+<td><strong>API</strong></td>
+<td>Application Programming Interface</td>
+<td>应用程序编程接口</td>
+</tr>
+<tr>
+<td><strong>APM</strong></td>
+<td>Application Performance Management</td>
+<td>应用性能管理（如 SkyWalking、New Relic）</td>
+</tr>
+<tr>
+<td><strong>AOP</strong></td>
+<td>Aspect-Oriented Programming</td>
+<td>面向切面编程</td>
+</tr>
+</tbody></table></div>
+<h3 id="b">B</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>BASE</strong></td>
+<td>Basically Available, Soft state, Eventually consistent</td>
+<td>CAP 中 AP 的延伸理论</td>
+</tr>
+<tr>
+<td><strong>BFF</strong></td>
+<td>Backend For Frontend</td>
+<td>为前端定制的后端聚合层</td>
+</tr>
+<tr>
+<td><strong>Blue-Green</strong></td>
+<td>—</td>
+<td>蓝绿部署，两套环境切换</td>
+</tr>
+<tr>
+<td><strong>BPM</strong></td>
+<td>Business Process Management</td>
+<td>业务流程管理</td>
+</tr>
+</tbody></table></div>
+<h3 id="c">C</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>CAP</strong></td>
+<td>Consistency, Availability, Partition tolerance</td>
+<td>分布式系统三选二定理</td>
+</tr>
+<tr>
+<td><strong>CDC</strong></td>
+<td>Change Data Capture</td>
+<td>变更数据捕获（如 Canal、Debezium）</td>
+</tr>
+<tr>
+<td><strong>CDN</strong></td>
+<td>Content Delivery Network</td>
+<td>内容分发网络</td>
+</tr>
+<tr>
+<td><strong>CI/CD</strong></td>
+<td>Continuous Integration / Continuous Delivery</td>
+<td>持续集成 / 持续交付</td>
+</tr>
+<tr>
+<td><strong>CQRS</strong></td>
+<td>Command Query Responsibility Segregation</td>
+<td>命令查询职责分离</td>
+</tr>
+<tr>
+<td><strong>CRUD</strong></td>
+<td>Create, Read, Update, Delete</td>
+<td>增删改查</td>
+</tr>
+</tbody></table></div>
+<h3 id="d">D</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>DDD</strong></td>
+<td>Domain-Driven Design</td>
+<td>领域驱动设计</td>
+</tr>
+<tr>
+<td><strong>DevOps</strong></td>
+<td>Development + Operations</td>
+<td>开发运维一体化</td>
+</tr>
+<tr>
+<td><strong>DI</strong></td>
+<td>Dependency Injection</td>
+<td>依赖注入</td>
+</tr>
+<tr>
+<td><strong>DNS</strong></td>
+<td>Domain Name System</td>
+<td>域名解析系统</td>
+</tr>
+<tr>
+<td><strong>DRY</strong></td>
+<td>Don&#39;t Repeat Yourself</td>
+<td>避免重复原则</td>
+</tr>
+<tr>
+<td><strong>DTO</strong></td>
+<td>Data Transfer Object</td>
+<td>数据传输对象</td>
+</tr>
+<tr>
+<td><strong>DWH</strong></td>
+<td>Data Warehouse</td>
+<td>数据仓库</td>
+</tr>
+</tbody></table></div>
+<h3 id="e-f">E-F</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>EDA</strong></td>
+<td>Event-Driven Architecture</td>
+<td>事件驱动架构</td>
+</tr>
+<tr>
+<td><strong>ESB</strong></td>
+<td>Enterprise Service Bus</td>
+<td>企业服务总线（SOA 时代产物）</td>
+</tr>
+<tr>
+<td><strong>ETL</strong></td>
+<td>Extract, Transform, Load</td>
+<td>数据抽取、转换、加载</td>
+</tr>
+<tr>
+<td><strong>Failover</strong></td>
+<td>—</td>
+<td>故障转移</td>
+</tr>
+<tr>
+<td><strong>Failback</strong></td>
+<td>—</td>
+<td>故障恢复</td>
+</tr>
+<tr>
+<td><strong>FMEA</strong></td>
+<td>Failure Mode and Effects Analysis</td>
+<td>故障模式与影响分析</td>
+</tr>
+</tbody></table></div>
+<h3 id="g-h">G-H</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>GitOps</strong></td>
+<td>—</td>
+<td>以 Git 仓库为单一真相源的运维模式</td>
+</tr>
+<tr>
+<td><strong>gRPC</strong></td>
+<td>gRPC Remote Procedure Call</td>
+<td>Google 开源的高性能 RPC 框架</td>
+</tr>
+<tr>
+<td><strong>HA</strong></td>
+<td>High Availability</td>
+<td>高可用</td>
+</tr>
+<tr>
+<td><strong>HPA</strong></td>
+<td>Horizontal Pod Autoscaler</td>
+<td>K8s 水平自动扩缩容</td>
+</tr>
+</tbody></table></div>
+<h3 id="i-k">I-K</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>IaC</strong></td>
+<td>Infrastructure as Code</td>
+<td>基础设施即代码（Terraform、Ansible）</td>
+</tr>
+<tr>
+<td><strong>IOC</strong></td>
+<td>Inversion of Control</td>
+<td>控制反转</td>
+</tr>
+<tr>
+<td><strong>ISR</strong></td>
+<td>In-Sync Replicas</td>
+<td>Kafka 同步副本集合</td>
+</tr>
+<tr>
+<td><strong>JWT</strong></td>
+<td>JSON Web Token</td>
+<td>无状态认证令牌</td>
+</tr>
+<tr>
+<td><strong>KISS</strong></td>
+<td>Keep It Simple, Stupid</td>
+<td>保持简单原则</td>
+</tr>
+<tr>
+<td><strong>K8s</strong></td>
+<td>Kubernetes</td>
+<td>容器编排平台</td>
+</tr>
+</tbody></table></div>
+<h3 id="l-m">L-M</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>LB</strong></td>
+<td>Load Balancer</td>
+<td>负载均衡器</td>
+</tr>
+<tr>
+<td><strong>MITM</strong></td>
+<td>Man-In-The-Middle</td>
+<td>中间人攻击</td>
+</tr>
+<tr>
+<td><strong>MQ</strong></td>
+<td>Message Queue</td>
+<td>消息队列</td>
+</tr>
+<tr>
+<td><strong>MTBF</strong></td>
+<td>Mean Time Between Failures</td>
+<td>平均故障间隔时间</td>
+</tr>
+<tr>
+<td><strong>MTTR</strong></td>
+<td>Mean Time To Repair/Recover</td>
+<td>平均修复/恢复时间</td>
+</tr>
+<tr>
+<td><strong>MVCC</strong></td>
+<td>Multi-Version Concurrency Control</td>
+<td>多版本并发控制（数据库）</td>
+</tr>
+<tr>
+<td><strong>MVP</strong></td>
+<td>Minimum Viable Product</td>
+<td>最小可行产品</td>
+</tr>
+</tbody></table></div>
+<h3 id="n-o">N-O</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>NFR</strong></td>
+<td>Non-Functional Requirements</td>
+<td>非功能需求（性能/安全/可用性等）</td>
+</tr>
+<tr>
+<td><strong>OLAP</strong></td>
+<td>Online Analytical Processing</td>
+<td>在线分析处理</td>
+</tr>
+<tr>
+<td><strong>OLTP</strong></td>
+<td>Online Transaction Processing</td>
+<td>在线事务处理</td>
+</tr>
+<tr>
+<td><strong>ORM</strong></td>
+<td>Object-Relational Mapping</td>
+<td>对象关系映射（MyBatis、JPA）</td>
+</tr>
+</tbody></table></div>
+<h3 id="p-q">P-Q</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>P99 / P95</strong></td>
+<td>99th / 95th Percentile</td>
+<td>99% / 95% 分位数延迟</td>
+</tr>
+<tr>
+<td><strong>PII</strong></td>
+<td>Personally Identifiable Information</td>
+<td>个人身份信息（手机号、身份证等）</td>
+</tr>
+<tr>
+<td><strong>POC</strong></td>
+<td>Proof of Concept</td>
+<td>概念验证</td>
+</tr>
+<tr>
+<td><strong>QoS</strong></td>
+<td>Quality of Service</td>
+<td>服务质量</td>
+</tr>
+<tr>
+<td><strong>QPS</strong></td>
+<td>Queries Per Second</td>
+<td>每秒查询数</td>
+</tr>
+</tbody></table></div>
+<h3 id="r">R</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>RBAC</strong></td>
+<td>Role-Based Access Control</td>
+<td>基于角色的权限控制</td>
+</tr>
+<tr>
+<td><strong>RCA</strong></td>
+<td>Root Cause Analysis</td>
+<td>根因分析（故障复盘）</td>
+</tr>
+<tr>
+<td><strong>REST</strong></td>
+<td>Representational State Transfer</td>
+<td>表述性状态传递（API 风格）</td>
+</tr>
+<tr>
+<td><strong>RFC</strong></td>
+<td>Request for Comments</td>
+<td>技术方案征求意见稿</td>
+</tr>
+<tr>
+<td><strong>ROI</strong></td>
+<td>Return on Investment</td>
+<td><strong>投资回报率</strong>——架构师最重要的商业指标</td>
+</tr>
+<tr>
+<td><strong>RPC</strong></td>
+<td>Remote Procedure Call</td>
+<td>远程过程调用</td>
+</tr>
+<tr>
+<td><strong>RPO</strong></td>
+<td>Recovery Point Objective</td>
+<td>恢复点目标（能容忍丢多少数据）</td>
+</tr>
+<tr>
+<td><strong>RTO</strong></td>
+<td>Recovery Time Objective</td>
+<td>恢复时间目标（多快能恢复）</td>
+</tr>
+</tbody></table></div>
+<h3 id="s">S</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>SAGA</strong></td>
+<td>—</td>
+<td>分布式事务模式（补偿事务链）</td>
+</tr>
+<tr>
+<td><strong>SDK</strong></td>
+<td>Software Development Kit</td>
+<td>软件开发工具包</td>
+</tr>
+<tr>
+<td><strong>SLA</strong></td>
+<td>Service Level Agreement</td>
+<td>服务等级协议</td>
+</tr>
+<tr>
+<td><strong>SLI</strong></td>
+<td>Service Level Indicator</td>
+<td>服务等级指标</td>
+</tr>
+<tr>
+<td><strong>SLO</strong></td>
+<td>Service Level Objective</td>
+<td>服务等级目标</td>
+</tr>
+<tr>
+<td><strong>SoC</strong></td>
+<td>Separation of Concerns</td>
+<td>关注点分离</td>
+</tr>
+<tr>
+<td><strong>SOA</strong></td>
+<td>Service-Oriented Architecture</td>
+<td>面向服务架构</td>
+</tr>
+<tr>
+<td><strong>SOLID</strong></td>
+<td>S.O.L.I.D Principles</td>
+<td>面向对象五大设计原则</td>
+</tr>
+<tr>
+<td><strong>SPOF</strong></td>
+<td>Single Point of Failure</td>
+<td>单点故障</td>
+</tr>
+<tr>
+<td><strong>SRE</strong></td>
+<td>Site Reliability Engineering</td>
+<td>站点可靠性工程</td>
+</tr>
+<tr>
+<td><strong>SSO</strong></td>
+<td>Single Sign-On</td>
+<td>单点登录</td>
+</tr>
+</tbody></table></div>
+<h3 id="t">T</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>TCC</strong></td>
+<td>Try-Confirm-Cancel</td>
+<td>分布式事务模式</td>
+</tr>
+<tr>
+<td><strong>TCO</strong></td>
+<td>Total Cost of Ownership</td>
+<td><strong>总拥有成本</strong>——评估技术方案的全生命周期成本</td>
+</tr>
+<tr>
+<td><strong>TDD</strong></td>
+<td>Test-Driven Development</td>
+<td>测试驱动开发</td>
+</tr>
+<tr>
+<td><strong>TPS</strong></td>
+<td>Transactions Per Second</td>
+<td>每秒事务数</td>
+</tr>
+<tr>
+<td><strong>TTD</strong></td>
+<td>Time To Detect</td>
+<td>故障发现时间</td>
+</tr>
+<tr>
+<td><strong>TTL</strong></td>
+<td>Time To Live</td>
+<td>存活时间（缓存/DNS）</td>
+</tr>
+<tr>
+<td><strong>TTR</strong></td>
+<td>Time To Resolve/Recover</td>
+<td>故障解决/恢复时间</td>
+</tr>
+</tbody></table></div>
+<h3 id="u-z">U-Z</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>全称</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>USE</strong></td>
+<td>Utilization, Saturation, Errors</td>
+<td>资源监控方法论</td>
+</tr>
+<tr>
+<td><strong>VIP</strong></td>
+<td>Virtual IP</td>
+<td>虚拟 IP（负载均衡）</td>
+</tr>
+<tr>
+<td><strong>VPA</strong></td>
+<td>Vertical Pod Autoscaler</td>
+<td>K8s 垂直自动扩缩容</td>
+</tr>
+<tr>
+<td><strong>WAF</strong></td>
+<td>Web Application Firewall</td>
+<td>Web 应用防火墙</td>
+</tr>
+<tr>
+<td><strong>YAGNI</strong></td>
+<td>You Aren&#39;t Gonna Need It</td>
+<td>不要过度设计原则</td>
+</tr>
+<tr>
+<td><strong>Zero Trust</strong></td>
+<td>—</td>
+<td>零信任安全模型（永不信任，始终验证）</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="总结-架构师成长路径">总结：架构师成长路径</h2>
+<pre><code>初级开发 (0-2 年)
+  │  基础扎实：Java 核心、数据库、Linux
+  ↓
+高级开发 (2-5 年)
+  │  技术深度：框架源码、中间件原理、性能调优
+  ↓
+架构师 (5-8 年)
+  │  架构广度 + 深度：分布式系统、高可用高并发设计、技术选型
+  │  商业思维：ROI / TCO / 技术与业务对齐
+  │  技术领导力：ADR / RFC / Tech Radar / 技术债管理
+  ↓
+首席架构师 / CTO (8+ 年)
+     技术战略 + 组织能力 + 商业洞察
+</code></pre>
+<blockquote>
+<p>🎯 <strong>记住</strong>：架构师的终极价值不是技术多牛，而是 <strong>用合适的技术解决真实的业务问题，并能让团队落地执行</strong>。</p>
+</blockquote>
+<hr>
+<p><em>本教程共 11 章，覆盖架构师需要掌握的技术体系、架构方法论、商业思维和管理能力。建议结合实际项目反复实践。</em></p>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#%E7%AC%AC%E4%B8%80%E7%AB%A0-%E6%9E%B6%E6%9E%84%E5%B8%88%E8%A7%92%E8%89%B2%E8%AE%A4%E7%9F%A5">第一章 架构师角色认知</a></li>
+<li><a href="#%E7%AC%AC%E4%BA%8C%E7%AB%A0-%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1%E6%A0%B8%E5%BF%83%E5%8E%9F%E5%88%99">第二章 架构设计核心原则</a></li>
+<li><a href="#%E7%AC%AC%E4%B8%89%E7%AB%A0-%E9%AB%98%E5%8F%AF%E7%94%A8%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1">第三章 高可用架构设计</a></li>
+<li><a href="#%E7%AC%AC%E5%9B%9B%E7%AB%A0-%E9%AB%98%E5%B9%B6%E5%8F%91%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1">第四章 高并发架构设计</a></li>
+<li><a href="#%E7%AC%AC%E4%BA%94%E7%AB%A0-%E5%88%86%E5%B8%83%E5%BC%8F%E7%B3%BB%E7%BB%9F%E6%9E%B6%E6%9E%84">第五章 分布式系统架构</a></li>
+<li><a href="#%E7%AC%AC%E5%85%AD%E7%AB%A0-%E5%BE%AE%E6%9C%8D%E5%8A%A1%E6%9E%B6%E6%9E%84">第六章 微服务架构</a></li>
+<li><a href="#%E7%AC%AC%E4%B8%83%E7%AB%A0-%E6%95%B0%E6%8D%AE%E6%9E%B6%E6%9E%84">第七章 数据架构</a></li>
+<li><a href="#%E7%AC%AC%E5%85%AB%E7%AB%A0-%E5%AE%89%E5%85%A8%E6%9E%B6%E6%9E%84">第八章 安全架构</a></li>
+<li><a href="#%E7%AC%AC%E4%B9%9D%E7%AB%A0-%E4%BA%91%E5%8E%9F%E7%94%9F%E4%B8%8E-devops">第九章 云原生与 DevOps</a></li>
+<li><a href="#%E7%AC%AC%E5%8D%81%E7%AB%A0-%E6%9E%B6%E6%9E%84%E5%86%B3%E7%AD%96%E4%B8%8E%E6%8A%80%E6%9C%AF%E7%AE%A1%E7%90%86">第十章 架构决策与技术管理</a></li>
+<li><a href="#%E7%AC%AC%E5%8D%81%E4%B8%80%E7%AB%A0-%E6%9E%B6%E6%9E%84%E5%B8%88%E5%B8%B8%E7%94%A8%E6%9C%AF%E8%AF%AD%E4%B8%8E%E5%90%8D%E8%AF%8D%E8%AF%8D%E5%85%B8">第十一章 架构师常用术语与名词词典</a></li>
+</ul>
+<hr>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/architect/architect-tiered-interview/">architect-tiered-interview</a></li>
+<li><a href="/posts/architect/architect-interview-map/">架构师面试官地图</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

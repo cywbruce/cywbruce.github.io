@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Java 设计模式面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>GoF 设计模式与面向对象设计原则</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>设计模式的每一道题，最终都会落到&quot;识别变化点 → 封装变化 → 面向接口编程 → 组合优于继承&quot;这条主线</strong>。只会背&quot;单例有几种写法&quot;却讲不清&quot;它防的是什么变化&quot;的人，基本停留在口诀记忆层。
+配套：本题库与 Spring / Java 基础与语法核心两套共同构成&quot;面向对象与设计能力定级体系&quot;，可作为定级总览中&quot;计算机基础&quot;方向的扩展套系独立使用。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（单例 / 工厂 / 代理的机理）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（装饰器 / 适配器 / 代理辨析与框架落地）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（重构 if-else 与避免过度设计）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：函数式、Sealed/模式匹配与云原生</a></li>
+<li><a href="#part-6">Part 6：能否用设计模式定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对设计模式的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>设计模式是<strong>前人针对反复出现的面向对象设计问题总结出的可复用解决方案</strong>，经典是 GoF 的 23 种，按目的分为<strong>创建型、结构型、行为型</strong>三类。</p>
+<p>背后有一组共同的设计原则，核心是 <strong>SOLID</strong>（尤其<strong>开闭原则</strong>：对扩展开放、对修改关闭），再加上<strong>迪米特法则（最少知道）</strong> 和<strong>合成复用原则（组合优于继承）</strong>。</p>
+<p>设计模式的本质是<strong>识别变化点并封装变化</strong>——把&quot;会变的&quot;和&quot;稳定的&quot;隔离，让变化不扩散；主要手段是<strong>面向接口编程</strong>而非面向实现。</p>
+<p>工作中最常见的是<strong>单例、工厂、代理、策略、模板方法、观察者、责任链</strong>，它们几乎都不是孤立使用，而是组合出现。</p>
+<p>主流框架里到处是模式：Spring 的 <strong>BeanFactory（工厂）、单例 Bean、动态代理（AOP）、JdbcTemplate（模板方法）、ApplicationEvent（观察者）、HandlerAdapter（适配器）</strong>。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 分类 / 设计原则（SOLID+开闭）/ 封装变化+面向接口 / 常用模式举例 / 框架落地 这几个点，对应入门到高级。能说出&quot;封装变化&quot;和&quot;开闭原则&quot;的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-gof-23-种模式怎么分类-六大设计原则是什么">Q1. GoF 23 种模式怎么分类？六大设计原则是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>创建型（5 种）</strong>：解决&quot;对象怎么创建&quot;——单例、工厂方法、抽象工厂、建造者、原型。</li>
+<li><strong>结构型（7 种）</strong>：解决&quot;类/对象怎么组合&quot;——代理、适配器、装饰器、外观、享元、组合、桥接。</li>
+<li><strong>行为型（11 种）</strong>：解决&quot;对象间如何交互与职责分配&quot;——策略、模板方法、责任链、观察者、状态、命令、迭代器、中介者、访问者、备忘录、解释器。</li>
+<li><strong>六大原则</strong>：<strong>S</strong>RP 单一职责 / <strong>O</strong>CP 开闭（<strong>核心</strong>：对扩展开放、对修改关闭）/ <strong>L</strong>SP 里氏替换 / <strong>I</strong>SP 接口隔离 / <strong>D</strong>IP 依赖倒置 = SOLID；再加<strong>迪米特法则（最少知道）</strong> 与<strong>合成复用原则（组合优于继承）</strong>。</li>
+</ul>
+<p><strong>追问 1：为什么开闭原则是核心？怎么做到&quot;对修改关闭&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为&quot;需求变化&quot;是软件永恒的主题，开闭原则的目标是<strong>加新功能时尽量不改已有代码</strong>。落地手段是<strong>抽象 + 多态</strong>：把变化点抽成接口，新需求通过新增实现类接入，而不是改原有分支判断。策略、工厂模式都是它的典型载体。</p>
+</blockquote>
+<p><strong>追问 2：里氏替换和多态是什么关系？违反 LSP 有哪些典型信号？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> LSP 是多态正确性的保证——子类必须能&quot;无缝&quot;当作父类用。违反信号：子类<strong>抛出父类不会抛的异常</strong>、<strong>返回 null 而父类有值</strong>、或<strong>空实现父类方法</strong>（如&quot;正方形继承长方形&quot;导致 setWidth 语义冲突）。违反 LSP 往往意味着继承用错，应改用组合。</p>
+</blockquote>
+<hr>
+<h3 id="q2-单例模式有哪几种写法-各自优缺点">Q2. 单例模式有哪几种写法？各自优缺点？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>实现</th>
+<th>线程安全</th>
+<th>懒加载</th>
+<th>评价</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>饿汉式</td>
+<td>是（类加载即创建）</td>
+<td>否</td>
+<td>简单；但可能提前占资源</td>
+</tr>
+<tr>
+<td>懒汉式（synchronized）</td>
+<td>是</td>
+<td>是</td>
+<td>每次 get 都加锁，性能差</td>
+</tr>
+<tr>
+<td>DCL 双重检查</td>
+<td>是（需 volatile）</td>
+<td>是</td>
+<td>推荐写法之一，但易写错</td>
+</tr>
+<tr>
+<td>静态内部类</td>
+<td>是（JVM 类加载保证）</td>
+<td>是</td>
+<td><strong>推荐</strong>，无锁且懒加载</td>
+</tr>
+<tr>
+<td>枚举</td>
+<td>是</td>
+<td>否</td>
+<td><strong>最安全</strong>，防反射/序列化破坏</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>饿汉式：利用<strong>类加载的线程安全性</strong>，实例在类初始化时创建。</li>
+<li>静态内部类：JVM 加载外部类时<strong>不加载内部类</strong>，调用 getInstance 才触发内部类加载，兼具懒加载与安全。</li>
+<li>枚举：<code>INSTANCE</code>，写法极简，《Effective Java》推荐为单例首选。</li>
+</ul>
+<p><strong>追问 1：饿汉式何时创建对象？为什么&quot;非懒加载&quot;可能有问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 在<strong>类初始化阶段</strong>（<code>&lt;clinit&gt;</code>）创建。若构造很重而该类加载后始终没被用到，会白白占用内存/资源并拖慢类加载。所以它适合实例创建成本低、或一定会被用到的场景。</p>
+</blockquote>
+<p><strong>追问 2：静态内部类为什么天然线程安全？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> JVM 加载类时会为 <code>&lt;clinit&gt;</code> 加<strong>初始化锁</strong>，保证同一时刻只有一个线程初始化类；内部类 <code>SingletonHolder</code> 只在首次被主动使用时加载且只加载一次。这是 JVM 规范保证的，无需显式加锁。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（单例 / 工厂 / 代理的机理）</h2>
+<blockquote>
+<p>这是&quot;背过写法&quot;和&quot;懂背后机理&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-dcl-双重检查锁-为什么必须加-volatile-反射和序列化如何破坏单例">Q3. DCL（双重检查锁）为什么必须加 volatile？反射和序列化如何破坏单例？</h3>
+<p><strong>标准答案：</strong>
+DCL 写法：</p>
+<pre><code class="language-java">public class Singleton {
+    private static volatile Singleton instance; // volatile 是关键
+    private Singleton() {}
+    public static Singleton getInstance() {
+        if (instance == null) {             // 第一次检查
+            synchronized (Singleton.class) {
+                if (instance == null)       // 第二次检查：防重复创建
+                    instance = new Singleton();
+            }
+        }
+        return instance;
+    }
+}
+</code></pre>
+<ul>
+<li><code>new Singleton()</code> 非原子，分三步：<strong>① 分配内存 → ② 初始化对象 → ③ 引用指向该地址</strong>。</li>
+<li>不加 volatile，<strong>指令重排</strong>可能把 ②③ 调换：线程 A 执行到③（instance 已非 null，但对象未初始化完），线程 B 第一次检查发现非 null 就取走一个**&quot;半初始化&quot;对象**，使用时可能出错。</li>
+<li>volatile 通过<strong>禁止特定指令重排（写屏障）</strong> 保证②在③之前完成，杜绝&quot;未初始化对象逸出&quot;。</li>
+<li><strong>反射/序列化破坏</strong>：<code>setAccessible(true)</code> 能调私有构造再 new；防御是构造器加&quot;非空则抛异常&quot;守卫。反序列化绕过构造<strong>重建对象</strong>；防御是实现 <code>readResolve()</code> 返回现有实例。</li>
+</ul>
+<p><strong>追问 1：volatile 在这里保证的是可见性还是有序性？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 两者都有，但<strong>防重排（有序性）是关键</strong>。可见性保证改动能被看见；但若发生重排，&quot;被看见的值&quot;本身就是错的。所以 DCL 的核心痛点是<strong>有序性</strong>——这是它与 volatile+JMM 题库的交叉考点。</p>
+</blockquote>
+<p><strong>追问 2：为什么枚举单例最安全？它就没有缺点吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 安全在于：① 反射调用枚举构造会被 JVM 拒绝（<code>cannot reflectively create enum objects</code>）；② 序列化只写<strong>名字</strong>，反序列化经 <code>Enum.valueOf</code> 找唯一实例，<strong>不新建对象</strong>。缺点：<strong>非懒加载</strong>（类加载即创建全部枚举项）、<strong>不能继承类</strong>、语义稍显别扭；若需延迟加载大资源或复杂继承，枚举不方便。工程上常权衡选静态内部类，但要清楚&quot;论安全性枚举最强&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q4-简单工厂-工厂方法-抽象工厂有什么区别和演进关系">Q4. 简单工厂、工厂方法、抽象工厂有什么区别和演进关系？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>简单工厂</strong>（静态工厂，非 GoF）：一个工厂类按参数（switch/if）创建不同产品。优点：调用方不必知道类名；缺点：<strong>加新产品要改工厂判断分支，违反开闭原则</strong>。</li>
+<li><strong>工厂方法</strong>：把工厂也抽象出来，每个产品对应一个具体工厂，由子类决定创建哪一种。优点：<strong>加新产品只加产品类+工厂类，不改原有代码（符合开闭）</strong>；缺点：类数量膨胀。</li>
+<li><strong>抽象工厂</strong>：围绕一个&quot;产品族&quot;创建<strong>一系列相关产品</strong>（如 Button + TextField 的 Win/Mac 两套）。优点：保证同族一致性、切换产品族方便；缺点：<strong>加新产品维度很麻烦</strong>，要改所有工厂接口。</li>
+<li>演进主线：<strong>简单工厂（一厂多品）→ 工厂方法（一品一厂）→ 抽象工厂（一厂一族）</strong>。</li>
+</ul>
+<p><strong>追问 1：工厂方法如何体现&quot;把简单工厂的分支判断外移&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 简单工厂的 <code>switch(type)</code> 分支，在工厂方法里变成了<strong>多态</strong>——不再由一个工厂 if/else 判断，而由调用方选择注入哪个具体工厂，<code>create()</code> 被多态分派到对应实现。<strong>用&quot;选择实现类&quot;替代&quot;判断类型码&quot;</strong>，正是开闭原则的落地。</p>
+</blockquote>
+<p><strong>追问 2：Spring 的 BeanFactory 属于哪种工厂？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 更接近<strong>工厂方法 + 简单工厂的结合体</strong>。<code>BeanFactory</code> 是顶级接口，<code>getBean()</code> 按名称/类型返回对象，底层按 BeanDefinition 反射创建，相当于一个&quot;超级工厂&quot;。它把对象创建从 <code>new</code> 中解放出来交给容器，是控制反转（IOC）的载体。</p>
+</blockquote>
+<hr>
+<h3 id="q5-jdk-动态代理和-cglib-代理的原理与区别-如何被-spring-aop-使用">Q5. JDK 动态代理和 CGLIB 代理的原理与区别？如何被 Spring AOP 使用？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>JDK 动态代理</th>
+<th>CGLIB 代理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>机制</td>
+<td>基于<strong>接口</strong>，<code>Proxy</code> + <code>InvocationHandler</code>，运行时生成实现接口的代理类</td>
+<td>基于<strong>继承</strong>，用 ASM 生成目标类<strong>子类</strong>，重写方法织入增强</td>
+</tr>
+<tr>
+<td>前提</td>
+<td>目标类<strong>必须实现接口</strong></td>
+<td>无需接口；但类/方法<strong>不能是 final</strong></td>
+</tr>
+<tr>
+<td>依赖</td>
+<td>JDK 原生</td>
+<td>第三方库（Spring Core 已内置）</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>调用略慢（反射），JDK 8+ 已大幅优化</td>
+<td>创建较慢，<strong>调用较快</strong>（FastClass）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>Spring AOP 选择</strong>：目标类<strong>有接口 → 默认 JDK 动态代理</strong>；<strong>无接口 → CGLIB</strong>；可用 <code>proxyTargetClass=true</code> 强制 CGLIB。两者本质都是<strong>代理模式</strong>的运行时实现，用于方法前后织入横切逻辑（事务、日志、权限）。</li>
+</ul>
+<p><strong>追问 1：Spring Boot 2.x 之后默认代理方式变了吗？为什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>变了</strong>。Spring Boot 2.0 起 <code>spring.aop.proxy-target-class</code> <strong>默认改为 true</strong>，即默认用 <strong>CGLIB</strong>。原因：① 避免&quot;没接口的类无法被代理&quot;的坑；② CGLIB 调用性能更好；③ 减少 JDK 与 CGLIB 语义差异带来的困惑。能提到这个版本变化是明显加分点。</p>
+</blockquote>
+<p><strong>追问 2：代理模式和装饰器都能&quot;增强功能&quot;，怎么区分？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 见 Part 3 Q6——这是本题库<strong>核心区分度题</strong>。简答：<strong>代理控制访问</strong>（隐藏真实对象、做权限/延迟/远程），<strong>装饰器增强功能</strong>（透明叠加职责、可嵌套）。差异主要在<strong>意图</strong>而非结构。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（装饰器 / 适配器 / 代理辨析与框架落地）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清&quot;结构型模式之间的意图差异&quot;以及&quot;模式在框架中的真实落地&quot;，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q6-装饰器-适配器-代理三者都是-包一层-如何准确辨析">Q6. 装饰器、适配器、代理三者都是&quot;包一层&quot;，如何准确辨析？</h3>
+<p><strong>标准答案：</strong> （能讲清&quot;意图不同、结构相似&quot;基本是 L3+）</p>
+<p>三者结构上都持有被包装对象的引用，但<strong>目的（意图）完全不同</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>核心意图</th>
+<th>接口关系</th>
+<th>典型例子</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>装饰器 Decorator</strong></td>
+<td><strong>增强/叠加功能</strong>，透明扩展</td>
+<td>与被装饰者<strong>实现同一接口</strong></td>
+<td><code>BufferedInputStream</code> 包装流；MyBatis 缓存装饰器</td>
+</tr>
+<tr>
+<td><strong>适配器 Adapter</strong></td>
+<td><strong>转换接口</strong>，兼容不匹配的类</td>
+<td><strong>实现目标接口、内部持有被适配者</strong>（接口不同）</td>
+<td><code>Arrays.asList()</code>；<code>InputStreamReader</code>（字节→字符）</td>
+</tr>
+<tr>
+<td><strong>代理 Proxy</strong></td>
+<td><strong>控制访问</strong>，隔离真实对象</td>
+<td>与真实对象<strong>同一接口</strong></td>
+<td>JDK 动态代理；Spring AOP；<code>unmodifiableList</code></td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>一句话记忆</strong>：装饰器&quot;<strong>加功能</strong>&quot;、适配器&quot;<strong>转接口</strong>&quot;、代理&quot;<strong>控访问</strong>&quot;。</li>
+<li>装饰器强调<strong>递归嵌套</strong>（可层层套），代理通常只包一层且<strong>客户端可能不知道真实对象存在</strong>。</li>
+</ul>
+<p><strong>追问 1：装饰器和代理都实现同一接口，如何进一步区分？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 看<strong>客户端感知与关注点</strong>。装饰器重点是<strong>功能叠加</strong>，客户端主动选择套哪些装饰器（<code>new BufferedInputStream(new FileInputStream(...))</code>），层层透明叠加；代理重点是<strong>访问控制或隐藏真实对象</strong>，客户端往往只感知代理、甚至不知道被代理对象（远程代理、懒加载代理）。此外装饰器可<strong>递归组合多个</strong>，代理一般一对一。</p>
+</blockquote>
+<p><strong>追问 2：外观（Facade）和适配器、装饰器有什么不同？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>外观</strong>为<strong>复杂子系统提供统一高层入口</strong>，简化调用（如 Slf4j 封装日志实现），对象是&quot;<strong>一群类</strong>&quot;而非单个；适配器兼容<strong>单个接口不匹配</strong>，装饰器增强<strong>单个对象功能</strong>。外观强调&quot;<strong>化繁为简</strong>&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q7-spring-框架中用到了哪些设计模式-行为型模式又如何区分">Q7. Spring 框架中用到了哪些设计模式？行为型模式又如何区分？</h3>
+<p><strong>标准答案：</strong> （考察&quot;模式落地&quot;的广度，能归类者 L3+）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>Spring 中的体现</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>工厂模式</strong></td>
+<td><code>BeanFactory</code> / <code>ApplicationContext</code> 创建管理 Bean</td>
+</tr>
+<tr>
+<td><strong>单例模式</strong></td>
+<td>Bean 默认 singleton 作用域；容器本身是单例</td>
+</tr>
+<tr>
+<td><strong>代理模式</strong></td>
+<td>AOP（JDK/CGLIB）、<code>@Transactional</code> 事务增强</td>
+</tr>
+<tr>
+<td><strong>模板方法</strong></td>
+<td><code>JdbcTemplate</code> / <code>RestTemplate</code> / <code>RabbitTemplate</code></td>
+</tr>
+<tr>
+<td><strong>观察者模式</strong></td>
+<td><code>ApplicationEvent</code> / <code>ApplicationListener</code> 事件机制</td>
+</tr>
+<tr>
+<td><strong>适配器模式</strong></td>
+<td><code>HandlerAdapter</code>、<code>MessageListenerAdapter</code></td>
+</tr>
+<tr>
+<td><strong>策略模式</strong></td>
+<td><code>InstantiationStrategy</code>、不同 <code>Resource</code> 实现</td>
+</tr>
+<tr>
+<td><strong>装饰者 / 建造者</strong></td>
+<td><code>HttpServletRequestWrapper</code> / <code>BeanDefinitionBuilder</code>、<code>UriComponentsBuilder</code></td>
+</tr>
+<tr>
+<td><strong>职责链模式</strong></td>
+<td><code>HandlerInterceptor</code> 链、<code>FilterChain</code></td>
+</tr>
+</tbody></table></div>
+<p><strong>行为型核心区分</strong>（策略 / 模板方法 / 责任链 / 状态）：</p>
+<ul>
+<li><strong>策略</strong>：一族可互换算法，运行时<strong>主动选一个</strong>（支付方式）。</li>
+<li><strong>模板方法</strong>：<strong>父类定骨架、子类重写步骤</strong>，靠继承+钩子。</li>
+<li><strong>责任链</strong>：请求沿<strong>处理链</strong>传递，每级决定处理或转发（Filter 链、审批流）。</li>
+<li><strong>状态</strong>：<strong>内部状态改变驱动行为改变</strong>，消除状态 if-else（订单状态机）。</li>
+</ul>
+<p><strong>追问 1：JdbcTemplate 是如何用模板方法 + 回调的？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 传统模板方法靠<strong>继承重写</strong>，但 Java 单继承受限；<code>JdbcTemplate</code> 改用<strong>接口回调</strong>——把&quot;处理结果集&quot;封装进 <code>RowMapper</code> 传入，既复用&quot;取连接→建语句→执行→关连接&quot;的骨架，又避免继承。这是<strong>模板方法 + 策略/回调</strong>的组合应用。</p>
+</blockquote>
+<p><strong>追问 2：策略模式和状态模式都用接口替换 if-else，区别在哪？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 看<strong>谁决定切换</strong>。策略由<strong>客户端显式选择</strong>，策略间彼此独立无感知；状态由<strong>对象内部状态自动驱动</strong>切换，状态间可能互相转换，且常持有 Context 引用以触发迁移。简言之：<strong>策略是&quot;选一个&quot;，状态是&quot;自己变&quot;</strong>。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（重构 if-else 与避免过度设计）</h2>
+<h3 id="q8-代码里有大量-if-else-分支-如何用设计模式重构-如何避免过度设计">Q8. 代码里有大量 if-else 分支，如何用设计模式重构？如何避免过度设计？</h3>
+<p><strong>标准答案：</strong> （考察模式与真实场景的匹配，L3/L4 分水岭）</p>
+<p>以&quot;按订单类型算折扣&quot;的庞大 if-else 为例，重构路径：</p>
+<ol>
+<li>分支是**&quot;多选一算法&quot; → 策略 + Map 注册**：定义接口、各类型实现，<code>Map&lt;Type, Strategy&gt;</code> 启动时注册，<code>getStrategy(type).discount()</code> 一行替代 if-else。</li>
+<li>分支是**&quot;创建不同对象&quot; → 工厂模式**：把 <code>new XXX</code> 的分支交给工厂。</li>
+<li>分支是**&quot;固定流程中步骤不同&quot; → 模板方法**：抽公共骨架，差异用回调/子类。</li>
+<li>分支是**&quot;多级流转/审批&quot; → 责任链**；分支是**&quot;状态流转&quot; → 状态模式**。</li>
+</ol>
+<p><strong>避免过度设计</strong>：</p>
+<ul>
+<li><strong>有真实变化点才抽象</strong>：至少已有 2–3 个明确可替换实现，或需求预告会变，才引入模式（YAGNI 原则）。</li>
+<li><strong>先简单后重构</strong>：先用直白代码实现，变化真正出现、if-else 开始腐化时再重构（&quot;三次法则&quot;）。</li>
+<li><strong>能说出&quot;封装了什么变化&quot;</strong>：说不清防的是什么变化，多半是过度设计；模式是工具不是 KPI。</li>
+</ul>
+<p><strong>追问 1：用 Map + 策略替代 if-else 有什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>空策略兜底</strong>：Map 找不到时要有默认实现或明确报错，避免 NPE；② <strong>策略膨胀</strong>：分支过多时类会很多，需配合自动注册（如 Spring 注入所有实现按 key 建 Map）；③ <strong>别为消除而消除</strong>：只为两个稳定分支引入一堆类是过度设计。</p>
+</blockquote>
+<p><strong>追问 2：违反 YAGNI、提前抽象的具体代价是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>认知负担</strong>：后来者要理解一堆抽象才能改一行；② <strong>僵化</strong>：错误抽象一旦铺开，比 if-else 更难改（&quot;错误的抽象比重复更昂贵&quot;）；③ <strong>性能/调试成本</strong>：多层代理让调用链和排障复杂。所以&quot;<strong>先让它跑，再让它对，最后让它可扩展</strong>&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q9-建造者模式解决什么问题-和-lombok-builder-什么关系-其余行为型模式如何速记">Q9. 建造者模式解决什么问题？和 Lombok @Builder 什么关系？其余行为型模式如何速记？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>建造者模式</strong>：对象<strong>构造参数多、可选参数多</strong>时，用 <code>XxxBuilder</code> 分步设置、最后 <code>build()</code> 一次性构造，避免&quot;重叠构造器&quot;和长串 null。优点：可读性好、参数顺序无关、可校验、可构造<strong>不可变对象</strong>。</li>
+<li><strong>Lombok <code>@Builder</code></strong>：编译期<strong>自动生成</strong>上述 Builder 代码（私有全参构造 + <code>builder()</code> + 内部 Builder 类），是<strong>建造者模式的代码生成工具</strong>，思想不变、省去样板代码；注意加了 @Builder 会<strong>丢失无参构造</strong>，需配合 <code>@NoArgsConstructor</code> / <code>@AllArgsConstructor</code>。</li>
+<li><strong>其余模式速记</strong>：</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>一句话意图</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>观察者</strong></td>
+<td>一对多依赖，主题变化自动通知（发布-订阅）</td>
+</tr>
+<tr>
+<td><strong>命令 / 备忘录</strong></td>
+<td>请求封装成对象支持撤销重做（命令）；保存内部状态支持回滚（备忘录）</td>
+</tr>
+<tr>
+<td><strong>迭代器 / 中介者</strong></td>
+<td>不暴露内部表示统一遍历（迭代器）；用中介封装多对象交互降耦合（中介者）</td>
+</tr>
+<tr>
+<td><strong>访问者</strong></td>
+<td>不改元素类前提下增加新操作（双分派）</td>
+</tr>
+<tr>
+<td><strong>享元</strong></td>
+<td>共享大量细粒度对象的<strong>内部状态</strong>省内存（<code>Integer</code> 缓存池）</td>
+</tr>
+<tr>
+<td><strong>组合 / 桥接</strong></td>
+<td>组成树形结构统一对待个体与整体（组合）；抽象与实现分离各自变化（桥接）</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：访问者模式为什么&quot;加新操作容易、加新元素难&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 访问者把操作封装在 Visitor 类里，加新操作只需<strong>新增一个 Visitor 实现</strong>；但每个元素类都要有 <code>accept(visitor)</code>，所以<strong>加新元素类型要改所有 Visitor</strong>。适合&quot;元素结构稳定、操作常变&quot;的场景。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-函数式-sealed-模式匹配与云原生">Part 5：2026 新趋势：函数式、Sealed/模式匹配与云原生</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野与对现代 Java 演进的跟进。</p>
+</blockquote>
+<h3 id="q10-函数式编程-lambda-map-能否替代策略模式-sealed-record-又有何影响">Q10. 函数式编程（Lambda + Map）能否替代策略模式？Sealed/Record 又有何影响？</h3>
+<p><strong>标准答案：</strong> （考察版本事实准确性）</p>
+<ul>
+<li><strong>Lambda 简化策略</strong>：简单场景可用 Lambda 把策略压缩成函数式接口，配合 <code>Map&lt;Key, Function&gt;</code> 注册，消除大量策略类：</li>
+</ul>
+<pre><code class="language-java">Map&lt;PayType, Function&lt;Order, BigDecimal&gt;&gt; strategies =
+    Map.of(ALIPAY, this::payByAli, WECHAT, this::payByWechat);
+strategies.get(type).apply(order);
+</code></pre>
+<p>  策略<strong>逻辑复杂、有状态、需多态或依赖注入</strong>时，仍用完整策略类更清晰可测。<strong>Lambda 是策略模式的轻量表达而非取代</strong>——&quot;封装可互换算法&quot;的思想不变。</p>
+<ul>
+<li><strong>版本事实（务必准确）</strong>：<strong>Record</strong> 是 JEP 395，<strong>JDK 16</strong> 正式；<strong>Sealed Classes</strong> 是 JEP 409，<strong>JDK 17</strong> 正式；<strong>switch 模式匹配</strong> 是 JEP 441，<strong>JDK 21</strong> 正式（此前为预览）。</li>
+<li><strong>Sealed + 模式匹配简化访问者</strong>：Sealed 把可能子类型封闭，编译器知道&quot;子类就这几种&quot;，配合 switch 模式匹配可直接穷举：</li>
+</ul>
+<pre><code class="language-java">sealed interface Shape permits Circle, Rect {}
+BigDecimal area(Shape s) = switch (s) {
+    case Circle c -&gt; ...; case Rect r -&gt; ...;
+};  // 穷尽、无需 default，新增子类编译器提示
+</code></pre>
+<p>  这让&quot;对不同子类型做不同操作&quot;很直观，<strong>很多场景不再需要完整的访问者双分派</strong>；但 Sealed 要求<strong>子类受控</strong>，开放扩展场景仍需访问者。</p>
+<ul>
+<li><strong>Record 对 DTO/Builder 的影响</strong>：一行 <code>record User(String name, int age) {}</code> 生成不可变 DTO（自动 equals/hashCode/getter），<strong>替代大量纯数据 DTO 和部分 Builder 场景</strong>；但 Record <strong>不可变、无 setter</strong>，复杂/可选参数多时仍需 Builder，两者可组合（@Builder 可标注 Record 上）。</li>
+</ul>
+<p><strong>追问：Sealed Classes 是&quot;访问者模式的终结者&quot;吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是，是<strong>另一种更简单的解法</strong>。Sealed 前提是&quot;<strong>类型集合封闭且可预知</strong>&quot;，此时穷举 switch 最简洁；当类型体系<strong>对外开放</strong>（第三方可扩展）时，访问者仍不可替代。体现&quot;版本事实 + 适用边界&quot;才是 L5 水准。</p>
+</blockquote>
+<hr>
+<h3 id="q11-设计模式在云原生与微服务架构中如何演变">Q11. 设计模式在云原生与微服务架构中如何演变？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>地位变化</strong>：GoF 模式解决<strong>单进程内对象协作</strong>；云原生/微服务把复杂度转移到<strong>进程间、服务间</strong>，诞生了架构级模式（Sidecar、Circuit Breaker、API Gateway、Saga），但<strong>思想一脉相承</strong>——仍是&quot;封装变化、隔离关注点&quot;。</li>
+<li><strong>演变举例</strong>：<strong>代理 → 服务网格 Sidecar</strong>（通信/重试/熔断抽到 sidecar）；<strong>责任链 → 网关 Filter 链</strong>（Spring Cloud Gateway、K8s admission webhook）；<strong>状态机 → 工作流引擎</strong>（Temporal 等实现分布式状态模式）；<strong>单例/工厂 → 容器 IOC</strong>（生命周期交给 Spring/K8s，控制反转升到平台级）；<strong>函数式/Serverless</strong> 削弱有状态对象模式，转向事件驱动（观察者→事件总线）+ 外部存储。</li>
+</ul>
+<p><strong>追问：微服务时代 GoF 模式过时了吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 没有过时，只是<strong>层次上移</strong>。单个服务内部依然大量用单例、工厂、策略、模板方法（Spring 本身就是证明）；服务间问题用架构模式解决。优秀工程师要能<strong>在两个层次都识别变化点并恰当封装</strong>——这正是区分 L4 与 L5 的能力。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用设计模式定级-如何定级">Part 6：能否用设计模式定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，设计模式是考察&quot;抽象能力与工程品味&quot;最好的探针之一</strong>——它天然分层：背过定义 → 知道分类与原则 → 懂单例/工厂/代理机理 → 能辨析相似模式 → 能在框架中识别 → 能结合场景重构 → 懂体系演进。但设计模式<strong>极易背题</strong>，&quot;会背区别不会用&quot;很常见，一定要用<strong>实战题（Part 4）与辨析题（Part 3）交叉验证</strong>。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>能说单例几种写法、知道 23 种分类；说不清设计原则与背后机理</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂 DCL 为何 volatile、工厂演进、动态代理原理；辨析相似模式吃力</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能辨析装饰器/适配器/代理、说清 Spring 用了哪些模式及其意图</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>能用模式重构 if-else、判断何时不该用模式、有真实落地与取舍经验</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进函数式/Sealed/云原生演进，能做抽象归纳与技术选型</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;分类 + 封装变化 + 开闭原则&quot;→ 至少 L2；只会背&quot;单例有五种写法&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;与&quot;区别&quot;：DCL 为何必须 volatile（JMM 有序性，交叉 volatile 题库）？装饰器/适配器/代理都是&quot;包一层&quot;，意图差在哪（意图而非结构）？为何 Spring Boot 2 默认改用 CGLIB（版本事实 + 权衡）？</p>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出**自己重构 if-else、封装 SDK、排查事务失效（代理没生效）**的真实经历与细节。</li>
+<li><strong>抽象能力</strong>：能否把多个模式归纳到统一本质——&quot;<strong>都是封装变化点、面向接口、组合优于继承</strong>&quot;，并说出&quot;防的是什么变化&quot;。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;<strong>什么场景不该用模式</strong>&quot;、过度设计的代价、JDK 代理 vs CGLIB 的取舍——只会背优点、讲不出边界的通常停在 L2。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位调整：业务开发问到 Part 4 足够；架构/中间件团队深挖 Part 5。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>别把&quot;23 种模式默写&quot;当难题</strong>：那是记忆力测试，不是能力测试。重点问&quot;意图、区别、何时用/不用&quot;。</li>
+<li><strong>把&quot;模式辨析&quot;和&quot;重构实战&quot;作为 L3/L4 分水岭</strong>：能当场辨析装饰器 vs 代理、把一段 if-else 讲出重构思路的，是真懂。</li>
+<li><strong>警惕&quot;八股式正确但无实战&quot;</strong>：Spring 用了哪些模式背得滚瓜烂熟，却说不清自己项目里用过哪个模式——要压级。</li>
+<li><strong>版本事实要较真</strong>：Record(16)/Sealed(17)/switch 模式匹配(21) 的正式版年份是高频陷阱，答错说明&quot;伪学习&quot;。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>谈设计模式理解？→（23 种三类 + 设计原则 + 封装变化 + 框架落地）</li>
+<li>23 种如何分类？六大原则？→（创建/结构/行为；SOLID+迪米特+合成复用，开闭核心）</li>
+<li>单例有哪几种写法？→（饿汉/懒汉/DCL/静态内部类/枚举）</li>
+<li>DCL 为何 volatile？反射/序列化如何破坏单例？→（防重排避免半初始化对象；setAccessible/readResolve；枚举最安全）</li>
+<li>简单/工厂方法/抽象工厂区别？→（一厂多品 → 一品一厂 → 一厂一族）</li>
+<li>JDK 代理 vs CGLIB？→（接口/继承；Spring AOP 选择；Boot2 默认 CGLIB）</li>
+<li>装饰器/适配器/代理辨析？→（加功能/转接口/控访问，意图不同结构相似）</li>
+<li>Spring 用了哪些模式？行为型如何区分？→（工厂/单例/代理/模板/观察者/适配器/策略/职责链；策略选一个、状态自己变）</li>
+<li>if-else 如何重构？何时不该用模式？→（策略+Map/工厂/模板/责任链；YAGNI、三次法则）</li>
+<li>建造者 + @Builder？其余模式？→（分步构造不可变对象；观察者/命令/迭代器/访问者等意图）</li>
+<li>函数式/Sealed/云原生演进？→（Lambda 简化策略；Sealed+模式匹配简化访问者；架构级模式）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–8 问 → L3</li>
+<li>答到第 9–10 问 + 有真实重构/取舍 → L4</li>
+<li>答到第 11 问 + 体系化归纳与版本事实准确 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;设计模式越多越高级&quot;、把装饰器/适配器/代理混为一谈且说不清意图差异、说不清 DCL 为何要 volatile、把 Record/Sealed/switch 模式匹配的正式版年份张冠李戴 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 GoF《设计模式》、Spring Framework 官方文档、《Effective Java》、JDK 官方 JEP（395 Record / 409 Sealed / 441 switch 模式匹配）及 2026 年 Java 后端面试趋势资料。涉及版本细节以官方发布为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

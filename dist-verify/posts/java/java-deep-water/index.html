@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>Java 如何快速掌握：路径与深水区</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>语法层过关之后，按这条线往下挖：</p>
+<pre><code class="language-text">语法 / OOP → 集合框架 → 异常与 IO/NIO → 并发（JUC）→ JVM → 工程化（构建 / 框架）
+</code></pre>
+<h2 id="深水区清单">深水区清单</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>领域</th>
+<th>核心知识点</th>
+<th>难度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>集合框架</td>
+<td><code>HashMap</code> 链表转红黑树、<code>ArrayList</code> 1.5 倍扩容、<code>ConcurrentHashMap</code> 演进</td>
+<td>中</td>
+</tr>
+<tr>
+<td>JVM</td>
+<td>类加载、堆栈方法区、GC（G1/ZGC）、JIT</td>
+<td>高</td>
+</tr>
+<tr>
+<td>并发</td>
+<td>线程池七参数、锁升级、<code>volatile</code> / <code>synchronized</code>、JUC</td>
+<td>高</td>
+</tr>
+<tr>
+<td>反射与代理</td>
+<td><code>Class</code>、JDK 动态代理 vs CGLIB</td>
+<td>中高</td>
+</tr>
+<tr>
+<td>字节码</td>
+<td><code>javap</code>、ASM / Javassist</td>
+<td>中高</td>
+</tr>
+</tbody></table></div>
+<h2 id="关键直觉">关键直觉（够用版）</h2>
+<h3 id="hashmap">HashMap</h3>
+<p>JDK8+：数组 + 链表 + 红黑树。链表长度 ≥ 8 且容量 ≥ 64 时树化；负载因子默认 0.75，超过阈值扩容。</p>
+<pre><code class="language-java">HashMap&lt;String, Integer&gt; map = new HashMap&lt;&gt;(16);
+map.put(&quot;key&quot;, 1);
+// 超过 16 * 0.75 = 12 个元素倾向扩容到 32
+</code></pre>
+<h3 id="线程池">线程池</h3>
+<pre><code class="language-java">new ThreadPoolExecutor(
+  5, 10,
+  60L, TimeUnit.SECONDS,
+  new LinkedBlockingQueue&lt;&gt;(100),
+  new ThreadPoolExecutor.AbortPolicy()
+);
+</code></pre>
+<p>要能讲清：核心/最大线程、队列满了怎么办、四种常见拒绝策略、为什么不建议 Executors 无界队列默认工厂。</p>
+<h2 id="怎么验证-学会了">怎么验证「学会了」</h2>
+<pre><code class="language-bash">javac Main.java
+javap -c Main.class   # 看字节码
+</code></pre>
+<p>再用 JVisualVM / Arthas 看运行时。读《深入理解 Java 虚拟机》《Java 并发编程实战》。</p>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/java/jvm-gc-basics/">JVM GC 入门</a>  </li>
+<li><a href="/posts/java/gc-across-languages/">多语言 GC 对比</a>  </li>
+<li><a href="/posts/guides/language-mastery/">三语言掌握总览</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

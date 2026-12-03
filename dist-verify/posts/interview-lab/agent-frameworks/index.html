@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Agent 框架与编排面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>Agent 框架本质与编排能力（状态机/图/多 Agent 协作）</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>每道题最终都落到&quot;框架把模型+工具+记忆+循环封装为可编排组件，而 Agent 编排的本质是有状态的状态机/图，核心在可控性与失败恢复&quot;这条主线</strong>。会拼 Chain 写 Demo、却讲不清循环/回退/人工介入如何用图表达、状态如何设计的人，基本停留在 API 记忆层。配套：与 TypeScript/并发/技术栈等套题共同构成&quot;全栈工程师面试定级体系&quot;，可独立使用，按 L1–L5 统一标尺定级。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（核心抽象与状态机）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（图编排与多 Agent，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（版本、抽象泄漏与可观测性）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势（编排收敛、协议与 context engineering）</a></li>
+<li><a href="#part-6">Part 6：能否用 Agent 框架定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 Agent 框架与编排的理解。</strong>（标准答法 30 秒，五个得分点）</p>
+<blockquote>
+<p>Agent 框架把大模型应用的核心要素——<strong>模型（Model）、工具（Tool）、记忆（Memory）、循环（Loop）</strong> ——封装成<strong>可组合、可编排的组件</strong>，让开发者从&quot;手写 while 循环调 API&quot;升级到&quot;声明式地搭流程&quot;。
+主流框架定位不同：<strong>LangChain</strong> 是通用组件库、<strong>LangGraph</strong> 做有状态的图/状态机编排、<strong>LlamaIndex</strong> 偏 RAG/数据索引、<strong>AutoGen/CrewAI</strong> 偏多 Agent 协作、<strong>Dify</strong> 是低代码平台、<strong>OpenAI Agents SDK</strong> 走轻量路线。
+编排的本质是<strong>状态机</strong>：以 LangGraph 为例，<strong>节点（node）+ 边（edge）+ 共享 state + 条件边（conditional edge）</strong> 表达循环、分支、回退，比线性 Chain 更适合&quot;会反复决策&quot;的 Agent。
+工程价值在<strong>可控性与失败恢复</strong>：检查点（checkpointer）持久化状态、流式与回调提供可观测性、人工介入（human-in-the-loop）可中途干预。
+关键区分：<strong>&quot;会用框架拼 Demo&quot;不等于&quot;懂 Agent&quot;</strong>——真正的能力是理解状态机本质、知道何时用图、何时该抛弃框架手写。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 封装模型/工具/记忆/循环 / 主流框架定位 / 状态机与图编排 / 可控性与失败恢复 / &quot;会用≠懂&quot;五点。能说出&quot;状态机&quot;&quot;条件边&quot;&quot;检查点&quot;的，直接往 Part 2/3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-为什么需要-agent-框架-手写循环调模型-api-不行吗">Q1. 为什么需要 Agent 框架？手写循环调模型 API 不行吗？</h3>
+<p><strong>标准答案：</strong> 手写 <code>while</code> 循环调 API 能做 Demo，但工程化会立刻遇到四类问题，框架正是为解决它们而生：① <strong>统一抽象</strong>——把不同厂商的模型、工具调用、消息格式统一成一套接口，换模型/换工具成本骤降；② <strong>可观测性（observability）</strong>——每步输入、输出、token、耗时自动埋点，线上可 tracing；③ <strong>状态管理（state management）</strong>——多轮对话与长流程的状态、检查点、恢复由框架统一管理，不用自己手写序列化；④ <strong>工具生态（tool ecosystem）</strong>——大量现成的工具集成、检索器、memory 后端开箱即用。框架的价值不是&quot;能调模型&quot;，而是把&quot;模型+工具+记忆+循环&quot;变成<strong>可维护的工程系统</strong>。</p>
+<p><strong>追问 1：框架会不会带来过度封装、反而失去控制？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 会，这是核心权衡（见 Part 4）。框架用得好是&quot;提效&quot;，用不好是&quot;黑盒&quot;。所以有经验的工程师会强调<strong>抽象泄漏（leaky abstraction）</strong>：框架封装太厚时，出错难定位、难定制。选型时要评估&quot;框架提供的抽象是否贴合你的控制需求&quot;，必要时保留手写逃生通道。</p>
+</blockquote>
+<p><strong>追问 2：是不是所有 Agent 场景都该上框架？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。简单场景（一次调用 + 一两个工具）上重框架是过度设计，成长成本高于收益；只有涉及状态、循环、多 Agent、可观测、失败恢复的复杂场景，框架的价值才凸显。判断标准是&quot;流程是否需要编排与可观测&quot;，而非&quot;是不是 Agent&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q2-主流-agent-框架有哪些-各自定位和适用场景是什么">Q2. 主流 Agent 框架有哪些？各自定位和适用场景是什么？</h3>
+<p><strong>标准答案：</strong> （能讲清定位差异而非罗列名字，是关键）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>框架</th>
+<th>核心定位</th>
+<th>适合场景</th>
+<th>主要特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>LangChain</strong></td>
+<td>通用组件库（chains、tools、retrievers）</td>
+<td>通用 LLM 应用、快速拼装</td>
+<td>组件丰富、生态大；但抽象偏多</td>
+</tr>
+<tr>
+<td><strong>LangGraph</strong></td>
+<td>有状态图/状态机编排</td>
+<td>需循环、分支、人工介入的复杂 Agent</td>
+<td>node+edge+state，可控性最强</td>
+</tr>
+<tr>
+<td><strong>LlamaIndex</strong></td>
+<td>偏 RAG / 数据索引与检索</td>
+<td>知识库、文档问答、数据密集场景</td>
+<td>索引/检索/查询引擎强</td>
+</tr>
+<tr>
+<td><strong>AutoGen / CrewAI</strong></td>
+<td>多 Agent 协作</td>
+<td>角色分工、多智能体对话/任务协作</td>
+<td>supervisor、group chat、handoff 等模式</td>
+</tr>
+<tr>
+<td><strong>Dify（Coze 类）</strong></td>
+<td>低代码 / 可视化编排平台</td>
+<td>快速原型、非工程人员参与</td>
+<td>拖拽式、上手快；深度定制受限</td>
+</tr>
+<tr>
+<td><strong>OpenAI Agents SDK</strong></td>
+<td>轻量、官方原生 Agent SDK</td>
+<td>已在 OpenAI 生态、追求简单可控</td>
+<td>handoff/guardrail 内置、心智负担小</td>
+</tr>
+</tbody></table></div>
+<p>一句话：<strong>LangChain 给&quot;积木&quot;、LangGraph 给&quot;流程图的骨架&quot;、LlamaIndex 给&quot;数据管道&quot;、AutoGen/CrewAI 给&quot;团队协作范式&quot;、Dify 给&quot;可视化&quot;、OpenAI Agents SDK 给&quot;轻量原生&quot;。</strong></p>
+<p><strong>追问 1：LangChain 和 LangGraph 到底是什么关系？该选哪个？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> LangGraph 可视为 LangChain 生态里<strong>面向有状态、循环编排的底层引擎</strong>——LangChain 偏&quot;无向的组件拼装（Chain）&quot;，LangGraph 偏&quot;有状态的图（Graph）&quot;。需要分支/循环/回退/人工介入的 Agent，优先 LangGraph；简单线性管道用 Chain/LCEL 即可。二者不是非此即彼，而是抽象层级不同。</p>
+</blockquote>
+<p><strong>追问 2：低代码平台（Dify/Coze 类）和代码框架怎么取舍？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 低代码胜在<strong>快速验证、可视化、业务人员可参与</strong>；代码框架胜在<strong>可控性、可测试、复杂逻辑表达、版本管理与深度定制</strong>。常见路径是&quot;低代码做 PoC 验证想法 → 进入生产、逻辑复杂后迁到代码框架&quot;。判断点是定制化深度和工程化要求。</p>
+</blockquote>
+<hr>
+<h3 id="q3-chain-chain-of-thought-与-agent-有什么区别-会用框架-等于-懂-agent-吗">Q3. Chain / Chain-of-Thought 与 Agent 有什么区别？&quot;会用框架&quot;等于&quot;懂 Agent&quot;吗？</h3>
+<p><strong>标准答案：</strong> 三者常被混淆，必须分清：</p>
+<ul>
+<li><strong>Chain（链）</strong>：<strong>固定、预定义</strong>的调用序列（A→B→C），数据流是确定的、无循环的，本质是<strong>数据流编排</strong>。</li>
+<li><strong>Chain-of-Thought（CoT，思维链）</strong>：一种<strong>提示技巧</strong>，让模型在输出答案前先输出推理步骤，是 prompt 层技术，<strong>不是框架结构</strong>。</li>
+<li><strong>Agent</strong>：具备<strong>自主决策能力</strong>——模型根据当前状态<strong>自己决定下一步调用哪个工具、是否继续循环、何时结束</strong>，核心是&quot;模型在循环里掌控流程&quot;。</li>
+</ul>
+<p>所以 Agent = 模型 + 工具 + 记忆 + <strong>由模型驱动的循环与决策</strong>。&quot;会用框架&quot;只是会用 API，<strong>不等于懂 Agent</strong>——懂 Agent 意味着能讲清状态如何流转、循环何时终止、失败如何恢复、何时不该用多 Agent。</p>
+<p><strong>追问 1：判断一个系统是&quot;Chain&quot;还是&quot;Agent&quot;，关键看什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 看<strong>流程控制权在谁手里</strong>：路径是开发者写死的（Chain），还是模型每一步动态决定的（Agent）。一个全是固定 if-else 的&quot;伪 Agent&quot;本质是 Chain，只是包了层循环外壳。</p>
+</blockquote>
+<p><strong>追问 2：为什么&quot;会拼 Chain 写 Demo&quot;的人容易在真实项目翻车？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为 Demo 是理想路径：工具都成功、输入都规范、不需要回退。真实项目里工具会失败、上下文会超长、模型会跑偏、需要人工审核和断点恢复——这些靠&quot;拼 Chain&quot;解决不了，必须理解状态机、检查点、可观测性（Part 3/4）。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（核心抽象与状态机）</h2>
+<blockquote>
+<p>&quot;会调框架 API&quot;和&quot;懂框架原理&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q4-agent-框架的核心抽象有哪些-各自屏蔽了什么">Q4. Agent 框架的核心抽象有哪些？各自屏蔽了什么？</h3>
+<p><strong>标准答案：</strong> 主流框架虽 API 不同，底层抽象高度相似：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>抽象</th>
+<th>作用</th>
+<th>屏蔽的差异</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Model / Provider</strong></td>
+<td>统一的大模型调用接口</td>
+<td>屏蔽 OpenAI/Anthropic/国产模型等的协议、参数、消息格式差异</td>
+</tr>
+<tr>
+<td><strong>PromptTemplate</strong></td>
+<td>参数化、可复用的提示模板</td>
+<td>屏蔽字符串拼接、变量注入、few-shot 组织</td>
+</tr>
+<tr>
+<td><strong>Tool</strong></td>
+<td>把函数/API 包装成模型可调用的工具</td>
+<td>屏蔽工具描述（schema）、参数校验、调用与结果回传</td>
+</tr>
+<tr>
+<td><strong>Memory</strong></td>
+<td>多轮对话/长期记忆的读写</td>
+<td>屏蔽窗口管理、摘要、向量检索等存储细节</td>
+</tr>
+<tr>
+<td><strong>Retriever</strong></td>
+<td>从数据源检索相关上下文（RAG）</td>
+<td>屏蔽切分、向量化、相似度检索、重排</td>
+</tr>
+<tr>
+<td><strong>OutputParser</strong></td>
+<td>把模型文本输出解析为结构化数据</td>
+<td>屏蔽格式约束、JSON/正则解析、校验重试</td>
+</tr>
+</tbody></table></div>
+<p>这些抽象的共同目标：<strong>让开发者面向&quot;语义组件&quot;编程，而非面向某个厂商的 API 细节编程</strong>。</p>
+<p><strong>追问 1：Provider 抽象带来可移植性，但有没有代价？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 有，即<strong>抽象泄漏（leaky abstraction）</strong>。不同模型对工具调用、结构化输出、上下文长度的支持不一致，统一接口会抹平这些差异；一旦某个模型行为特殊（如不支持并行工具调用），框架的统一抽象反而隐藏了问题，需要下钻到底层处理。可移植性不等于&quot;零成本切换&quot;。</p>
+</blockquote>
+<p><strong>追问 2：Tool 抽象里最容易被忽视的工程点是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>工具的错误处理与重试</strong>。真实工具会超时、返回脏数据、触发限流。框架只负责&quot;把工具暴露给模型&quot;，但失败时如何把错误结构化地回传给模型让它重试/换路、如何避免无限重试，需要开发者在 state 和节点逻辑里显式设计。</p>
+</blockquote>
+<hr>
+<h3 id="q5-chain-的本质是什么-为什么说它是-数据流编排">Q5. Chain 的本质是什么？为什么说它是&quot;数据流编排&quot;？</h3>
+<p><strong>标准答案：</strong> Chain 的本质是<strong>数据流编排（dataflow orchestration）</strong>：把若干组件按&quot;上一个的输出是下一个的输入&quot;串成管道，数据像水流一样逐级变换。以 LangChain 的 <strong>LCEL（LangChain Expression Language）</strong> 为例，用 <code>|</code> 操作符把 PromptTemplate → Model → OutputParser 组合成一条链：</p>
+<pre><code class="language-python">chain = prompt | model | output_parser      # 类管道组合，可任意拼接
+result = chain.invoke({&quot;question&quot;: &quot;...&quot;})  # 数据沿管道流动
+</code></pre>
+<p>它的意义在于<strong>可组合性（composability）</strong>：每个组件接口统一（输入/输出约定一致），就能像搭积木一样复用、并行、嵌套。<strong>但 Chain 是确定的、无状态的、无循环的</strong>——适合&quot;一次请求走一遍&quot;的任务，无法表达&quot;模型根据结果决定回头再来一次&quot;。</p>
+<p><strong>追问 1：LCEL 这类管道组合为什么强调&quot;接口统一&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为组合的前提是&quot;可对接&quot;——所有组件遵循统一的 Runnable 协议（<code>invoke</code>/<code>stream</code>/<code>batch</code>），才能用 <code>|</code> 任意串联、流式透传、批量处理。接口统一是可组合性的基础，否则每个组合都要写胶水代码。</p>
+</blockquote>
+<p><strong>追问 2：Chain 处理不了什么？换句话说什么场景必须上 Graph？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 处理不了<strong>循环、分支、回退、人工介入、并行分支汇合</strong>这类&quot;控制流&quot;需求。比如&quot;检索结果不相关就重写查询再检索一次&quot;&quot;生成后需人工审核，驳回则回到生成节点&quot;——这些需要条件跳转和状态记忆，正是 Graph/状态机的用武之地。</p>
+</blockquote>
+<hr>
+<h3 id="q6-langgraph-的状态机模型是什么-为什么图比线性链更适合-agent">Q6. LangGraph 的状态机模型是什么？为什么图比线性链更适合 Agent？</h3>
+<p><strong>标准答案：</strong> LangGraph 把 Agent 流程建模成一张<strong>有向图（directed graph）</strong>，四个核心要素：</p>
+<ul>
+<li><strong>节点（node）</strong>：一个可执行的计算单元（如&quot;调用模型&quot;&quot;执行工具&quot;&quot;检索&quot;），接收 state、返回对 state 的更新。</li>
+<li><strong>边（edge）</strong>：定义节点间的转移。<strong>普通边</strong>是固定流转；**条件边（conditional edge）**根据当前 state 决定下一个节点——这是循环与分支的关键。</li>
+<li><strong>共享 state（state）</strong>：全局共享的数据结构，所有节点读写它，是&quot;记忆载体&quot;。</li>
+<li><strong>END</strong>：终止节点。</li>
+</ul>
+<pre><code class="language-python"># state 定义（伪代码）
+class AgentState(TypedDict):
+    messages: list          # 对话历史
+    next_step: str          # 模型决定的下一步
+
+# 图结构示意
+#   START → call_model → tools
+#              ↑            |
+#              └─ conditions ┘   # 条件边：需要工具则回 tools，否则到 END
+# 伪代码：
+graph.add_node(&quot;call_model&quot;, call_model)
+graph.add_node(&quot;tools&quot;, tool_node)
+graph.add_edge(START, &quot;call_model&quot;)
+graph.add_conditional_edges(&quot;call_model&quot;, should_continue,
+                            {&quot;tools&quot;: &quot;tools&quot;, &quot;end&quot;: END})
+graph.add_edge(&quot;tools&quot;, &quot;call_model&quot;)   # 工具执行后回到模型 → 形成循环
+</code></pre>
+<p><strong>为什么图更适合 Agent</strong>：Agent 本质是&quot;模型在循环里反复决策&quot;，天然有<strong>循环、分支、动态跳转</strong>；线性 Chain 只能单向前进，无法表达&quot;判断后回头&quot;。图用<strong>条件边 + 共享 state</strong>精确建模这种控制流，且每个节点是可观测、可持久化、可人工介入的独立单元，可控性远超手写 while 循环。</p>
+<p><strong>追问 1：条件边（conditional edge）和普通边的核心区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 普通边是<strong>静态、确定</strong>的（A 之后永远 B）；条件边是<strong>动态、按 state 判断</strong>的（读 state 里的字段，路由到不同节点）。循环和分支全靠条件边实现——它是图&quot;活起来&quot;的关键。</p>
+</blockquote>
+<p><strong>追问 2：为什么说&quot;共享 state&quot;既是优点也是设计难点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 优点是所有节点围绕统一数据结构协作，上下文传递清晰、可持久化；难点是 state 设计不当会导致&quot;状态爆炸&quot;——字段冗余、语义重叠、谁改谁混乱、旧值污染新决策（见 Part 3 Q11）。</p>
+</blockquote>
+<hr>
+<h3 id="q7-检查点-checkpointer-与状态持久化-流式与回调机制分别解决什么问题">Q7. 检查点（checkpointer）与状态持久化、流式与回调机制分别解决什么问题？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>检查点（checkpointer）</strong>：在每个节点执行后把 state <strong>快照持久化</strong>（内存/Redis/DB）。作用：① <strong>断点恢复</strong>——进程崩溃后从最近节点续跑；② <strong>人工介入（human-in-the-loop）</strong>——在节点处 <code>interrupt</code> 暂停，等人工审批后再 <code>resume</code>；③ <strong>时间旅行</strong>——回看/回退到历史状态。没有检查点，长流程 Agent 一旦中断就前功尽弃。</li>
+<li><strong>流式（streaming）</strong>：把模型逐 token 的输出实时推给前端，改善长生成的交互体验；框架通常让 token 能沿图/链<strong>逐层透传</strong>。</li>
+<li><strong>回调（callbacks）</strong>：框架在节点开始/结束、模型调用、工具调用等生命周期点提供钩子，用于<strong>埋点、日志、tracing、自定义监控</strong>。</li>
+</ul>
+<p>三者共同支撑起&quot;可控 + 可观测 + 可恢复&quot;的工程能力，这也是框架相对手写循环的核心价值。</p>
+<p><strong>追问 1：检查点持久化的 state 里通常存什么？有什么注意点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 存对话消息、工具调用结果与中间决策等。注意点：① state 必须<strong>可序列化</strong>（尽量用 TypedDict 基础类型，别放不可序列化的对象句柄）；② 敏感信息需脱敏；③ 状态会持续增长，需配合裁剪/摘要策略，否则 checkpoint 越来越大。</p>
+</blockquote>
+<p><strong>追问 2：<code>interrupt</code> 暂停后靠什么恢复？线程（thread）ID 的作用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 靠 <strong>thread/会话 ID + checkpointer</strong>：框架以 thread_id 为键存取该会话的状态快照，暂停时保存、恢复时按同一 thread_id 载入 state 从断点继续。这就是人工介入和多轮续聊的底层机制。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（图编排与多 Agent，定级主战场）</h2>
+<blockquote>
+<p><strong>全题题眼</strong>——能否把 Agent 当成&quot;可设计、可观测、可调度的状态机系统&quot;来对待，直接决定 L2 还是 L3/L4。
+主线：<strong>Chain 求确定、Graph 求可控、手写求极致；多 Agent 是权衡不是银弹</strong>。</p>
+</blockquote>
+<h3 id="q8-chain-vs-graph-vs-手写循环-如何取舍">Q8. Chain vs Graph vs 手写循环，如何取舍？</h3>
+<p><strong>标准答案：</strong> 三者是&quot;确定性 ↔ 灵活性 ↔ 可控性&quot;的不同取舍：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>优势</th>
+<th>劣势</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Chain/LCEL</strong></td>
+<td>简单、确定、易测、可流式</td>
+<td>无循环/分支/回退</td>
+<td>线性、一次走完的任务</td>
+</tr>
+<tr>
+<td><strong>Graph/LangGraph</strong></td>
+<td>循环/分支/人工介入/检查点，可控可观测</td>
+<td>心智负担、概念多、需设计 state</td>
+<td>有状态、需恢复的复杂 Agent</td>
+</tr>
+<tr>
+<td><strong>手写循环</strong></td>
+<td>极致灵活、无框架开销、完全可控</td>
+<td>状态/可观测/恢复全自己造</td>
+<td>性能/可控性要求极高、框架不贴合</td>
+</tr>
+</tbody></table></div>
+<p>判断顺序：<strong>先问&quot;流程是否确定&quot;</strong>——确定就用 Chain；<strong>再问&quot;是否需要状态/循环/恢复/人工介入&quot;</strong>——需要就用 Graph；<strong>最后问&quot;框架是否成了枷锁&quot;</strong>——当框架机械、抽象泄漏严重、性能或可控性要求极高时，果断手写。</p>
+<p><strong>追问 1：为什么说&quot;能用 Chain 就别用 Graph&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为 Graph 带来额外复杂度（state 设计、节点拆分、条件边），线性任务用它属于过度设计，增加维护成本却无收益。架构原则是<strong>用最匹配问题复杂度的最简单方案</strong>。</p>
+</blockquote>
+<p><strong>追问 2：什么时候该抛弃框架、纯手写？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 框架抽象严重泄漏、出问题难定位难定制；② 性能/延迟要求极高，框架开销不可接受；③ 控制流极其特殊，图的表达方式反而别扭；④ 团队对框架理解不足、误用风险高。能讲出具体触发条件（而非情绪化地说&quot;框架不好&quot;）是 L4+ 的标志。</p>
+</blockquote>
+<hr>
+<h3 id="q9-图编排如何表达-循环-回退-人工介入-并行-这四类控制流">Q9. 图编排如何表达&quot;循环、回退、人工介入、并行&quot;这四类控制流？</h3>
+<p><strong>标准答案：</strong> 这是考察是否真正理解图编排的核心题。</p>
+<ul>
+<li><strong>循环（loop）</strong>：条件边把节点指回上游。典型 ReAct：模型→工具→回模型，直到模型判断&quot;完成任务&quot;才走 END。</li>
+<li><strong>回退（fallback/backtrack）</strong>：条件边根据质量判断跳回前面的节点。如&quot;检索相关性评分低 → 回到查询改写节点重试&quot;，或&quot;校验失败 → 回到生成节点&quot;。</li>
+<li><strong>人工介入（human-in-the-loop）</strong>：在特定节点 <code>interrupt</code>，配合 checkpointer 暂停等待审批；审核通过后 <code>resume</code> 继续，驳回则条件边路由回生成节点。</li>
+<li><strong>并行（parallel）</strong>：从同一节点分出多条分支（fan-out）同时执行，再汇合（fan-in）到一节点合并结果。图能表达 DAG 式的并行分叉与同步汇合，而线性 Chain 做不到。</li>
+</ul>
+<pre><code class="language-python"># 回退 + 人工介入的条件路由伪代码
+def route(state):
+    if not state[&quot;approved&quot;]:        return &quot;human_review&quot;  # 人工审核
+    if state[&quot;relevance_score&quot;] &lt; 0.5: return &quot;rewrite_query&quot; # 回退重写
+    return END
+</code></pre>
+<p><strong>追问 1：循环如何防止&quot;无限跑偏&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 必须设<strong>终止条件与上限</strong>：条件边里设最大迭代次数、.recursion_limit 限制、超时、以及&quot;无进展检测&quot;（state 未变化则跳出）。否则模型可能反复调用工具停不下来，烧 token 且卡死。</p>
+</blockquote>
+<p><strong>追问 2：并行分支的 state 更新冲突怎么处理？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 需要设计 state 的<strong>归并策略（reducer）</strong>：如消息列表用 <code>add_messages</code> 追加而非覆盖，计数字段用累加。默认&quot;后者覆盖前者&quot;会丢失并行结果——这是并行编排里最常见的坑。</p>
+</blockquote>
+<hr>
+<h3 id="q10-多-agent-编排有哪些典型模式-开销在哪">Q10. 多 Agent 编排有哪些典型模式？开销在哪？</h3>
+<p><strong>标准答案：</strong> 多 Agent 不是&quot;越多越好&quot;，而是用通信换能力，模式与开销要一并讲清：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>机制</th>
+<th>适用</th>
+<th>开销/风险</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Supervisor（主管-Worker）</strong></td>
+<td>一个主管 Agent 路由任务给专业 worker</td>
+<td>任务可明确分工</td>
+<td>主管成为瓶颈、单点故障</td>
+</tr>
+<tr>
+<td><strong>Handoff（交接）</strong></td>
+<td>Agent 把对话主动转交给另一个（带上下文）</td>
+<td>客服/分阶段流程</td>
+<td>交接丢上下文、责任漂移</td>
+</tr>
+<tr>
+<td><strong>Group Chat（群聊）</strong></td>
+<td>多 Agent 在同一群组轮流发言</td>
+<td>头脑风暴、辩论</td>
+<td>易&quot;踢皮球&quot;、重复、难以收敛</td>
+</tr>
+<tr>
+<td><strong>Blackboard（黑板）</strong></td>
+<td>共享数据结构，各 Agent 读写贡献</td>
+<td>复杂协作、增量求解</td>
+<td>共享状态冲突、一致性难维护</td>
+</tr>
+</tbody></table></div>
+<p><strong>核心开销</strong>：每多一个 Agent 就多一轮模型调用（<strong>token 成本、延迟线性上升</strong>），还有<strong>上下文传递损耗、通信噪声、冲突与重复劳动</strong>。所以原则是&quot;<strong>能用单 Agent + 好工具解决的，别上多 Agent</strong>&quot;。</p>
+<p><strong>追问 1：为什么多 Agent 常常&quot;效果不如预期&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 三个常见原因：① <strong>责任漂移/踢皮球</strong>——角色边界不清，互相转交不干活；② <strong>重复劳动</strong>——缺乏共享记忆，各自重复检索/推理；③ <strong>信息损耗</strong>——交接时上下文被压缩丢失，后一个 Agent 基于不完整信息决策。需要靠清晰的角色分工、共享 state 和收敛条件来缓解。</p>
+</blockquote>
+<p><strong>追问 2：supervisor 模式和 handoff 模式怎么选？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 任务<strong>由中央统一分派、需强控</strong>用 supervisor（集中式、可控但中心瓶颈）；流程是<strong>阶段性递进、Agent 自主判断交接时机</strong>用 handoff（去中心、灵活但要防上下文丢失）。前者偏&quot;调度&quot;，后者偏&quot;接力&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q11-什么是-状态爆炸-如何设计好-state">Q11. 什么是&quot;状态爆炸&quot;？如何设计好 state？</h3>
+<p><strong>标准答案：</strong> <strong>状态爆炸</strong>指 state 设计失控：字段越来越多、语义重叠、旧值污染新决策、并行更新冲突，导致 Agent 行为不可预测、调试困难、checkpoint 膨胀。设计原则：</p>
+<ol>
+<li><strong>最小化</strong>：只存真正需要跨节点/跨轮保留的信息，中间临时变量放节点内部，别塞进全局 state。</li>
+<li><strong>结构清晰</strong>：用 TypedDict/数据类明确类型，字段语义单一；消息列表用带 reducer 的方式（如 <code>add_messages</code>）管理。</li>
+<li><strong>生命周期管理</strong>：用完即清、定期裁剪/摘要，避免历史无限增长。</li>
+<li><strong>可序列化</strong>：state 要能持久化，别放不可序列化对象。</li>
+<li><strong>单一写入责任</strong>：尽量让同一字段由固定节点更新，避免多处乱改。</li>
+</ol>
+<p><strong>追问 1：上下文越来越长、token 暴涨，state 层面怎么治？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 对历史消息<strong>裁剪（trim）+ 摘要（summarize）</strong>，只保留近期与关键信息；② 把大块原始内容外置到检索系统，state 里只留引用/索引；③ 节点返回时<strong>只更新必要字段</strong>，不要把整段工具输出重复塞回消息列表。</p>
+</blockquote>
+<p><strong>追问 2：state 字段该用&quot;覆盖&quot;还是&quot;追加&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 看语义：事实类/最新值字段（如当前步骤、评分）用<strong>覆盖</strong>；事件流类（如消息、工具调用记录）用<strong>追加</strong>（reducer 累加）。选错会导致&quot;要么丢历史、要么重复堆积&quot;——这是状态 bug 的高频来源。</p>
+</blockquote>
+<hr>
+<h3 id="q12-可观测性具体观测什么-框架屏蔽厂商差异带来的可移植性如何理解">Q12. 可观测性具体观测什么？框架屏蔽厂商差异带来的可移植性如何理解？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>可观测性（observability）</strong>：至少观测三层——① <strong>Tracing</strong>：一次请求经过哪些节点、调用顺序与耗时；② <strong>每步输入输出</strong>：每个节点/工具的入参与产出，便于定位&quot;哪一步开始错&quot;；③ <strong>成本与性能</strong>：token 消耗、延迟、调用次数。配合回调与可视化 LangSmith 类平台做回放与对比。</li>
+<li><strong>可移植性与抽象泄漏</strong>：Provider/Tool 抽象让&quot;换模型、换工具&quot;的成本降低（可移植性），但<strong>抽象是漏的</strong>——模型在结构化输出、并行工具调用、上下文长度上行为不同，统一接口抹平了差异，出问题时必须下钻底层理解。结论：<strong>框架屏蔽差异是为了提效，不是让你不用理解底层原理</strong>。</li>
+</ul>
+<p><strong>追问 1：线上一个 Agent 答错了，怎么靠可观测性定位？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 回放 trace：先看走了哪条分支（路由是否错）→ 再看每个节点输入输出（工具返回是否脏、检索是否相关）→ 再看 token/迭代次数（是否循环跑偏）。没有逐步埋点，就只能靠猜——这正是可观测性的价值。</p>
+</blockquote>
+<p><strong>追问 2：为什么说&quot;换模型只改一行配置&quot;在真实项目里往往是理想化的？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为不同模型对 system prompt 格式、工具调用协议、结构化输出、上下文窗口支持不同，换模型后效果可能漂移，需要重新调 prompt、验证工具调用、评估成本。&quot;抽象提供的是接口可移植，不是效果零成本等价&quot;——能讲出这层是 L4/L5。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（版本、抽象泄漏与可观测性）</h2>
+<h3 id="q13-框架版本迭代快-api-变动-怎么控制升级成本">Q13. 框架版本迭代快、API 变动，怎么控制升级成本？</h3>
+<p><strong>标准答案：</strong> 这是真实的工程痛点，保守而务实的做法：① <strong>锁定版本 + 锁文件</strong>，不要在业务开发期随手升大版本；② <strong>隔离封装层</strong>——业务代码通过自建的薄适配层调用框架，把框架 API 收敛到少数文件，升级时改动集中；③ <strong>回归测试/eval 集</strong>——升级前后跑固定用例集对比行为，效果漂移能及时发现；④ <strong>跟进官方迁移指南</strong>。原则：<strong>具体版本、API 与日期以官方文档为准</strong>，评估时给出&quot;框架在快速演进、需成本管理&quot;的清醒认知，而不是背某个版本号。</p>
+<p><strong>追问 1：为什么要做&quot;薄适配层&quot;而不是业务代码到处直接调框架 API？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 这样框架被替换/升级时，只需改适配层而非散落各处的调用点，降低耦合与迁移成本；也便于统一封装错误处理、埋点等横切逻辑。这是控制&quot;框架迭代风险&quot;的关键架构手段。</p>
+</blockquote>
+<p><strong>追问 2：面试官问&quot;某框架最新版本特性&quot;，不确定时怎么答？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 保守表述 + 以官方文档为准，例如&quot;这一块演进较快，我的理解是方向是 X，具体版本特性建议以官方发布说明为准&quot;。<strong>不编造版本号、融资或徽标数据</strong>——承认不确定比胡编更专业。</p>
+</blockquote>
+<hr>
+<h3 id="q14-抽象泄漏-在真实项目里怎么表现-工具错误与重试怎么设计">Q14. &quot;抽象泄漏&quot;在真实项目里怎么表现？工具错误与重试怎么设计？</h3>
+<p><strong>标准答案：</strong> <strong>抽象泄漏的表现</strong>——框架封装太厚，出错时日志停在框架内部、看不到真实报错；统一接口抹平模型/工具差异，某个模型的特殊行为（不支持并行工具调用、结构化输出不稳定）被掩盖，需下钻源码定位；框架默认策略（重试、截断）不符合业务却难覆盖。<strong>工具错误处理与重试</strong>——把失败<strong>结构化回传给模型</strong>让它决定重试/换参数/换路；设<strong>指数退避 + 最大重试次数</strong>防爆重试；对脏输出做<strong>校验 + 解析失败重试（OutputParser 层）</strong>；把重试次数、错误类型计入 state 用于决策与观测。</p>
+<p><strong>追问 1：为什么说&quot;框架报错难定位&quot;是抽象泄漏而非小问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为可观测性被框架隔断——你看不到每一步的真实输入输出，就无法判断是模型、工具、state 还是框架本身的问题。排查成本随封装厚度上升。缓解手段是打开框架verbose/回调埋点、在自建适配层记录原始请求响应。</p>
+</blockquote>
+<p><strong>追问 2：无限重试怎么防？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 硬上限（max retries / recursion limit）；② 退避策略（指数退避 + 抖动）；③ 错误分类——有些错（如参数校验失败）重试无意义，应直接换策略或终止；④ 每次重试写入 state 供条件边判断是否切换路径。</p>
+</blockquote>
+<hr>
+<h3 id="q15-状态没设计好会出什么问题-多-agent-协作-选型失误又该如何规避">Q15. 状态没设计好会出什么问题？多 Agent 协作、选型失误又该如何规避？</h3>
+<p><strong>标准答案：</strong> ① <strong>状态没设计好</strong>：上下文丢失、循环失控（无进展检测/上限）、旧值污染新决策——根因都是 state 的最小化、生命周期与写入责任没设计好（见 Q11）。② <strong>多 Agent 踢皮球/重复劳动</strong>：角色边界不清、缺共享记忆；规避靠明确职责与终止条件、引入共享 state/黑板、设收敛判据与主管仲裁。③ <strong>可观测性缺失</strong>：没有逐步埋点只能猜，必须提前接入 tracing 与成本监控。④ <strong>框架选型失误（重框架用于简单场景）</strong>：过度设计、维护成本高于收益；按&quot;流程复杂度 / 状态需求 / 可观测需求 / 团队熟悉度&quot;评估，能用 Chain 不上 Graph、能单 Agent 不上多 Agent。</p>
+<p><strong>追问 1：线上 Agent &quot;卡住不动 / 一直转圈&quot;，排查思路？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 先看 trace 里是否在两个节点间反复横跳（循环未收敛）；再查条件边的终止条件、迭代上限、recursion limit；再看工具是否持续报错触发重试。常见根因是&quot;无进展检测缺失&quot;或&quot;回退条件永远为真&quot;。</p>
+</blockquote>
+<p><strong>追问 2：怎么避免&quot;为了用框架而用框架&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 先写清楚需求里的控制流（有无循环、分支、人工介入、恢复），再倒推需要的能力，最后才选框架。若需求用一段直白的代码 + 一个模型调用就能满足，就不必引入框架。能用最简单方案解决，是工程成熟度的体现。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（加分题）</h2>
+<blockquote>
+<p>考察技术视野。涉及版本/生态细节以官方文档为准，不确定的保守表述即可，不编造具体版本号或融资/徽标数据。</p>
+</blockquote>
+<h3 id="q16-有状态编排是否在收敛-低代码平台与代码框架如何取舍">Q16. 有状态编排是否在收敛？低代码平台与代码框架如何取舍？</h3>
+<p><strong>标准答案：</strong> （考察对生态方向的判断）① <strong>有状态图编排成为主流方向</strong>：以 LangGraph 为代表，&quot;<strong>节点 + 边 + 共享 state + 检查点</strong>&quot;的范式被越来越多团队作为复杂 Agent 底座——循环、人工介入、失败恢复这些真实需求，只有状态机模型能干净表达。② <strong>多 Agent 框架趋于收敛与理性</strong>：热度回落后业界更强调<strong>先单 Agent + 强工具，确有分工再上多 Agent</strong>，用 supervisor/handoff 等成熟模式约束协作。③ <strong>低代码（Dify/Coze 类）与代码框架分层共存</strong>：低代码负责快速验证与业务参与，代码框架负责生产级可控与复杂逻辑，常见从低代码 PoC 走向代码框架生产化。</p>
+<p><strong>追问 1：为什么&quot;有状态图&quot;会逐渐取代&quot;纯 Chain 拼装&quot;成为复杂 Agent 的主流？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为真实 Agent 的刚需——循环、回退、人工介入、断点恢复——在 Chain 的模型里是&quot;补丁&quot;，在图/状态机模型里是&quot;一等公民&quot;。当业务复杂度上来，图的表达力和可控性优势压倒其学习成本。</p>
+</blockquote>
+<p><strong>追问 2：低代码平台会不会取代代码框架？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不会完全取代。低代码在&quot;可视化、快速原型、业务协作&quot;上有优势，但在复杂控制流、可测试性、工程化、深度定制上有天花板。更可能的格局是分层共存、按阶段与角色选择。</p>
+</blockquote>
+<hr>
+<h3 id="q17-框架如何适配推理模型-长上下文-结构化输出-acp-a2a-协议与-context-engineering-是什么">Q17. 框架如何适配推理模型/长上下文/结构化输出？ACP/A2A 协议与 context engineering 是什么？</h3>
+<p><strong>标准答案：</strong> ① <strong>对新模型能力的适配</strong>：框架逐步适配<strong>推理模型</strong>（更长思考链、工具调用时机变化）、<strong>长上下文</strong>（配合检索/压缩/缓存而非盲目塞满）、<strong>结构化输出</strong>（约束解码 / JSON schema / 带校验重试的解析器），让能力以稳定组件被编排。② <strong>ACP/A2A 等协议</strong>：面向 Agent 之间、Agent 与工具间的<strong>互操作（interoperability）</strong>，目标是让不同框架/厂商的 Agent 能发现彼此、通信与协作，关系到&quot;跨框架多 Agent&quot;的可能性——仍处演进中，具体支持以官方文档为准。③ <strong>context engineering 取代 prompt chaining 的视角</strong>：关注点从&quot;如何串 prompt&quot;转向&quot;<strong>在每一步给模型提供恰好的上下文</strong>&quot;——检索什么、保留什么历史、压缩什么、何时注入工具结果。核心认知：<strong>Agent 效果上限往往由上下文质量决定，而非链式结构本身</strong>。</p>
+<p><strong>追问 1：为什么说 context engineering 比&quot;堆 prompt chain&quot;更本质？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为链式结构只是组织流程，真正决定模型输出质量的是&quot;这一刻它看到了什么&quot;。上下文里噪声多、关键信息缺失、历史冗余，再精妙的链也救不回效果。所以优化重心转向上下文的选择、压缩与注入时机。</p>
+</blockquote>
+<p><strong>追问 2：ACP/A2A 这类协议对框架选型有什么影响？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 若系统需要跨框架、跨厂商的 Agent 协作，协议支持程度会成为选型考量；但目前生态仍在演进，建议保持&quot;关注但不绑定&quot;的态度，通过自建适配层隔离协议细节，避免被某个协议的早期实现锁死。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-agent-框架定级-如何定级">Part 6：能否用 Agent 框架定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，Agent 框架与编排是区分度极高的探针</strong>——天然分层：会用框架搭 Demo → 懂核心抽象 → 讲得清状态机与图 → 能做多 Agent 与可观测 → 有生产落地与选型取舍 → 跟进生态演进。但框架 API 易背、<strong>原理难伪装</strong>，定级关键不在&quot;用过哪些框架&quot;，而在&quot;能否讲清为什么这样编排、失败如何恢复&quot;。结合岗位：初中级问到 Part 1/2 即可，图编排与多 Agent 留给中高级。</p>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会用某框架搭简单 Chain/Agent；说不清状态机、抽象、可观测</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂核心抽象（Model/Tool/Memory/Retriever），能区分 Chain 与 Agent</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清状态机/图编排、四类控制流、多 Agent 模式、可观测性与抽象泄漏</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有生产级落地，处理过状态设计/循环失控/工具重试/可观测缺失等问题</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>能做框架选型与自研取舍、设计可移植架构、跟进生态与协议演进</td>
+</tr>
+</tbody></table></div>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;封装模型/工具/记忆/循环&quot;&quot;状态机/图&quot;&quot;检查点恢复&quot;→ 至少 L3 候选；只会说&quot;用了 LangChain 搭了个 Agent&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：为什么图比链适合 Agent？条件边如何实现循环？循环怎么防止跑偏？多 Agent 为什么常常不如单 Agent？抽象泄漏意味着什么？</p>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否结合真实项目讲出&quot;编排解决的具体问题/踩过的坑&quot;（循环失控、状态污染、工具重试、线上难排查）。</li>
+<li><strong>抽象能力</strong>：能否把零散概念统一为&quot;<strong>模型决策 + 状态机编排 + 检查点恢复 + 可观测</strong>&quot;的框架思维。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;何时用 Chain/Graph/手写&quot;、&quot;何时不该上多 Agent&quot;、&quot;何时抛弃框架&quot;、框架可移植性的边界。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整：业务开发问到 Part 3 足够，平台/架构团队才需 Part 4/5 的深度与选型视野。</p>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要把&quot;报出一堆框架名字&quot;当高分</strong>——会罗列不等于懂本质，重点追问为什么这样编排。</li>
+<li><strong>把&quot;讲清状态机/图编排&quot;作为 L3 分水岭</strong>：能画出节点/边/条件边、说清 state 与检查点的人，才是真懂 Agent 编排。</li>
+<li><strong>务必问&quot;不该用&quot;</strong>：只会堆多 Agent、讲不出开销与失败恢复、认为&quot;框架用得越复杂越专业&quot;的，通常停在 L2/L3——这是识别&quot;堆砌型&quot;候选人的关键。</li>
+<li><strong>结合岗位</strong>：业务开发问到 Part 3 即可；Agent 平台、基础架构团队需要 Part 4/5 的落地经验与选型视野。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么需要框架？→（统一抽象、可观测、状态管理、工具生态；手写循环难工程化）</li>
+<li>主流框架定位？→（LangChain 组件、LangGraph 图/状态机、LlamaIndex RAG、AutoGen/CrewAI 多 Agent、Dify 低代码、OpenAI Agents SDK 轻量）</li>
+<li>Chain/CoT/Agent 区别？→（Chain 固定数据流、CoT 是提示技巧、Agent 是模型驱动的循环决策；会用≠懂）</li>
+<li>核心抽象？→（Model/Tool/Memory/Retriever/OutputParser；屏蔽厂商差异但抽象泄漏）</li>
+<li>Chain 本质？→（数据流编排、可组合、接口统一；无循环分支）</li>
+<li>LangGraph 状态机？→（node+edge+共享 state+条件边实现循环分支；图比链更适合 Agent）</li>
+<li>检查点/流式/回调？→（checkpointer 持久化与断点恢复、人工介入；流式透传、回调埋点）</li>
+<li>Chain/Graph/手写取舍？→（确定性 vs 可控性 vs 极致灵活；能简单就别复杂）</li>
+<li>四类控制流？→（循环、回退、人工介入、并行 fan-out/fan-in；配终止条件与 reducer）</li>
+<li>多 Agent 模式与开销？→（supervisor/handoff/group chat/blackboard；token 延迟上升、踢皮球、重复劳动）</li>
+<li>状态设计/状态爆炸？→（最小化、生命周期、reducer、单一写入责任、可序列化）</li>
+<li>可观测性与抽象泄漏？→（tracing/逐步 IO/token 耗时；可移植≠零成本切换）</li>
+<li>实战陷阱？→（版本迭代锁版本+适配层、工具重试退避、可观测缺失、选型失误）</li>
+<li>新趋势？→（有状态编排收敛、多 Agent 理性化、低代码与代码框架分层、ACP/A2A、context engineering）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L1</li>
+<li>答到第 4–7 问 + 懂核心抽象与状态机 → L2/L3</li>
+<li>答到第 8–12 问 + 能讲图编排、多 Agent、可观测与权衡 → L3/L4</li>
+<li>答到第 13–14 问 + 有生产落地、选型与生态视野 → L4/L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;框架用得越复杂越专业&quot;、&quot;多 Agent 一定比单 Agent 效果好&quot;、&quot;把 Chain 等同于 Agent&quot;、&quot;认为框架屏蔽差异后就不用理解底层原理&quot;、说不清循环/状态/恢复如何设计 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 LangChain/LangGraph、LlamaIndex、AutoGen、CrewAI、Dify、OpenAI Agents SDK 等框架的公开文档与理念，以及 Agent 编排、可观测性、context engineering 与 ACP/A2A 互操作协议相关的公开技术资料和 2026 年面试趋势资料。框架生态演进较快，涉及版本、API、特性细节以官方文档为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

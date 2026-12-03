@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>JVM 垃圾回收入门</h1><time dateTime="2026-11-02">2026-11-02</time><div class="post-body"><p>放在 <code>content/posts/java/</code> 下的文章，URL 会是：</p>
+<p><code>/posts/java/jvm-gc-basics/</code></p>
+<h2 id="gc-在解决什么问题">GC 在解决什么问题？</h2>
+<p>堆上不再被引用的对象占用内存。垃圾回收负责找出这些对象并回收空间，让程序尽量少因为内存耗尽而崩溃。</p>
+<h2 id="常见概念">常见概念（极简）</h2>
+<ul>
+<li><strong>Young / Old</strong>：新生代与老年代，存活时间不同的对象往往分代管理  </li>
+<li><strong>Stop-The-World</strong>：部分阶段会暂停应用线程  </li>
+<li><strong>吞吐量 vs 延迟</strong>：不同收集器在吞吐与暂停时间上取舍不同</li>
+</ul>
+<h2 id="一点代码感">一点代码感</h2>
+<pre><code class="language-java">public class Demo {
+  public static void main(String[] args) {
+    // 大量短生命周期对象更容易触发 Young GC
+    for (int i = 0; i &lt; 1_000_000; i++) {
+      byte[] buf = new byte[1024];
+    }
+  }
+}
+</code></pre>
+<p>本篇只做 JVM 侧入门。延伸阅读：</p>
+<ul>
+<li><a href="/posts/java/jvm-knowledge-map/">JVM 知识点地图</a>  </li>
+<li><a href="/posts/java/jvm-production-guide/">生产向 JVM 指南</a>  </li>
+<li><a href="/posts/java/gc-across-languages/">多语言垃圾回收</a>  </li>
+<li><a href="/posts/java/java-deep-water/">Java 深水区</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

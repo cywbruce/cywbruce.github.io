@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Java 基础与语法核心面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>Java 语言本质（面向对象 / 语法语义 / 类型系统）</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>基础题的每一道追问，最终都会落到&quot;Java 只有值传递、== 比的是值、泛型编译期擦除、String 不可变&quot;这几条语言底层主线</strong>。背过八股却讲不清&quot;为什么&quot;的人，基本停留在 API 记忆层。
+配套：本题库与集合 / 并发（AQS、ThreadPoolExecutor）/ JVM 三套共同构成&quot;Java 基础面试定级体系&quot;。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（题眼，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：JDK 21–25 语言演进</a></li>
+<li><a href="#part-6">Part 6：能否用它定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 Java 基础与语法核心的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>Java 基础的核心，是理解它&quot;<strong>一切皆对象，但基本类型是值</strong>&quot;这一底层设定，以及由此衍生的一整套语义。</p>
+<p>第一，<strong>== 与 equals</strong>：<code>==</code> 对基本类型比值、对引用类型比地址；<code>equals</code> 默认是 <code>Object</code> 里的 <code>==</code>，需要重写才能按内容比较。重写 <code>equals</code> 必须同时重写 <code>hashCode</code>，以遵守&quot;相等对象必须有相等哈希&quot;的契约。</p>
+<p>第二，<strong>String 不可变</strong>：底层是 <code>final char[]</code>（JDK 9 后改为 <code>byte[]</code> + <code>coder</code>），不可变带来常量池复用、线程安全、哈希可缓存等好处，也因此才有 StringBuilder/StringBuffer。</p>
+<p>第三，<strong>Java 只有值传递</strong>：方法参数传的是副本，引用类型传的是&quot;引用的副本&quot;。</p>
+<p>第四，<strong>泛型是编译期特性</strong>：类型擦除让 <code>List&lt;String&gt;</code> 和 <code>List&lt;Integer&gt;</code> 运行时都是 <code>List</code>，通配符的 extends/super 遵循 PECS 原则。</p>
+<p>第五，<strong>异常分体系</strong>：Error 与 Exception、受检与非受检，配合 try-with-resources 与异常链做资源管理。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 值传递 / ==与equals / hashCode契约 / String不可变 / 泛型擦除 / 异常体系 这几个点，对应入门到高级。能讲清&quot;为什么重写 equals 必须重写 hashCode&quot;的，直接往 Part 3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-和-equals-的区别是什么">Q1. <code>==</code> 和 <code>equals</code> 的区别是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><code>==</code> 是<strong>运算符</strong>：比较基本类型比的是<strong>值</strong>，比较引用类型比的是<strong>内存地址</strong>（是否同一对象）。</li>
+<li><code>equals</code> 是 <code>Object</code> 的方法：<code>Object</code> 默认实现是 <code>return (this == obj)</code>（即也比较地址）；<code>String</code>、<code>Integer</code> 等重写后改为按<strong>内容</strong>比较。</li>
+<li>结论：判断引用类型内容是否相等要用 <code>equals</code>，且用 <code>&quot;常量&quot;.equals(变量)</code> 避免空指针。</li>
+</ul>
+<p><strong>追问 1：<code>Object.equals</code> 需要满足哪几个契约？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 五个特性——① <strong>自反性</strong>（x.equals(x) 为 true）；② <strong>对称性</strong>（x.equals(y) 与 y.equals(x) 结果一致）；③ <strong>传递性</strong>；④ <strong>一致性</strong>（多次调用结果不变）；⑤ <strong>非空性</strong>（x.equals(null) 必为 false）。重写时通常用 <code>==</code> 判同一对象、用 <code>instanceof</code> 判类型、逐字段比较——这是标准套路。</p>
+</blockquote>
+<p><strong>追问 2：Object 类都有哪些方法？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 常见 11 个：<code>equals</code>、<code>hashCode</code>、<code>toString</code>、<code>getClass</code>（final）、<code>clone</code>（protected）、<code>finalize</code>（已废弃）、<code>wait</code>/<code>wait(long)</code>/<code>wait(long,int)</code>、<code>notify</code>、<code>notifyAll</code>。其中 <code>getClass</code>、<code>wait</code>、<code>notify</code>、<code>notifyAll</code> 是 <strong>final</strong> 的，不能被重写——常作为陷阱题。</p>
+</blockquote>
+<hr>
+<h3 id="q2-final-finally-finalize-三者有什么区别">Q2. <code>final</code>、<code>finally</code>、<code>finalize</code> 三者有什么区别？</h3>
+<p><strong>标准答案：</strong> 三者只是名字像，<strong>毫无关系</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>关键字</th>
+<th>类别</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>final</strong></td>
+<td>修饰符</td>
+<td>修饰类：不可被继承；修饰方法：不可被重写；修饰变量：引用不可再指向别的对象（<strong>对象内容仍可变</strong>）</td>
+</tr>
+<tr>
+<td><strong>finally</strong></td>
+<td>异常处理结构</td>
+<td><code>try-catch-finally</code> 中<strong>通常必定执行</strong>的块，用于释放资源</td>
+</tr>
+<tr>
+<td><strong>finalize</strong></td>
+<td>Object 的方法</td>
+<td>GC 回收对象前被调用的回调，<strong>不可靠</strong>，已废弃</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><code>finalize</code> 是 <code>Object</code> 的 <code>protected</code> 方法，JVM 不保证它一定被调用、何时被调用，且会影响 GC 效率。<strong>JDK 9 起被标记 <code>@Deprecated(forRemoval=true)</code>，JDK 18 已移除相关支持</strong>，替代方案是 <code>Cleaner</code> / 虚引用（<code>PhantomReference</code>）。</li>
+</ul>
+<p><strong>追问 1：<code>finally</code> 一定会被执行吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不一定。以下情况 finally <strong>不会</strong>执行：<code>System.exit(0)</code> 提前终止 JVM、线程被强制杀死、try/catch 块中出现死循环或抛出未捕获的 <code>Error</code>、JVM 崩溃（如 <code>OutOfMemoryError</code> 导致进程退出）。所以资源释放<strong>优先用 try-with-resources</strong>，别把命脉全押在 finally。</p>
+</blockquote>
+<p><strong>追问 2：<code>final</code> 修饰引用类型变量，对象内容能改吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 能改。<code>final</code> 只保证引用本身不能重新赋值（不能指向另一个对象），对象内部字段仍可修改，如 <code>final List&lt;String&gt; list = new ArrayList&lt;&gt;();</code> 仍可 <code>list.add(&quot;x&quot;)</code>，只是不能 <code>list = new ArrayList&lt;&gt;()</code>。这是高频陷阱。</p>
+</blockquote>
+<hr>
+<h3 id="q3-java-的异常体系是怎样的-error-和-exception-受检和非受检怎么分">Q3. Java 的异常体系是怎样的？Error 和 Exception、受检和非受检怎么分？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>顶层 <code>Throwable</code>，两大分支：<strong>Error</strong>——JVM 级严重错误（如 <code>OutOfMemoryError</code>、<code>StackOverflowError</code>、<code>NoClassDefFoundError</code>），程序<strong>通常不应捕获</strong>、难以恢复；<strong>Exception</strong>——程序可处理的异常。</li>
+<li>Exception 又分两类：<strong>受检（Checked）</strong>——编译期强制处理（catch 或 throws），如 <code>IOException</code>、<code>SQLException</code>，表示外部可恢复状况；<strong>非受检（RuntimeException）</strong>——编译期不强制，如 <code>NullPointerException</code>、<code>IndexOutOfBoundsException</code>，多由代码逻辑错误引起。</li>
+<li>处理手段：<code>try-catch-finally</code>、<code>throw</code>、<code>throws</code>，以及 JDK 7 的 <strong>try-with-resources</strong>。</li>
+</ul>
+<p><strong>追问 1：try-with-resources 的原理是什么？什么叫抑制异常（suppressed exception）？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 实现 <code>AutoCloseable</code> / <code>Closeable</code> 的资源写在 try 后的括号里，编译器会自动在 finally 中调用 <code>close()</code>，无需手写。若 try 块抛异常、close() 也抛异常，<strong>close 的异常会作为&quot;抑制异常&quot;通过 <code>addSuppressed()</code> 挂到主异常上</strong>，可通过 <code>getSuppressed()</code> 获取，避免主异常被覆盖丢失——这是手写 finally 很难正确处理的点。</p>
+</blockquote>
+<p><strong>追问 2：什么是异常链（exception chaining）？为什么要用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 把底层异常作为 <code>cause</code> 包装进高层异常（构造器传 cause 或 <code>initCause()</code>，用 <code>getCause()</code> 读取）。作用是<strong>保留原始故障信息</strong>：上层抛出语义清晰的业务异常时，不丢失底层的根因（如 SQLException），便于排查。切忌 <code>catch</code> 后只 <code>e.printStackTrace()</code> 再吞掉异常。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题</h2>
+<blockquote>
+<p>这一层区分&quot;会背 String 不可变结论&quot;和&quot;理解语言设计动机&quot;的人，L2→L3 的门槛。</p>
+</blockquote>
+<h3 id="q4-string-为什么不可变-stringbuilder-和-stringbuffer-有什么区别">Q4. String 为什么不可变？StringBuilder 和 StringBuffer 有什么区别？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><code>String</code> 底层是<strong>私有且 final 的字符数组</strong>（JDK 8 是 <code>private final char[] value</code>；JDK 9 起改为 <code>private final byte[] value</code> + <code>byte coder</code> 做紧凑字符串优化）。数组是 final 且内容不对外暴露，<code>String</code> 类也没有修改它的方法，所以<strong>一旦创建不可改变</strong>。任何 <code>substring</code>、<code>concat</code>、<code>replace</code> 都返回新对象。</li>
+<li><strong>不可变的好处</strong>：① <strong>字符串常量池</strong>才能复用（否则多引用共享对象时内容互相污染）；② <strong>线程安全</strong>，不可变对象天然安全；③ <strong>hashCode 可缓存</strong>，String 缓存 hash 值，作 HashMap key 高效；④ <strong>安全性</strong>，用于 URL、文件路径、密码等参数时不会被中途篡改。</li>
+<li>拼接效率：<code>String</code> 的 <code>+</code> 在循环里会不断创建新对象（编译器虽优化为 StringBuilder，但循环内仍反复 new）；<strong>大量拼接用 StringBuilder</strong>。</li>
+<li><code>StringBuilder</code> 与 <code>StringBuffer</code>：<code>StringBuilder</code> <strong>非线程安全但效率高</strong>；<code>StringBuffer</code> 的方法加了 <code>synchronized</code>，<strong>线程安全但效率低</strong>。单线程用 StringBuilder，多线程共享才用 StringBuffer。</li>
+</ul>
+<p><strong>追问 1：JDK 9 为什么把 <code>char[]</code> 改成 <code>byte[]</code>？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 大部分字符串是 Latin-1（单字节）字符，用 <code>char</code>（2 字节）浪费一半空间。JDK 9 引入 <strong>Compact String</strong>：用 <code>byte[]</code> 存储，加一个 <code>coder</code> 字段标识编码（LATIN1=0 / UTF16=1），纯 Latin-1 时省一半内存。这是典型的&quot;<strong>以空间换性能</strong>&quot;优化，API 行为不变。</p>
+</blockquote>
+<p><strong>追问 2：<code>String s = &quot;a&quot; + &quot;b&quot; + &quot;c&quot;;</code> 创建了几个对象？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>1 个</strong>。因为是编译期常量表达式，编译器会<strong>折叠</strong>为 <code>&quot;abc&quot;</code>，直接在常量池中生成一个对象。但如果其中有变量（如 <code>String a = &quot;a&quot;; String s = a + &quot;bc&quot;;</code>），则走 StringBuilder 拼接，会在堆上产生新对象。这个区别是经典陷阱。</p>
+</blockquote>
+<hr>
+<h3 id="q5-什么是字符串常量池-intern-方法什么作用">Q5. 什么是字符串常量池？<code>intern()</code> 方法什么作用？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>字符串常量池（String Constant Pool）</strong> 是 JVM 为字符串开辟的一块特殊存储区，目的是<strong>避免重复创建相同字符串</strong>、节省内存。<ul>
+<li>用字面量 <code>String s = &quot;abc&quot;;</code> 创建时，JVM 先去池里找，有则返回引用，没有则创建并放入池。</li>
+<li>用 <code>new String(&quot;abc&quot;)</code> 则<strong>强制在堆上新建一个对象</strong>（池里的字面量对象可能已有）。</li>
+</ul>
+</li>
+<li><strong>位置演变</strong>：JDK 6 及之前在方法区（PermGen）的运行时常量池；<strong>JDK 7 起移到堆中</strong>；JDK 8 元空间取代 PermGen 后，字符串常量池仍在堆里。移到堆的原因之一是 PermGen 空间小、GC 不积极，容易 OOM。</li>
+<li><strong><code>intern()</code></strong>：返回字符串对象的<strong>规范化引用</strong>。JDK 7+ 的逻辑：若常量池已包含该字符串（equals 相等），返回池中引用；否则把<strong>当前对象引用</strong>加入池中并返回。</li>
+</ul>
+<p><strong>追问 1：<code>new String(&quot;ab&quot;)</code> 一共创建了几个对象？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 分情况——若常量池中<strong>没有</strong> <code>&quot;ab&quot;</code>，创建 <strong>2 个</strong>：堆中一个 <code>new</code> 出来的 String 对象 + 常量池中一个字面量对象；若池中<strong>已有</strong> <code>&quot;ab&quot;</code>，只创建 <strong>1 个</strong>（堆中那个）。注意这是&quot;最多两个&quot;，别死记数字。</p>
+</blockquote>
+<p><strong>追问 2：下面代码结果是什么？为什么？</strong></p>
+<pre><code class="language-java">String s1 = new String(&quot;abc&quot;);
+String s2 = s1.intern();
+String s3 = &quot;abc&quot;;
+System.out.println(s1 == s2);
+System.out.println(s2 == s3);
+</code></pre>
+<blockquote>
+<p><strong>答案：</strong> <code>s1 == s2</code> 为 <strong>false</strong>，<code>s2 == s3</code> 为 <strong>true</strong>。因为 <code>s1</code> 是堆上新对象；<code>s1.intern()</code> 后，池中已有 <code>&quot;abc&quot;</code>（由 <code>new String(&quot;abc&quot;)</code> 的字面量产生），返回池中引用给 <code>s2</code>；<code>s3</code> 是字面量，也指向池中引用。所以 <code>s2</code> 与 <code>s3</code> 同一地址，而 <code>s1</code> 是堆对象。<code>intern()</code> 曾是内存优化手段，但 JDK 7+ 因池在堆上、会驻留更多对象，<strong>滥用反而增加 GC 压力</strong>。</p>
+</blockquote>
+<hr>
+<h3 id="q6-java-是值传递还是引用传递">Q6. Java 是值传递还是引用传递？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Java 只有值传递（pass by value）</strong>，没有引用传递。这是必须明确的结论。</li>
+<li>传<strong>基本类型</strong>：传递的是<strong>值的副本</strong>，方法内改动不影响实参。</li>
+<li>传<strong>引用类型</strong>：传递的是<strong>引用的副本</strong>（&quot;地址值的一份拷贝&quot;）。方法内改变副本指向（如 <code>obj = new Object()</code>）<strong>不影响实参</strong>；但通过副本修改<strong>对象内容</strong>（如 <code>obj.setName(...)</code>）<strong>会影响实参指向的同一对象</strong>。</li>
+<li>之所以常被误认为引用传递，是因为&quot;改对象内容会生效&quot;——但那是&quot;两份引用指向同一对象&quot;，并非引用传递。</li>
+</ul>
+<p><strong>追问 1：写一个方法交换两个整数，能成功吗？为什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不能。<code>swap(int a, int b)</code> 里 exchange 的只是栈上两个副本，方法结束即销毁，实参没变。即使传 <code>Integer</code> 也不行（不可变 + 值传递）。要交换得用数组或容器等可变载体。这题能答出&quot;值传递&quot;本质才算过关。</p>
+</blockquote>
+<p><strong>追问 2：为什么在方法里改 String 参数的值，外面看不到变化？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 双重原因叠加：① <strong>值传递</strong>——传入的是引用副本；② <strong>String 不可变</strong>——任何&quot;修改&quot;操作都会创建新对象并让副本指向它，原对象没变，实参自然感知不到。这是值传递与不可变结合的经典陷阱。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（题眼，定级主战场）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清 hashCode 契约、泛型擦除、包装类缓存池，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q7-为什么重写-equals-必须重写-hashcode">Q7. 为什么重写 <code>equals</code> 必须重写 <code>hashCode</code>？</h3>
+<p><strong>标准答案：</strong> （能完整讲清契约与哈希容器行为基本是 L3+）</p>
+<ul>
+<li><strong>契约规定</strong>（<code>Object.hashCode</code> 通用约定）：① 两对象 <code>equals</code> 为 true，<code>hashCode</code> <strong>必须相等</strong>；② <code>hashCode</code> 相等，<code>equals</code> <strong>不一定</strong>为 true（哈希碰撞）。</li>
+<li><strong>原因</strong>：为支撑 <strong>HashMap / HashSet / Hashtable</strong> 等哈希容器。HashMap 查找时先用 hashCode 定位桶（bucket），再用 equals 在桶内比较。若只重写 equals 不重写 hashCode，两个&quot;逻辑相等&quot;的对象会有<strong>不同哈希值</strong>被放进不同桶 → <strong>查不到、去不掉、可重复存入</strong>，破坏集合语义。例：<code>Map&lt;Person,String&gt;</code> 两次 <code>new Person(&quot;张三&quot;)</code> 内容相同，若未重写 hashCode，put 两次产生两个条目，get 时可能取不到。</li>
+<li><strong>正确做法</strong>：用同一组关键字段同时实现 equals 和 hashCode；可用 <code>Objects.hash(field1, field2)</code> 或 IDE 生成。</li>
+</ul>
+<p><strong>追问 1：hashCode 相等、equals 不等，会怎样？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 这属于<strong>哈希碰撞</strong>，是允许的。HashMap 会用<strong>链表/红黑树</strong>把碰撞元素串在同一桶里，再用 equals 区分。hashCode 实现得越分散、碰撞越少，性能越好；但<strong>正确性不依赖无碰撞，只依赖&quot;equals 相等 ⇒ hashCode 相等&quot;</strong>——这条被破坏才出大问题。</p>
+</blockquote>
+<p><strong>追问 2：为什么不建议用可变字段做 equals/hashCode 的依据？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 若对象作为 HashMap 的 key 后，参与 hashCode 的字段被修改，其哈希值变化，会导致&quot;<strong>找不到自己</strong>&quot;——对象还躺在旧桶里，但用新哈希去查永远定位不到，造成内存泄漏般的&quot;幽灵条目&quot;。所以 key 最好用不可变对象（如 String、Integer），或用不可变字段计算 hashCode。</p>
+</blockquote>
+<hr>
+<h3 id="q8-什么是泛型擦除-extends-t-和-super-t-的区别-pecs-原则是什么">Q8. 什么是泛型擦除？<code>? extends T</code> 和 <code>? super T</code> 的区别？PECS 原则是什么？</h3>
+<p><strong>标准答案：</strong> （考察是否真正理解 Java 泛型的&quot;伪泛型&quot;本质）</p>
+<ul>
+<li><strong>类型擦除（Type Erasure）</strong>：Java 泛型是<strong>编译期特性</strong>，编译后泛型信息被擦除：<ul>
+<li>无界泛型擦除为 <code>Object</code>，有上界擦除为第一个上界（如 <code>&lt;T extends Number&gt;</code> 擦除为 <code>Number</code>）。</li>
+<li>所以 <code>List&lt;String&gt;</code> 和 <code>List&lt;Integer&gt;</code> 在运行时<strong>都是 <code>List</code></strong>，<code>getClass()</code> 相同——这是为了兼容 JDK 5 之前的字节码（<strong>向后兼容</strong>）。</li>
+<li>为保证多态正确，编译器会生成<strong>桥接方法（bridge method）</strong>。</li>
+<li>限制：不能 <code>new T()</code>、不能 <code>instanceof List&lt;String&gt;</code>、静态方法不能引用类的泛型参数、不能创建泛型数组。</li>
+</ul>
+</li>
+<li><strong>通配符</strong>：<ul>
+<li><code>? extends T</code>（<strong>上界通配符</strong>）：表示&quot;T 或其子类&quot;，作为<strong>生产者（Producer）</strong>——只能<strong>安全地读取</strong>（读出当 T 用），不能写入（除 null）。如 <code>List&lt;? extends Number&gt;</code> 可读出 Number。</li>
+<li><code>? super T</code>（<strong>下界通配符</strong>）：表示&quot;T 或其父类&quot;，作为<strong>消费者（Consumer）</strong>——可以<strong>写入</strong> T 及其子类，读取只能当 Object。如 <code>List&lt;? super Integer&gt;</code> 可 add(Integer)。</li>
+</ul>
+</li>
+<li><strong>PECS 原则</strong>：<strong>Producer Extends, Consumer Super</strong>——频繁读取（生产数据）用 extends，频繁写入（消费数据）用 super。经典例子：<code>Collections.copy(List&lt;? super T&gt; dest, List&lt;? extends T&gt; src)</code>：源只读用 extends，目标只写用 super。</li>
+</ul>
+<p><strong>追问 1：为什么 <code>List&lt;String&gt;</code> 不能赋值给 <code>List&lt;Object&gt;</code>？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为泛型<strong>不协变</strong>。若允许，就能往 <code>List&lt;Object&gt;</code> 里塞入 Integer，而它实际指向的是 <code>List&lt;String&gt;</code>，破坏类型安全（这就是&quot;堆污染&quot;）。数组的<strong>协变</strong>则不同（<code>String[]</code> 是 <code>Object[]</code> 的子类型），但因此有 <code>ArrayStoreException</code> 风险——这正是泛型设计要规避的。</p>
+</blockquote>
+<p><strong>追问 2：擦除后字节码里真的完全没有泛型信息吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是完全消失。为了支持反射和某些框架（如 Gson、Jackson），编译器会把泛型签名写入 class 文件的 <strong>Signature 属性</strong>，可通过 <code>getGenericType()</code> 反射获取。但<strong>运行时类型转换仍靠编译器插入的 checkcast</strong>，擦除的本质不变——所以 Guava 等库才需要传 <code>TypeToken</code> 来保留泛型类型。</p>
+</blockquote>
+<hr>
+<h3 id="q9-什么是自动装箱-拆箱-integer-缓存池是怎么回事">Q9. 什么是自动装箱/拆箱？Integer 缓存池是怎么回事？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>装箱</strong>：基本类型 → 包装类（如 <code>int</code> → <code>Integer</code>，调用 <code>Integer.valueOf()</code>）；<strong>拆箱</strong>：包装类 → 基本类型（如 <code>Integer</code> → <code>int</code>，调用 <code>intValue()</code>）。JDK 5 引入，编译器自动完成。</li>
+<li><strong><code>Integer</code> 缓存池</strong>：<code>Integer.valueOf(int)</code> 内部使用 <code>IntegerCache</code>，默认缓存 <strong>-128 ~ 127</strong> 的 <code>Integer</code> 对象。在此范围内直接返回缓存对象（同一个引用），超出范围则 <code>new Integer()</code> 新建。<ul>
+<li>上限可通过 JVM 参数 <code>-XX:AutoBoxCacheMax=&lt;size&gt;</code> 调整。</li>
+<li>其他包装类也有类似缓存：<code>Byte</code>、<code>Short</code>、<code>Character</code>（0<del>127）、<code>Long</code>（-128</del>127）；<code>Boolean</code> 缓存 true/false；<code>Float</code>、<code>Double</code> <strong>无缓存</strong>。</li>
+</ul>
+</li>
+<li>因此：<code>Integer a = 127, b = 127; a == b</code> 为 <strong>true</strong>（缓存内同一对象）；<code>Integer c = 128, d = 128; c == d</code> 为 <strong>false</strong>（各自 new）。包装类比较<strong>必须用 equals</strong>，<code>==</code> 比较的是引用。</li>
+</ul>
+<p><strong>追问 1：<code>Integer i = 100; i += 1;</code> 发生了什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 三步：① 拆箱（<code>i.intValue()</code> 得 100）；② 做加法得 101；③ 装箱（调用 <code>Integer.valueOf(101)</code> 转回 Integer）。频繁装箱拆箱有性能开销，热点代码应避免——这也是 <code>int</code> 与 <code>Integer</code> 在性能敏感场景要分清的原因。</p>
+</blockquote>
+<p><strong>追问 2：为什么 &quot;-128~127&quot; 这个范围？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 这是经过权衡的经验值：覆盖了绝大多数日常使用的小整数（循环下标、状态码、年龄等），缓存命中率高、收益明显；再扩大缓存会增加启动时创建对象数量和内存占用，边际收益递减。该范围受 JVM 参数可调，说明它是<strong>性能与内存的工程折中</strong>，不是语言规范硬性规定。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q10-jdk-动态代理和-cglib-动态代理有什么区别-spring-aop-怎么选">Q10. JDK 动态代理和 CGLIB 动态代理有什么区别？Spring AOP 怎么选？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>JDK 动态代理</strong>：<ul>
+<li>基于<strong>接口</strong>：通过 <code>Proxy.newProxyInstance()</code> + <code>InvocationHandler</code> 生成<strong>实现了目标接口</strong>的代理类。</li>
+<li><strong>要求目标类必须实现接口</strong>，否则用不了。</li>
+<li>是 JDK 原生能力，无需额外依赖。</li>
+</ul>
+</li>
+<li><strong>CGLIB 动态代理</strong>：<ul>
+<li>基于<strong>继承</strong>：通过生成目标类的<strong>子类</strong>来代理，用 <code>MethodInterceptor</code> 拦截方法（底层用 ASM 操作字节码）。</li>
+<li><strong>无需接口</strong>，但<strong>不能代理 final 类 / final 方法</strong>（无法继承/重写）。</li>
+<li>需要引入 cglib 依赖（Spring Core 已内置）。</li>
+</ul>
+</li>
+<li><strong>Spring AOP 选择</strong>：<ul>
+<li>传统规则：目标类<strong>有接口用 JDK 代理，无接口用 CGLIB</strong>。</li>
+<li>可通过 <code>spring.aop.proxy-target-class=true</code> 强制使用 CGLIB；<strong>Spring Boot 2.x 起默认开启 CGLIB</strong>。</li>
+<li>现代 JDK（8+）下 JDK 动态代理性能已大幅优化，差距很小，选型更多看是否需要接口。</li>
+</ul>
+</li>
+<li>两者都属于<strong>运行期增强</strong>；AspectJ 则是<strong>编译期/织入期</strong>增强，能力更强。</li>
+</ul>
+<p><strong>追问 1：JDK 动态代理为什么只能代理接口？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 由实现机制决定——<code>Proxy</code> 生成的代理类在运行时<strong>只能实现传入的接口列表</strong>，它是接口的实现类，无法再继承目标类（Java 单继承，代理类已继承 <code>Proxy</code>）。所以没有接口就没有可生成的方法签名契约。</p>
+</blockquote>
+<p><strong>追问 2：为什么 final 方法无法被 CGLIB 代理？这会带来什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> CGLIB 靠生成子类并<strong>重写</strong>方法来织入增强逻辑，<code>final</code> 方法不可被重写，因此增强会<strong>静默失效</strong>——典型坑是 Spring <code>@Transactional</code> 或 <code>@Async</code> 标在 final/private 方法上<strong>不生效</strong>，且不报错，极难排查。同理，private 方法也无法被代理。</p>
+</blockquote>
+<hr>
+<h3 id="q11-java-8-的-lambda-stream-optional-有哪些常见坑">Q11. Java 8 的 Lambda、Stream、Optional 有哪些常见坑？</h3>
+<p><strong>标准答案：</strong> （考察新特性的&quot;用对&quot;而非&quot;用过&quot;）</p>
+<ul>
+<li><strong>Lambda</strong>：<ul>
+<li>捕获的外部局部变量必须是 <strong>final 或 effectively final</strong>（事实最终），不能在 Lambda 内修改。</li>
+<li>Lambda <strong>不是匿名内部类</strong>，它<strong>没有自己的 this</strong>——Lambda 体内的 <code>this</code> 指向外围类实例（匿名内部类的 this 指向自己）。</li>
+<li>底层靠 <code>invokedynamic</code> 实现，不是简单语法糖。</li>
+</ul>
+</li>
+<li><strong>Stream</strong>：<ul>
+<li><strong>一次性消费</strong>：Stream 只能被一个终端操作消费，用完即废，不能复用（复用抛 <code>IllegalStateException</code>）。</li>
+<li><strong>惰性求值</strong>：中间操作（map/filter）不执行，遇到终端操作（collect/forEach）才触发。</li>
+<li><strong>parallelStream 陷阱</strong>：并行流共享状态、有副作用（如往普通 ArrayList <code>add</code>）会出线程安全问题；且并非总比串行快，小数据量或高开销操作反而更慢。</li>
+</ul>
+</li>
+<li><strong>Optional</strong>：<ul>
+<li>设计初衷是<strong>表达&quot;可能为空&quot;的返回值</strong>，不应作为<strong>类字段或方法参数</strong>（不利于序列化、语义啰嗦）。</li>
+<li><code>orElse(x)</code> 的 x <strong>总会被求值</strong>，而 <code>orElseGet(() -&gt; x)</code> 惰性求值——若 x 构造昂贵，用错有性能问题。</li>
+<li>用前先 <code>isPresent()</code> / <code>ifPresent()</code>，直接 <code>get()</code> 在 empty 时抛 <code>NoSuchElementException</code>。</li>
+</ul>
+</li>
+<li><strong>函数式接口</strong>：<code>@FunctionalInterface</code> 标记的接口<strong>只能有一个抽象方法</strong>（default / static 方法不算）。常用四大类：<code>Function</code>（T→R）、<code>Predicate</code>（T→boolean）、<code>Supplier</code>（无参→T）、<code>Consumer</code>（T→无返回）。</li>
+</ul>
+<p><strong>追问 1：Stream 的 <code>map</code> 和 <code>flatMap</code> 有什么区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>map</code> 把每个元素映射成<strong>一个</strong>结果，流元素是&quot;一进一出&quot;（可能嵌套成 <code>Stream&lt;Stream&lt;T&gt;&gt;</code>）；<code>flatMap</code> 把每个元素映射成<strong>一个流</strong>再<strong>拍平合并</strong>成单一流（&quot;多进一出&quot;扁平化）。例如把 <code>List&lt;List&lt;String&gt;&gt;</code> 展开成 <code>List&lt;String&gt;</code> 必须用 flatMap。</p>
+</blockquote>
+<p><strong>追问 2：为什么 Lambda 要求局部变量 effectively final？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Lambda 可能在另一个线程、在原方法栈帧销毁后才执行。若允许修改局部变量，就会与主线程不同步，产生数据竞争。Java 选择<strong>直接禁止修改</strong>（要求事实最终值）来规避这个问题，简单而安全。它捕获的是变量<strong>值</strong>，不是变量本身——这与匿名内部类一致。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-jdk-21-25-语言演进">Part 5：2026 新趋势：JDK 21–25 语言演进</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野。<strong>注意各特性的正式版 JDK 版本</strong>，答错版本说明没真正跟进。</p>
+</blockquote>
+<h3 id="q12-近年-java-语言有哪些重要演进-它们解决了什么问题">Q12. 近年 Java 语言有哪些重要演进？它们解决了什么问题？</h3>
+<p><strong>标准答案：</strong> （按正式版时间线，标注版本）</p>
+<ul>
+<li><strong>文本块 — JDK 15 正式</strong>（JEP 378）：用 <code>&quot;&quot;&quot;</code> 包裹多行字符串，免去转义拼接，写 JSON/SQL/HTML 更清爽。<strong><code>instanceof</code> 模式匹配 — JDK 16 正式</strong>（JEP 394）：<code>if (obj instanceof String s)</code> 可直接用 <code>s</code>，省去强转。</li>
+<li><strong>记录类 Record — JDK 16 正式</strong>（JEP 395）：<code>record Point(int x, int y) {}</code> 一行定义<strong>不可变数据载体</strong>，编译器自动生成构造器、equals/hashCode/toString、访问器，是 POJO / DTO 的极简替代。<strong>密封类 Sealed — JDK 17 正式</strong>（JEP 409）：用 <code>sealed ... permits</code> <strong>限制哪些类可继承/实现</strong>，让继承闭合、配合模式匹配做穷尽检查，是代数数据类型（ADT）的基础。</li>
+<li><strong>switch 模式匹配 + 记录模式 — JDK 21 正式</strong>（JEP 441 / JEP 440，17–20 预览）：switch 可按类型匹配并绑定变量，配合 Record 解构与 sealed 做穷尽匹配，<code>case</code> 无需 break，大幅简化类型分发逻辑。</li>
+<li><strong>虚拟线程 Virtual Threads — JDK 21 正式</strong>（JEP 444，19/20 预览）：轻量级线程，由 JVM 调度、可创建百万级，<strong>大幅降低高并发 I/O 编程成本</strong>——用同步写法拿到异步吞吐。注意它<strong>不提升 CPU 密集型性能</strong>，且阻塞时仍要关注 synchronized pinning（JDK 24 的 JEP 491 已解决相关问题）。</li>
+<li><strong>Valhalla 值类型（Value Types）— 仍在推进</strong>：目标是无对象头、可内联的<strong>值类（Value Classes，JEP 401）</strong>，消除包装类型开销、让 <code>List&lt;int&gt;</code> 成为可能。截至 JDK 25 <strong>仍处预览/推进中，尚未正式定版</strong>，面试不要说&quot;已 GA&quot;。</li>
+</ul>
+<p><strong>追问 1：Record 能替代所有 POJO 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不能。Record 是<strong>final 且不可变</strong>的，字段不能修改，也不能继承其他类（但可实现接口），无无参构造器、无法附加实例字段。适合<strong>纯数据载体</strong>（DTO、查询结果、多返回值）；需要可变、继承、JPA 实体（需无参构造）等场景仍用普通类。它本质是&quot;<strong>透明载体</strong>&quot;语法糖。</p>
+</blockquote>
+<p><strong>追问 2：虚拟线程普及后，还需要 Stream/parallelStream 或线程池吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 要分清场景。虚拟线程解决的是<strong>高并发 I/O 阻塞</strong>的线程成本问题，让&quot;一请求一线程&quot;重新可行；但它<strong>不加速 CPU 密集计算</strong>。CPU 密集并行仍靠 ForkJoinPool / parallelStream（且受核心数限制）。此外虚拟线程<strong>不应池化</strong>，要用 <code>Executors.newVirtualThreadPerTaskExecutor()</code>，并发控制转向对数据库连接等真实稀缺资源用 <strong>Semaphore 显式限流</strong>。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用基础与语法核心定级-如何定级">Part 6：能否用基础与语法核心定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，而且这是所有 Java 面试里区分度最稳的模块</strong>——因为基础题天然分层：会用 API → 懂语言结构 → 讲清底层原理 → 源码级 + 生产实战 → 懂演进与选型。但基础题<strong>人人都&quot;觉得会&quot;</strong>，越是看似简单的题（值传递、==/equals、String 不可变）越能靠追问挖出真实深度。关键不在&quot;答对没有&quot;，而在&quot;<strong>能不能讲清为什么</strong>&quot;。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会用 ==/equals、知道 final/finally/finalize 字面区别、能分 Error/Exception；讲不清底层原因</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂 String 不可变及其好处、常量池与 intern、能说清&quot;Java 只有值传递&quot;</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清 hashCode 契约与哈希容器行为、泛型擦除与 PECS、Integer 缓存池原理</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>源码级 + 生产实战：动态代理选型与 final 陷阱、Java 8 新特性踩坑与性能判断</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>掌握 JDK 21–25 演进与版本、能结合虚拟线程/Valhalla 做编程模型与选型权衡</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;值传递 + ==/equals + String 不可变 + 泛型擦除&quot;主线 → 至少 L2；只知道零散结论、讲不成体系 → 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：</p>
+<ul>
+<li>为什么重写 equals 必须重写 hashCode？（哈希容器定位机制）</li>
+<li>为什么 Java 只有值传递，引用类型却像&quot;引用传递&quot;？（引用副本指向同一对象）</li>
+<li>为什么泛型不能协变、为什么要 extends/super？（类型安全与 PECS）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否举出实际踩过的坑（如 final 方法上 @Transactional 失效、hashCode 用可变字段导致 key 丢失）。</li>
+<li><strong>抽象能力</strong>：能否把 String 不可变、包装类缓存、常量池统一到&quot;<strong>空间/时间/安全权衡</strong>&quot;的设计思想。</li>
+<li><strong>权衡能力</strong>：能否讲清 StringBuilder/StringBuffer、JDK/CGLIB 代理、orElse/orElseGet 的取舍，而非死记结论。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 一两个点答到 L4 即可给到 L4，但要配合岗位难度调整追问深度——招初中级时强问源码只会考察背诵。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>别在&quot;是不是引用传递&quot;上纠缠措辞</strong>：核心是看他能否解释清楚&quot;传引用副本、改内容生效、改指向无效&quot;的行为，结论正确即可，不必抠字眼。</li>
+<li><strong>把&quot;hashCode 契约 + 哈希容器&quot;作为 L3 分水岭</strong>：能讲清&quot;为什么破坏契约会导致 HashMap 查不到&quot;的人，一定真懂，不是背八股。</li>
+<li><strong>新特性要核对版本</strong>：Record/JDK16、Sealed/JDK17、虚拟线程/JDK21 答错版本，说明只是听过名词——这本身就是有效的区分信号。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>== 和 equals 区别？→（基本类型比值、引用比地址；equals 默认也是 ==）</li>
+<li>final / finally / finalize？→（修饰符 / 必执行块 / GC回调已废弃）</li>
+<li>异常体系？→（Error vs Exception、受检 vs 非受检、try-with-resources、异常链）</li>
+<li>String 为什么不可变？→（final byte[]+coder、常量池/线程安全/hash缓存；SB vs SBF）</li>
+<li>常量池与 intern？→（池位置 JDK7 入堆；new String(&quot;ab&quot;) 最多两个对象）</li>
+<li>值传递还是引用传递？→（只有值传递；引用副本指向同一对象）</li>
+<li>重写 equals 为何必须重写 hashCode？→（契约；HashMap 先定位桶再 equals）</li>
+<li>泛型擦除与通配符？→（擦除到上界、桥接方法；extends 生产者 / super 消费者 / PECS）</li>
+<li>自动装箱与 Integer 缓存池？→（-128~127 valueOf 复用；127 与 128 的 == 差异）</li>
+<li>JDK 代理 vs CGLIB？→（接口 vs 继承；final 方法无法代理致增强失效）</li>
+<li>Java 8 新特性坑？→（Lambda effectively final/无自己 this、Stream 一次性/惰性、Optional orElse）</li>
+<li>JDK 21–25 演进？→（Record16 / Sealed17 / 模式匹配switch21 / 虚拟线程21 / Valhalla 未定版）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L1</li>
+<li>答到第 4–6 问 → L2</li>
+<li>答到第 7–9 问 → L3</li>
+<li>答到第 10–11 问 + 有实战踩坑 → L4</li>
+<li>答到第 12 问 + 版本准确 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Java 是引用传递&quot;却讲不清副本机制、认为&quot;hashCode 相等就一定要 equals 相等&quot;、说&quot;String 底层是 final char[] 且 JDK9 后没变过&quot;、把 Record/虚拟线程说成很早就有 → 无论年限，基础项最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 JDK 8/11/17/21/25 官方文档与 JEP（JEP 378 文本块、JEP 394/395 instanceof与Record、JEP 409 密封类、JEP 440/441 模式匹配、JEP 444 虚拟线程、JEP 491 synchronized 无 pinning）、《Effective Java》、Java 语言规范（JLS）及 2026 年 Java 面试趋势资料。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

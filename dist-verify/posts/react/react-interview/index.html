@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/react" data-discover="true">react</a></p><h1>React 核心面试知识点（初 / 中 / 高 + 追问）</h1><time dateTime="2026-11-04">2026-11-04</time><div class="post-body"><p>面向<strong>面试官</strong>。用法：先抛主问 → 听完整度 → 用追问加压 → 对照「定级信号」给级。不必按顺序全问，选 4～6 个点即可画出候选人画像。</p>
+<hr>
+<h2 id="怎么用这份提纲定级">怎么用这份提纲定级</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>大致画像</th>
+<th>回答特征</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>能独立做页面、改需求</td>
+<td>会用 API，说得出「做什么」，机制偏模糊</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>能设计组件与数据流、排常见坑</td>
+<td>能讲清「为什么」，能举项目里的坑与解法</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能定规范、做性能与架构取舍</td>
+<td>能谈权衡、边界、团队影响，不只会背概念</td>
+</tr>
+</tbody></table></div>
+<p><strong>加分：</strong> 主动提失败案例、度量方式、与业务约束的取舍。<br><strong>减分：</strong> 只背名词、无法落到代码、把过时实践当唯一真理。</p>
+<hr>
+<h2 id="sec-1">一、渲染与更新模型</h2>
+<h3 id="初级">初级</h3>
+<p><strong>主问：</strong> 点击按钮后，React 怎么把界面更新出来？</p>
+<p><strong>期望要点：</strong> 事件 → <code>setState</code> → 调度再渲染 → Diff / 协调 → 提交到 DOM；函数组件会重新执行。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>为什么不能直接改 <code>state</code> 对象？  </li>
+<li>一次点击里调两次 <code>setCount(count + 1)</code>，结果是多少？（引出函数式更新）  </li>
+<li><code>key</code> 有什么用？列表里用 index 当 key 会有什么问题？</li>
+</ol>
+<p><strong>定级信号：</strong> 能串起「setState → 重渲染 → 虚拟 DOM 对比」即可。</p>
+<h3 id="中级">中级</h3>
+<p><strong>主问：</strong> 什么会触发重渲染？子组件怎样避免被父组件带着渲染？</p>
+<p><strong>期望要点：</strong> 自身 state / props / context 变化；父渲染默认子也渲染；<code>memo</code>、稳定 props、状态下沉 / 上提的取舍。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>memo</code> 包了子组件，父每次仍传内联 <code>onClick={() =&gt; ...}</code>，memo 还有用吗？  </li>
+<li>Context 值变了，哪些消费者会更新？如何拆 Context 减渲染？  </li>
+<li><code>useState</code> 的初始值写成 <code>useState(createRows())</code> 和 <code>useState(() =&gt; createRows())</code> 差别？</li>
+</ol>
+<p><strong>定级信号：</strong> 能讲引用相等与渲染范围 → 中级。</p>
+<h3 id="高级">高级</h3>
+<p><strong>主问：</strong> 解释一下 Render → Commit；并发特性下「可中断渲染」对业务代码意味着什么？</p>
+<p><strong>期望要点：</strong> 渲染可重复执行须纯净；副作用进 Effect；<code>startTransition</code> / <code>useDeferredValue</code> 保交互优先；了解 tearing、已废弃的旧并发 API 勿混谈。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>为什么说「渲染阶段不要做副作用」？举一个并发下会出问题的例子。  </li>
+<li>什么场景用 <code>useTransition</code>，什么场景用防抖？  </li>
+<li>外部 store 订阅为何推荐 <code>useSyncExternalStore</code>？</li>
+</ol>
+<p><strong>定级信号：</strong> 能结合并发与纯度谈，不空谈 Fiber 名词 → 高级。</p>
+<hr>
+<h2 id="sec-2">二、Hooks 体系</h2>
+<h3 id="sec-2-初级">初级</h3>
+<p><strong>主问：</strong> 常用 Hooks 分别解决什么问题？<code>useEffect</code> 和 <code>useLayoutEffect</code> 差别？</p>
+<p><strong>期望要点：</strong> <code>useState</code> 状态、<code>useEffect</code> 同步副作用、<code>useRef</code> 可变盒子 / DOM、<code>useContext</code> 跨层读值；Layout 在绘制前同步执行。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>Hooks 为什么不能写在条件语句里？  </li>
+<li><code>useEffect</code> 空依赖、无依赖数组、有依赖，三种行为？  </li>
+<li><code>useRef</code> 改 <code>.current</code> 会触发渲染吗？</li>
+</ol>
+<p><strong>定级信号：</strong> API 用途清楚、知道规则。</p>
+<h3 id="sec-2-中级">中级</h3>
+<p><strong>主问：</strong> 讲一次你踩过的 <code>useEffect</code> 闭包或依赖问题，怎么修的？</p>
+<p><strong>期望要点：</strong> 过期闭包、漏依赖、多余依赖导致循环；用函数式更新、正确依赖、拆 Effect、abort / 忽略过期请求。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>在 Effect 里需要最新 <code>props</code> 又不想反复订阅，怎么办？（ref 模式）  </li>
+<li>自定义 Hook 和「组件内一坨逻辑」如何划界？  </li>
+<li><code>useCallback</code> 的依赖变了，依赖它的 Effect 会怎样？</li>
+</ol>
+<p><strong>定级信号：</strong> 有真实排障路径 → 中级。</p>
+<h3 id="sec-2-高级">高级</h3>
+<p><strong>主问：</strong> 你会如何审查团队里滥用 <code>useMemo</code> / <code>useEffect</code> 的代码？Effect 驱动的数据流有什么架构味道问题？</p>
+<p><strong>期望要点：</strong> Effect 不是「万能生命周期」；能派生的 state 不要再存一份；数据获取更倾向事件 / 路由 loader / React Query；memo 有成本，先量再优。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>「用 Effect 把 props 同步进 state」为什么通常是坏味道？例外是什么？  </li>
+<li>你们项目里哪些逻辑从 Effect 迁到了事件处理或库？收益是什么？  </li>
+<li>React 19 的 <code>use</code> / 编译器方向，会怎样改变 Hooks 写法？</li>
+</ol>
+<p><strong>定级信号：</strong> 有架构品味与演进意识 → 高级。</p>
+<hr>
+<h2 id="sec-3">三、性能优化</h2>
+<h3 id="sec-3-初级">初级</h3>
+<p><strong>主问：</strong> 列表卡顿时你首先会查什么？</p>
+<p><strong>期望要点：</strong> 渲染次数、列表长度、有没有多余 state、图片/重排；知道虚拟列表、分页的存在。</p>
+<p><strong>追问：</strong> 虚拟列表解决的是 DOM 多还是 JS 计算多？二者都可能时怎么拆？</p>
+<h3 id="sec-3-中级">中级</h3>
+<p><strong>主问：</strong> 如何系统定位 React 性能问题？</p>
+<p><strong>期望要点：</strong> Profiler、为何渲染、<code>memo</code> 边界、状态粒度、昂贵计算、网络瀑布；避免过早优化。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>React.lazy</code> + <code>Suspense</code> 解决什么？错误边界怎么配？  </li>
+<li>大表单每个 keystroke 都卡，状态结构怎么改？  </li>
+<li>长列表 + 每行复杂组件，优化顺序怎么排？</li>
+</ol>
+<h3 id="sec-3-高级">高级</h3>
+<p><strong>主问：</strong> 给一个中后台大表 + 图表页做性能预算，你怎么定指标与治理手段？</p>
+<p><strong>期望要点：</strong> INP/交互、首屏、内存；分区渲染、窗口化、Web Worker、选择性水合（若 SSR）；规范上禁止无必要全量 Context。</p>
+<p><strong>追问：</strong> 性能优化和可维护性冲突时你怎么决策？举例。</p>
+<hr>
+<h2 id="sec-4">四、状态管理</h2>
+<h3 id="sec-4-初级">初级</h3>
+<p><strong>主问：</strong> 组件间怎么共享状态？什么时候用 Context？</p>
+<p><strong>期望要点：</strong> props 传递、提升 state、Context 适合低频、偏「依赖注入」的数据；不要把所有全局都塞 Context。</p>
+<h3 id="sec-4-中级">中级</h3>
+<p><strong>主问：</strong> Redux / Zustand / React Query 各解决什么？你会怎么选？</p>
+<p><strong>期望要点：</strong> 客户端 UI 状态 vs 服务端缓存状态；Query 管请求缓存/重试/失效；Zustand 轻量；Redux 适合强规范、时间旅行、复杂更新规则。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>把接口数据既放 React Query 又拷进 Redux，有什么问题？  </li>
+<li>表单状态放 zod + RHF 还是全局 store？  </li>
+<li>URL 状态（搜索、分页）要不要进 store？</li>
+</ol>
+<h3 id="sec-4-高级">高级</h3>
+<p><strong>主问：</strong> 设计一版前端状态分层规范（本地 / 共享 UI / 服务端 / URL），并说明反模式。</p>
+<p><strong>期望要点：</strong> 单一数据源、失效策略、权限与模块边界、可测试；能画出团队落地检查清单。</p>
+<p><strong>追问：</strong> 微前端或多 SPA 共享登录态与主题，状态放哪？</p>
+<hr>
+<h2 id="sec-5">五、组件设计与工程</h2>
+<h3 id="sec-5-初级">初级</h3>
+<p><strong>主问：</strong> 受控组件和非受控组件区别？什么时候用哪种？</p>
+<p><strong>追问：</strong> 文件上传为什么常见非受控？如何做成受控体验？</p>
+<h3 id="sec-5-中级">中级</h3>
+<p><strong>主问：</strong> 如何设计一个可复用的 <code>Select</code> / <code>Modal</code>？API 怎么兼顾灵活与简单？</p>
+<p><strong>期望要点：</strong> 受控优先、插槽/<code>children</code>、可访问性、焦点陷阱、禁用滚动；避免上帝组件。</p>
+<p><strong>追问：</strong> 复合组件（Compound Components）和 render props / hooks 方案怎么选？</p>
+<h3 id="sec-5-高级">高级</h3>
+<p><strong>主问：</strong> 从 0 定 React 技术栈与目录规范，一年后最容易烂掉的点是什么？你怎么防？</p>
+<p><strong>期望要点：</strong> 状态流混乱、Effect 滥用、类型 <code>any</code> 蔓延、样式与请求无标准；Lint、脚手架、Code Review 清单、示例仓库。</p>
+<p><strong>追问：</strong> RSC / Next App Router 若引入，对「组件纯客户端心智」冲击是什么？团队怎么培训？</p>
+<hr>
+<h2 id="sec-6">六、速查：按级别建议题单（约 45 分钟）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>建议主问</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>更新链路 + Hooks 规则 + 受控组件 + 简单列表 key</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>Effect 真题排障 + 渲染控制 + 状态库选型 + 组件 API</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>并发/纯度 + 状态分层 + 性能预算 + 工程治理</td>
+</tr>
+</tbody></table></div>
+<p>每级至少留 <strong>2 个追问</strong>；候选人卡壳时给提示，看学习能力比看背诵更重要。</p>
+<hr>
+<h2 id="sec-7">七、相关文章</h2>
+<ul>
+<li><a href="/posts/react/hook-vs-utils/">Hook 与工具函数</a>  </li>
+<li><a href="/posts/react/react-vs-vue/">React 与 Vue 复杂度</a>  </li>
+<li><a href="/posts/typescript/typescript-interview/">TypeScript 面试提纲</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>消息队列（Kafka / RabbitMQ / RocketMQ）面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><h1>消息队列（Kafka / RabbitMQ / RocketMQ）面试题库（含追问链与定级指南）</h1>
+<blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>消息队列（Kafka / RabbitMQ / RocketMQ）的原理、可靠性与选型</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>MQ 的每一道题，最终都会落到&quot;一条消息从生产到消费的完整链路——生产确认 → Broker 持久化 → 消费确认，以及这条链路上的不丢、不重、有序、高性能&quot;这条主线</strong>。只会说&quot;解耦/异步/削峰&quot;却讲不清消息如何不丢不重、如何应对积压的，基本停留在 API 记忆层。
+配套：本题库与数据库（MySQL/Redis）、框架（Spring）、计算机基础等技术栈题库共同构成&quot;Java 后端技术栈面试定级体系&quot;，可独立使用，也可组合成完整技术面。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（三大产品内核）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（可靠性主线，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势</a></li>
+<li><a href="#part-6">Part 6：能否用 MQ 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你们为什么用消息队列？用它带来了什么问题？</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>我们引入 MQ 主要是为了三个目的：<strong>解耦</strong>（生产者不用知道谁消费，通过消息解耦系统间依赖）、<strong>异步</strong>（把非核心链路如发短信、写日志异步化，缩短主链路响应时间）、<strong>削峰填谷</strong>（突发流量先堆积在 Broker，消费者按自己能力平稳消费，保护下游和数据库）。</p>
+<p>但 MQ 不是免费的：<strong>系统可用性降低</strong>——MQ 挂了整条链路受影响，要Cluster化；<strong>一致性问题</strong>——异步带来&quot;生产成功但消费失败&quot;的中间态，只能追求最终一致；<strong>复杂度增加</strong>——要处理消息丢失、重复、顺序、积压、幂等等一堆问题。</p>
+<p>所以本质是一次<strong>用可靠性和复杂度，换吞吐、解耦与削峰能力</strong>的权衡。真要上线，必须配套一整套可靠性与补偿机制，而不是发完消息就不管。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 解耦 / 异步 / 削峰 / 三大代价（可用性、一致性、复杂度）/ 最终一致性 这五个点，对应入门到高级。能主动说出&quot;代价&quot;和&quot;最终一致性&quot;的，直接往 Part 3 可靠性主线追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-mq-有哪些基本角色-queue-点对点和-topic-发布订阅有什么区别">Q1. MQ 有哪些基本角色？Queue 点对点和 Topic 发布订阅有什么区别？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>三个基本角色：<strong>Producer（生产者）</strong> 发送消息、<strong>Broker（消息服务器）</strong> 存储与转发、<strong>Consumer（消费者）</strong> 接收消息。</li>
+<li><strong>Queue 点对点（Point-to-Point）</strong>：一个队列的消息<strong>只能被一个消费者消费</strong>，消费后消息被移除；多个消费者是<strong>竞争关系</strong>。适合&quot;任务分发、只能处理一次&quot;的场景（如订单支付后扣库存）。</li>
+<li><strong>Topic 发布订阅（Pub/Sub）</strong>：一条消息<strong>可以被多个订阅者同时收到</strong>，每个订阅者拿到的是完整副本。适合&quot;一个事件多个系统都要响应&quot;的场景（如订单创建后，库存、物流、优惠券都要知道）。</li>
+</ul>
+<p><strong>追问 1：一个 Topic 有多个消费者，到底是广播还是竞争？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 取决于<strong>消费者组（Consumer Group）</strong> 这个概念（Kafka/RocketMQ 都有）。<strong>组间是广播</strong>：每个消费者组都能收到全量消息；<strong>组内是竞争（集群消费）</strong>：同一条消息只被组内某一个消费者消费。RabbitMQ 没有消费者组，靠多个队列绑定同一 Exchange 实现&quot;广播&quot;。</p>
+</blockquote>
+<p><strong>追问 2：点对点和发布订阅的本质区别是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 本质是<strong>消息的消费语义与订阅关系不同</strong>——点对点强调&quot;一个消息一个消费者&quot;的任务模型；发布订阅强调&quot;一个事件多个订阅者&quot;的事件广播模型。现代 MQ（Kafka/RocketMQ）用&quot;消费者组&quot;把两者统一了：单组即队列语义，多组即订阅语义。</p>
+</blockquote>
+<hr>
+<h3 id="q2-kafka-rabbitmq-rocketmq-三大产品怎么对比-各自适合什么场景">Q2. Kafka、RabbitMQ、RocketMQ 三大产品怎么对比？各自适合什么场景？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Kafka</th>
+<th>RabbitMQ</th>
+<th>RocketMQ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>语言/出身</td>
+<td>Scala/Java，LinkedIn→Apache</td>
+<td>Erlang，AMQP，Mozilla→VMware</td>
+<td>Java，阿里→Apache</td>
+</tr>
+<tr>
+<td>吞吐/延迟</td>
+<td><strong>超高吞吐</strong>（十万级），毫秒延迟</td>
+<td>中等吞吐（万级），<strong>低延迟微秒级</strong></td>
+<td>高吞吐（十万级），毫秒延迟</td>
+</tr>
+<tr>
+<td>模型</td>
+<td>Topic + 分区 + 消费者组</td>
+<td>Exchange + Queue（AMQP 灵活路由）</td>
+<td>Topic + MessageQueue + 消费者组</td>
+</tr>
+<tr>
+<td>可靠性</td>
+<td>副本 ISR + ack 机制，很强</td>
+<td>镜像/仲裁队列 + confirm/ack</td>
+<td>主从/多副本 + 事务消息，很强</td>
+</tr>
+<tr>
+<td>特色能力</td>
+<td>日志流、流式处理、生态（Flink/Spark）</td>
+<td><strong>路由灵活</strong>、死信/延迟队列、管理界面友好</td>
+<td><strong>事务消息</strong>、顺序消息、延迟消息、中文生态</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>大数据日志采集、流处理、行为追踪</td>
+<td>业务异步解耦、复杂路由、延迟任务</td>
+<td>电商交易、订单、金融级可靠消息</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：为什么说 Kafka 吞吐最高？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 四个设计叠加：① <strong>分区并行</strong>——Topic 拆成多个 Partition 可并行读写；② <strong>顺序写磁盘</strong>——追加写而非随机写；③ <strong>零拷贝（sendfile）</strong>——数据从页缓存直接进网卡，绕过用户态；④ <strong>批量+压缩</strong>——消息批量发送与压缩，降低网络和 IO 开销。</p>
+</blockquote>
+<p><strong>追问 2：如果团队要做&quot;订单创建后通知多个系统 + 延迟关单 + 事务一致性&quot;，选哪个？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 倾向 <strong>RocketMQ</strong>：原生事务消息解决&quot;下单与发消息&quot;的一致性，延迟消息做关单，消费者组做多系统通知，且 Java 栈好维护。若只是复杂路由和延迟任务、量不大，RabbitMQ 更简单；若是日志/大数据管线，Kafka 更合适。选型要看场景而非&quot;哪个牛&quot;。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（三大产品内核）</h2>
+<blockquote>
+<p>这一层区分&quot;用过 MQ&quot;和&quot;懂 MQ 内核&quot;，是 L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-讲一下-kafka-的核心架构与高吞吐原理">Q3. 讲一下 Kafka 的核心架构与高吞吐原理。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>逻辑结构</strong>：Topic（主题）→ Partition（分区，物理上就是日志文件）——<strong>分区内有序，分区间无序</strong>，这是 Kafka 顺序性保证的边界。</li>
+<li><strong>副本</strong>：每个分区有 1 个 Leader + N 个 Follower；读写都走 Leader，Follower 从 Leader 同步。</li>
+<li><strong>消费者组</strong>：组内每个消费者负责若干分区，一个分区同一时刻只被组内一个消费者消费，以此保证分区内有序与负载均衡。</li>
+<li><strong>offset</strong>：消息在分区中的唯一序号，消费者按 offset 顺序消费，提交位置存在内部 Topic <code>__consumer_offsets</code>。</li>
+<li><strong>高吞吐</strong>：分区并行 + 顺序写 + 页缓存 + 零拷贝 + 批量压缩（见 Q2）。</li>
+</ul>
+<p><strong>追问 1：ISR 是什么？为什么不是所有副本都算同步？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ISR（In-Sync Replicas）是<strong>与 Leader 保持同步的副本集合</strong>，由 Leader 维护（超过 <code>replica.lag.time.max.ms</code> 未跟上就被剔除）。<code>acks=-1/all</code> 时要等 <strong>ISR 中所有副本</strong>确认才算成功；配合 <code>min.insync.replicas</code>（最小 ISR 数）使用——不足时拒绝写入，避免只剩 Leader 一个副本确认就返回成功、Leader 宕机导致丢数据。这是可靠性与性能的权衡：副本越多越安全但越慢。</p>
+</blockquote>
+<p><strong>追问 2：消费者组 rebalance（重平衡）是怎么回事？有什么风险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 当组成员变化（新增/宕机）或订阅分区数变化时，GroupCoordinator 会<strong>重新分配分区给消费者</strong>。风险是 rebalance 期间<strong>全体消费者暂停消费</strong>，若频繁发生会造成消费抖动和积压。规避：合理设置 <code>session.timeout.ms</code>、<code>max.poll.interval.ms</code>，避免消费耗时超过 poll 间隔，生产环境可考虑静态成员（group.instance.id）。</p>
+</blockquote>
+<p><strong>追问 3：offset 自动提交有什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 自动提交（<code>enable.auto.commit=true</code>）按周期提交，可能**&quot;消费了没提交&quot;导致重启后重复消费**，或**&quot;提交了但还没处理完就崩溃&quot;导致消息丢失**。所以追求可靠性时要关掉自动提交，处理完业务后<strong>手动提交</strong>（同步/异步），并配合幂等。</p>
+</blockquote>
+<hr>
+<h3 id="q4-rabbitmq-的-exchange-有哪几种类型-死信队列和延迟队列怎么实现">Q4. RabbitMQ 的 Exchange 有哪几种类型？死信队列和延迟队列怎么实现？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>消息流转：<strong>Producer → Exchange（交换机）→ 按 RoutingKey 和绑定规则路由 → Queue → Consumer</strong>。 Producer 不直接发队列，而是发到 Exchange。</li>
+<li>四种 Exchange：<ul>
+<li><strong>direct</strong>：RoutingKey 与 BindingKey <strong>精确匹配</strong>才投递。</li>
+<li><strong>topic</strong>：<strong>模式匹配</strong>，<code>*</code> 匹配一个单词，<code>#</code> 匹配零或多个单词，如 <code>order.*.paid</code>。</li>
+<li><strong>fanout</strong>：<strong>广播</strong>，忽略 RoutingKey，绑定到它的所有队列都收到。</li>
+<li><strong>headers</strong>：按消息 <strong>headers 属性</strong>匹配（用的少，性能差）。</li>
+</ul>
+</li>
+<li><strong>死信队列（DLX）</strong>：消息因&quot;被拒绝且 requeue=false / TTL 过期 / 队列满&quot;成为死信，被路由到死信交换机→死信队列，便于<strong>异常排查与补偿</strong>。</li>
+<li><strong>延迟队列</strong>：RabbitMQ 本身没有延迟队列，用 <strong>TTL（消息/队列过期时间）+ 死信交换机</strong> 组合实现：消息发到设置了 TTL 的队列，过期后成为死信被投递到死信队列，消费者监听死信队列即实现延迟；也可用官方延迟消息插件。</li>
+</ul>
+<p><strong>追问 1：topic 里 <code>order.#.paid</code> 能匹配 <code>order.paid</code> 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 能。<code>#</code> 匹配零个或多个单词，所以 <code>order.paid</code>（中间零个单词）和 <code>order.created.paid</code>（中间一个单词）都能匹配；而 <code>*</code> 只匹配<strong>恰好一个</strong>单词，<code>order.*.paid</code> 匹配不了 <code>order.paid</code>。这是高频细节陷阱。</p>
+</blockquote>
+<p><strong>追问 2：为什么死信队列要单独做，而不是直接消费失败重试？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 无限制重试会造成<strong>消息反复投递、阻塞正常消费、甚至雪崩</strong>。死信队列把&quot;反复失败的消息&quot;隔离出来，主链路保持通畅，之后由人工或专门程序兜底处理，是&quot;失败隔离 + 可补偿&quot;的设计。</p>
+</blockquote>
+<hr>
+<h3 id="q5-rocketmq-相比另外两个-特色机制有哪些">Q5. RocketMQ 相比另外两个，特色机制有哪些？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>架构</strong>：NameServer（轻量注册中心/路由发现）→ Broker（含多个 MessageQueue）→ Producer/Consumer。NameServer 无状态、节点间不通信。</li>
+<li><strong>Topic 与 MessageQueue</strong>：一个 Topic 分布在多个 Broker 上，每个 Broker 上有若干 MessageQueue（类似 Kafka 分区），<strong>队列级有序</strong>。</li>
+<li><strong>事务消息</strong>：解决&quot;本地事务与发消息&quot;的原子性——发送 <strong>Half Message（半消息）</strong>→ 执行本地事务 → 根据结果 commit/rollback；若本地事务结果不明，Broker 会<strong>事务回查</strong> Producer。</li>
+<li><strong>顺序消息</strong>：用 <code>MessageQueueSelector</code> 把同一业务 key（如订单 ID）的消息<strong>路由到同一个 MessageQueue</strong>，消费者<strong>串行消费</strong>该队列，实现局部有序（分区/队列级有序，非全局有序）。</li>
+<li><strong>延迟消息</strong>：不支持任意时间延迟，而是 <strong>18 个固定延迟级别</strong>（1s、5s、10s…2h），到点后投递。</li>
+</ul>
+<p><strong>追问 1：RocketMQ 事务消息的完整流程是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① Producer 发送 Half Message（对消费者不可见）到 Broker；② Broker 落盘后返回成功；③ Producer 执行本地事务；④ 根据本地事务结果向 Broker 发送 commit（消息可见）或 rollback（删除半消息）；⑤ 若第④步失败或超时，Broker 定时<strong>回查</strong> Producer 本地事务状态，再决定提交或回滚。这套机制保证&quot;本地事务成功则消息一定发出，失败则消息不发出&quot;的最终一致。</p>
+</blockquote>
+<p><strong>追问 2：为什么 RocketMQ 延迟消息用&quot;固定级别&quot;而不是任意时间？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 固定级别可以用<strong>按延迟时间分级的定时扫描队列</strong>（Broker 为每个级别维护一个队列）高效实现，避免为每条消息建定时器带来的大量定时器对象和排序开销，是性能与实用性的折中。要任意延迟通常借助 Redis ZSet / 时间轮自行实现。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（可靠性主线，定级主战场）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清&quot;不丢、不重、有序、积压&quot;这条可靠性主线，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q6-如何保证消息不丢失-请分生产端-broker-消费端三环节说明">Q6. 如何保证消息不丢失？请分生产端、Broker、消费端三环节说明。</h3>
+<p><strong>标准答案：</strong> （能完整讲下来基本是 L3+）</p>
+<p>消息可能在三个环节丢失，要分别堵住：</p>
+<ol>
+<li><strong>生产端丢失</strong>：网络抖动导致消息没到 Broker。解决：不能用&quot;发完即忘&quot;，要用<strong>同步/异步确认机制</strong>——Kafka 的 <code>acks</code> + producer <code>confirm</code>，RabbitMQ 的 <strong>publisher confirm / publisher returns</strong>，RocketMQ 的同步发送返回 <code>SendStatus.CONFIRMED</code>；失败则<strong>重试</strong>。Kafka 还要设 <code>acks=-1/all</code> 且 <code>min.insync.replicas&gt;=2</code>。</li>
+<li><strong>Broker 端丢失</strong>：消息到了但没来得及持久化就宕机。解决：<strong>持久化 + 副本</strong>——同步刷盘（或合理异步刷盘）确保落盘；多副本 + ISR，Leader 挂了从 ISR 选举新 Leader，配合 <code>acks=-1</code> 保证至少同步到多个副本才算成功。</li>
+<li><strong>消费端丢失</strong>：消费者<strong>自动 ack / 先提交 offset 再处理业务</strong>，业务没做完就崩溃。解决：<strong>关闭自动确认，先处理业务成功、再手动 ack / 提交 offset</strong>（&quot;至少一次&quot;语义），代价是可能重复，所以配幂等。</li>
+</ol>
+<p>结论：<strong>没有任何单一机制能保证绝对不丢</strong>，只有&quot;三端都做对 + 幂等兜底&quot;，才能做到工程上的可靠。</p>
+<p><strong>追问 1：Kafka 的 <code>acks=0 / 1 / -1</code> 分别意味着什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>acks=0</code>：发出即成功，不等确认，最快但最易丢；<code>acks=1</code>：等 Leader 落盘即返回，Leader 挂了但 Follower 没同步就丢；<code>acks=-1/all</code>：等 <strong>ISR 中所有副本</strong>确认才返回，最可靠，配合 <code>min.insync.replicas</code> 避免 ISR 退化为单副本。可靠性依次增强、吞吐依次降低。</p>
+</blockquote>
+<p><strong>追问 2：RabbitMQ 怎么保证生产端和消费端可靠？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 生产端开 <strong>publisher confirm</strong>（Broker 收到消息回 basic.ack）+  mandatory/returns 处理不可路由消息；消费端关自动 ack，处理成功后手动 <code>basic.ack</code>，失败 <code>basic.nack</code>/reject 并选择 requeue 或进死信队列；配合<strong>持久化</strong>（队列 durable、消息 deliveryMode=2、交换机 durable）和<strong>仲裁队列/镜像队列</strong>防 Broker 单点。</p>
+</blockquote>
+<p><strong>追问 3：为什么&quot;至少一次&quot;无法避免重复？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为消费端是&quot;处理完再 ack&quot;，如果处理完业务、ack 前 consumer 崩溃或网络断开，Broker 没收到 ack 就会<strong>重投</strong>这条消息。要&quot;既不丢又不重&quot;需要&quot;恰好一次&quot;语义（事务/幂等），工程上通常用<strong>幂等</strong>把&quot;至少一次&quot;逼近&quot;恰好一次&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q7-重复消费为什么会发生-如何保证幂等">Q7. 重复消费为什么会发生？如何保证幂等？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>产生原因</strong>：消费端 ack 丢失/超时、消费者崩溃或重启、Kafka rebalance 导致已处理未提交的消息被重新消费、生产端确认失败重试导致重复发送。</li>
+<li><strong>幂等（同一消息消费多次结果一致）的常见做法</strong>：<ol>
+<li><strong>唯一 ID + 去重表/Redis</strong>：消息带全局唯一 ID（业务 ID 或 MD5），消费前用 <code>SETNX</code> / 数据库唯一索引判断是否已处理，处理过则直接跳过。</li>
+<li><strong>数据库唯一键约束</strong>：用业务唯一键（如订单号）建唯一索引，重复插入会失败，天然幂等。</li>
+<li><strong>状态机 CAS</strong>：更新时带状态条件（<code>update ... where status=待支付</code>），重复消费时状态已变，更新影响行数为 0，不再执行。</li>
+<li><strong>Redis 记录已处理 ID</strong>（注意设置合理过期时间，防止无限增长）。</li>
+</ol>
+</li>
+</ul>
+<p><strong>追问 1：幂等和&quot;恰好一次（Exactly-Once）&quot;是一回事吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。MQ 层能提供最多&quot;至少一次&quot;（可靠投递）；<strong>Exactly-Once 通常需要端到端配合</strong>——Kafka 有幂等生产者（PID + 序列号去重）和事务（<code>transactional.id</code>，跨分区原子写 + 消费提交），但<strong>消费端到业务 DB 的恰好一次仍需业务幂等或本地事务表配合</strong>。工程上主流是&quot;至少一次投递 + 业务幂等&quot;。</p>
+</blockquote>
+<p><strong>追问 2：用 Redis SETNX 做幂等有什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>SETNX 与业务处理非原子</strong>——如果 SETNX 成功但业务处理失败，标记已存在却没真正处理，消息被跳过造成&quot;丢失&quot;；更严谨要用 Lua 脚本或分布式锁保证原子性，或处理失败时删除标记。② <strong>过期时间</strong>太短会重复消费，太长浪费空间，要按业务窗口设定。</p>
+</blockquote>
+<hr>
+<h3 id="q8-如何保证消息的顺序性-全局有序和局部有序怎么做">Q8. 如何保证消息的顺序性？全局有序和局部有序怎么做？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>全局有序</strong>：整个 Topic 只有一个分区/队列 + 单消费者，吞吐极低，生产极少用。</li>
+<li><strong>局部有序（业务上有意义的顺序，如同一订单的创建→支付→取消）</strong>：把同一业务 key 的消息<strong>路由到同一个分区/队列</strong>，消费者<strong>串行处理</strong>该分区——这是主流做法。<ul>
+<li><strong>Kafka</strong>：消息指定相同 key（按 key hash 到同一 Partition），且分区内单消费者；要把 <code>max.in.flight.requests.per.connection=1</code>（或开启幂等）防止重试导致分区内乱序。</li>
+<li><strong>RocketMQ</strong>：用 <code>MessageQueueSelector</code> 按订单 ID 选同一个 MessageQueue，采用<strong>同步发送</strong>并串行消费。</li>
+<li><strong>RabbitMQ</strong>：单队列 + 单消费者（多个消费者并发会破坏顺序）。</li>
+</ul>
+</li>
+<li>核心矛盾：<strong>顺序性要求串行，高吞吐要求并行</strong>——所以只在&quot;局部&quot;保证顺序，不同 key 之间仍可并行。</li>
+</ul>
+<p><strong>追问 1：为什么多消费者并发消费会破坏顺序？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 消息被分给多个消费者后，各自处理速度不同，后一条可能先处理完；加上<strong>失败重试</strong>会把消息重新入队、rebalance 会重新分配分区，都会打乱原本的顺序。所以顺序消息要牺牲并发、串行处理同一队列。</p>
+</blockquote>
+<p><strong>追问 2：如果某条顺序消息处理失败，怎么办？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不能像普通消息那样跳过或异步重试，否则后续消息会接连被卡住或乱序。通常<strong>在该分区内同步重试或暂停该分区消费</strong>，直到成功或进入人工处理，保证后续消息不会越过它执行——这是顺序消息可用性低于普通消息的代价。</p>
+</blockquote>
+<hr>
+<h3 id="q9-线上消息积压了-你怎么排查和处理">Q9. 线上消息积压了，你怎么排查和处理？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>先定位原因</strong>：生产者突增？消费者宕机/消费变慢？下游 DB/接口变慢？rebalance 频繁？代码有死循环或大事务？</li>
+<li><strong>应急处理（治标）</strong>：<ol>
+<li><strong>扩容消费者</strong>：增加消费者实例——但注意 Kafka 并行度受分区数限制，消费者数超过分区数无效，需<strong>先扩分区</strong>再扩消费者。</li>
+<li><strong>临时扩容 Topic 分区/队列</strong>，提升并行消费能力。</li>
+<li><strong>提升单消费者处理能力</strong>：批量拉取/批量处理、把消费逻辑异步化（丢线程池，注意顺序和可靠性）、优化慢 SQL/下游接口。</li>
+<li><strong>降级/丢弃非核心消息</strong>：比如把积压消息<strong>转移到一个临时 Topic</strong>，用更多消费者快速消费；对可丢的消息直接跳过，先恢复主链路。</li>
+</ol>
+</li>
+<li><strong>事后治理（治本）</strong>：容量评估、监控告警（积压量 lag、消费速率）、限流、消费端幂等与重试策略优化。</li>
+</ul>
+<p><strong>追问 1：为什么说&quot;扩消费者前要先扩分区&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Kafka 中一个分区同一时刻只能被消费者组内一个消费者消费，所以<strong>消费并行度上限 = 分区数</strong>。分区只有 4 个时，加到 10 个消费者也只有 4 个在工作，其余空闲。必须先增加分区数，扩消费者才有意义（RocketMQ 的 MessageQueue 同理）。</p>
+</blockquote>
+<p><strong>追问 2：消费端本身处理很慢，除了加机器还能怎么优化？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>批量消费</strong>（一次拉一批、批量写库）降低 IO/网络往返；② 把耗时的外部调用异步化或并行化；③ 检查是否有同步锁、大事务、频繁 GC；④ 数据库侧加索引、批量 insert；⑤ 用 <code>max.poll.records</code> 和拉取批次参数调优。但要注意异步化后用线程池<strong>不能保证顺序</strong>，需按场景取舍。</p>
+</blockquote>
+<blockquote>
+<p>百万级积压的完整处置与定级追问，见 Part 4 的 <strong>Q13（Kafka 积压 100 万条）</strong>。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q10-分布式事务怎么和-mq-结合-本地消息表-事务消息-最大努力通知有何区别">Q10. 分布式事务怎么和 MQ 结合？本地消息表、事务消息、最大努力通知有何区别？</h3>
+<p><strong>标准答案：</strong> 三种都是实现<strong>最终一致性</strong>的方案：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>核心思路</th>
+<th>优点</th>
+<th>缺点/适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>本地消息表</strong></td>
+<td>业务数据与消息记录在<strong>同一本地事务</strong>中落库，再由定时任务/后台线程投递消息，投递成功后标记状态</td>
+<td>简单可靠，不依赖 MQ 特性</td>
+<td>消息表增加 DB 压力，需扫表；适合中小系统</td>
+</tr>
+<tr>
+<td><strong>事务消息</strong>（RocketMQ）</td>
+<td>Half Message + 本地事务 + 回查（见 Q5），由 MQ 保证&quot;本地事务成功则消息必达&quot;</td>
+<td>不侵入业务库，性能较好</td>
+<td>依赖 MQ 支持；适合交易/支付等高可靠场景</td>
+</tr>
+<tr>
+<td><strong>最大努力通知</strong></td>
+<td>发起方反复重试通知（带递增间隔），直到接收方确认；提供查询接口兜底</td>
+<td>实现简单，跨系统友好</td>
+<td>只&quot;尽力&quot;不保证一定成功；适合对一致性要求较低的通知场景（如回调）</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：这些方案和 2PC/Seata 的强一致方案有什么取舍？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 2PC/XA/Seata AT 追求<strong>强一致</strong>，但同步阻塞、资源锁定时间长、性能低、存在协调者单点。而基于 MQ 的方案是<strong>最终一致</strong>——接受中间态，换取<strong>高可用与高吞吐</strong>，更适合互联网高并发场景。选哪个取决于业务能否接受短暂不一致（如&quot;下单成功但优惠券晚几秒到账&quot;通常可接受，但&quot;扣款与记账&quot;必须强一致）。</p>
+</blockquote>
+<p><strong>追问 2：本地消息表为什么要用同一个本地事务？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 利用数据库事务的 ACID 保证&quot;<strong>业务操作成功 ⟺ 消息记录成功</strong>&quot;这个原子性——如果分开做，可能出现业务成功但消息没记录（后续漏发），或消息记录了业务却失败（误发）。同一事务让两者同生共死，后台投递失败还能靠状态标记重试，从而保证最终一致。</p>
+</blockquote>
+<hr>
+<h3 id="q11-mq-如何实现高可用与分区容错-并给出选型思路">Q11. MQ 如何实现高可用与分区容错？并给出选型思路。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Kafka</strong>：分区多副本 + ISR，Leader 故障从 ISR 选举新 Leader（Controller/KRaft 负责）；多副本跨机架/可用区部署。偏向 <strong>AP/CP 之间可按 acks 调节</strong>：acks=all 时更偏 CP（一致性优先），acks=1 时更偏 AP（可用性优先）。</li>
+<li><strong>RabbitMQ</strong>：从<strong>镜像队列（Mirrored Queue）</strong> 演进到 <strong>Quorum Queue（仲裁队列，基于 Raft）</strong>——写操作需多数节点同意，提供更强的一致性与自动故障转移；避免脑裂。</li>
+<li><strong>RocketMQ</strong>：主从复制（同步/异步双写）+ 多副本；Dledger 模式基于 Raft 实现自动选主与故障切换。</li>
+<li><strong>选型思路</strong>：看四个维度——<strong>吞吐/延迟需求</strong>（大数据→Kafka）、<strong>可靠性/事务需求</strong>（交易→RocketMQ）、<strong>路由灵活性/运维友好</strong>（复杂业务→RabbitMQ）、<strong>团队技术栈与生态</strong>（Java→RocketMQ/Kafka；大数据→Kafka）。</li>
+</ul>
+<p><strong>追问 1：分布式系统里 CAP 在 MQ 上怎么体现？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 分区（P）是客观存在的，取舍在 C 和 A。以 Kafka 为例：要求强一致（C）就用 <code>acks=all</code> + 多副本，代价是 ISR 不足时<strong>拒绝写入</strong>（可用性下降）；要求高可用（A）就降低 acks，代价是故障时可能丢消息。RabbitMQ 的 Quorum Queue 用 Raft 多数派保证一致性，少数派分区不可写——选择 C。没有万能答案，取决于业务容忍什么。</p>
+</blockquote>
+<p><strong>追问 2：Broker 集群出现&quot;脑裂&quot;有什么危害？怎么避免？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 脑裂指网络分区后原 Leader 与新 Leader 同时存在、各自接受写入，导致<strong>数据不一致甚至消息丢失</strong>。避免手段：<strong>多数派机制（Raft/Quorum）+ epoch/fencing 机制</strong>——只有获得多数节点认可、且 epoch 更新的 Leader 才被认可，旧 Leader 的写入被拒绝。KRaft、Quorum Queue、Dledger 都内置了这类机制。</p>
+</blockquote>
+<hr>
+<h3 id="q13-kafka-线上积压了-100-万条消息-你到场怎么处理">Q13. Kafka 线上积压了 100 万条消息，你到场怎么处理？（百万级专项实战）</h3>
+<p><strong>30 秒标准总答（面试开口就这样说）：</strong></p>
+<blockquote>
+<p>&quot;100 万条积压我不会先急着加机器，分三步：<strong>先确认业务属性、再定位根因、最后按场景处置</strong>。
+第一，先反问三件事——这些消息<strong>能不能丢、要不要严格保序、实时性要求多高</strong>，这决定了后面是&#39;跳过&#39;还是&#39;搬运&#39;。
+第二，确认是哪个 consumer group 的 lag，把 CURRENT-OFFSET / LOG-END-OFFSET / LAG 拉出来看，同时看消费进程死没死、卡在哪个环节。
+第三，分情况：能丢就直接重置 offset 追平；不能丢就用<strong>临时的多分区 topic 做中转搬运</strong>，再靠加消费者、批量消费、扩容分区把能力提上去，最后补齐监控和限流。&quot;</p>
+</blockquote>
+<p><strong>第一步：先问业务（这是拉开差距的地方）</strong></p>
+<ul>
+<li><strong>能丢吗</strong>：订单/支付类通常不能丢；日志/埋点类可丢。不问业务就说&quot;重置 offset&quot;是重大扣分。</li>
+<li><strong>要保序吗</strong>：决定后面能不能加分区、能不能用多线程异步化。</li>
+<li><strong>实时性要求</strong>：决定是&quot;快速追平&quot;还是&quot;优雅消化&quot;。</li>
+</ul>
+<p><strong>第二步：定位根因（说得出命令才算真做过）</strong></p>
+<pre><code class="language-bash">kafka-consumer-groups.sh --bootstrap-server host:9092 \
+  --describe --group order-consumer
+</code></pre>
+<p>重点看 LAG 列，以及积压是否集中在个别分区——<strong>只有个别分区涨，是分区倾斜 / key 热点，加实例没用</strong>。</p>
+<p>四个高频根因（按概率排）：</p>
+<ol>
+<li>消费者<strong>挂了或 rebalance 卡住</strong>：进程在不在、有没有反复重启、日志里有没有 <code>rebalancing</code>。</li>
+<li><strong>单条处理太慢</strong>：逐条 RPC、慢 SQL、同步调下游——最常见。</li>
+<li><strong>下游被打爆</strong>：DB 连接池满、外部接口超时把消费者拖住（此时加消费者只会加剧）。</li>
+<li><strong>生产端突增</strong>：活动流量，上游没限流。</li>
+</ol>
+<p><strong>第三步：分场景处置</strong></p>
+<p><strong>场景 A — 消息可丢 / 已过期：</strong> 直接重置 offset 到最新追平：</p>
+<pre><code class="language-bash">kafka-consumer-groups.sh --bootstrap-server host:9092 \
+  --group order-consumer --topic order-topic \
+  --reset-offsets --to-latest --execute
+</code></pre>
+<p>同时修生产端限流，避免再次打爆。</p>
+<p><strong>场景 B — 不能丢（核心亮点：临时 topic 搬运）：</strong></p>
+<ol>
+<li>建一个<strong>分区数更多的临时 topic</strong>（如原 12 分区 → 临时 60 分区）。</li>
+<li>写一个极简转发程序，只做 <code>poll → send</code>，<strong>不查库、不做业务</strong>，所以极快。</li>
+<li>把积压消息搬到临时 topic，起数倍消费者并发消费，追平后切回原链路。</li>
+<li>注意：搬运时要保证<strong>按 key 转发到同一新分区</strong>才不破坏局部顺序。</li>
+</ol>
+<p><strong>场景 C — 提升消费能力（三板斧）：</strong></p>
+<ul>
+<li><strong>加消费者实例</strong>：并行度上限 = 分区数，超过就是浪费；要加得先扩分区。</li>
+<li><strong>提单条吞吐</strong>：批量拉取 + 批量写库、去掉逐条 RPC；<code>max.poll.records</code> 调优。</li>
+<li><strong>加分区</strong>：分区只增不减，且<strong>按 key 的顺序性会被打乱</strong>，要评估代价。</li>
+</ul>
+<p><strong>100 万条的量级感（能说出换算，面试官就知道你真算过）：</strong></p>
+<blockquote>
+<p>单条 20ms、单消费者约 50 条/秒，100 万条单实例要跑 <strong>5 个多小时</strong>；扩到 12 实例 + 批量 200 条/次，可压到<strong>几分钟到十几分钟</strong>追平。</p>
+</blockquote>
+<p><strong>追问 1：为什么说&quot;扩消费者前要先扩分区&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Kafka 一个分区同一时刻只能被消费者组内一个消费者消费，<strong>消费并行度上限 = 分区数</strong>。分区只有 4 个时，加到 10 个消费者也只有 4 个在工作。必须先扩分区，扩消费者才有意义（RocketMQ 的 MessageQueue 同理）。</p>
+</blockquote>
+<p><strong>追问 2：如果加消费者后下游 DB 反而被打挂了，怎么回事？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 说明根因本来就在下游——消费慢是 DB/接口扛不住导致的，盲目加消费者只会放大压力。正确做法是先<strong>保护下游</strong>：对消费端限流、扩容 DB、加缓存或批量写，等下游恢复后再逐步扩消费者。</p>
+</blockquote>
+<p><strong>追问 3：临时 topic 搬运方案有没有副作用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 有。① <strong>顺序性</strong>：必须按 key 哈希到新分区，否则同 key 乱序；② <strong>幂等</strong>：搬运过程可能重复投递，消费端仍要靠唯一键做幂等；③ <strong>一致性窗口</strong>：搬运期间的实时消息和积压消息可能交错，要明确切换点和补偿策略，不能简单&quot;双跑&quot;。</p>
+</blockquote>
+<p><strong>定级信号：</strong></p>
+<ul>
+<li><strong>L2</strong>：只会说&quot;加消费者 / 重置 offset&quot;，不先确认业务能否丢、不知道分区数限制。</li>
+<li><strong>L3</strong>：先反问业务属性、会拉 lag、知道实例数 ≤ 分区数。</li>
+<li><strong>L4</strong>：给出临时 topic 搬运方案、有真实数字换算、知道下游保护和顺序性代价。</li>
+<li><strong>L5</strong>：上升到架构治理——lag 告警、容量压测水位、生产端限流降级、消费幂等兜底。</li>
+</ul>
+<p><strong>一票否决信号：</strong> 不确认业务能否丢就说&quot;重置 offset&quot;；不知道消费者数受分区数限制；以为加分区不影响 key 顺序 → 无论年限，最高 L2。</p>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野。涉及版本细节采用保守表述，重点看是否理解&quot;为什么演进&quot;。</p>
+</blockquote>
+<h3 id="q12-近年来-kafka-和-rabbitmq-有哪些重要演进-经历过哪些生产变化">Q12. 近年来 Kafka 和 RabbitMQ 有哪些重要演进？经历过哪些生产变化？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Kafka 去掉 ZooKeeper → KRaft 模式</strong>：Kafka 通过 KIP-500 引入 <strong>KRaft</strong>（用内置 Raft 共识替代 ZooKeeper 管理元数据），逐步摆脱对外部 ZooKeeper 的依赖；<strong>Kafka 4.0（2025 年发布）默认使用 KRaft，并不再支持 ZooKeeper 模式</strong>。好处：简化部署运维（少一套 ZK 集群）、元数据一致性更强、故障恢复与扩缩容更快。（版本细节以官方发布为准，答出方向即可。）</li>
+<li><strong>Tiered Storage 分层存储</strong>（KIP-405）：把较老的 segment 从 Broker 本地盘<strong>卸载到对象存储（如 S3/HDFS）</strong>，热数据本地、冷数据远端。解决&quot;存储与计算强耦合、磁盘容量限制数据保留时长&quot;的痛点，让无限期保留和弹性扩缩容成为可能。</li>
+<li><strong>RabbitMQ 4.x 的 Quorum Queue 与 Streams</strong>：<strong>Quorum Queue 基于 Raft 复制</strong>，替代老旧的镜像队列，提供更强一致性与自动故障转移；<strong>RabbitMQ Streams</strong> 是一种追加式、类日志的新型数据结构，兼顾高吞吐与消息回溯，向流处理场景靠拢。</li>
+</ul>
+<p><strong>追问 1：Kafka 为什么要去掉 ZooKeeper？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>运维复杂</strong>——要同时维护 Kafka 和 ZK 两套集群；② <strong>一致性模型割裂</strong>——元数据在 ZK、数据在 Kafka，易出现两边不一致和脑裂；③ <strong>扩展性瓶颈</strong>——ZK 的 watch/通知机制在大规模分区下压力大。KRaft 把元数据纳入 Kafka 自身用 Raft 管理，统一了模型，也为更快故障转移和更大规模分区打下基础。</p>
+</blockquote>
+<p><strong>追问 2：分层存储解决了什么痛点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 传统 Kafka 数据全在本地盘，存储容量直接限制 retention 时长，扩容要同时扩算力和存储、成本高。分层存储把冷数据放到廉价对象存储，<strong>Broker 可无状态化、按需扩缩容</strong>，同时支持更长（甚至无限）的数据保留，方便流处理回填历史数据。代价是冷数据读取延迟更高，适合&quot;写多读少、偶尔回溯&quot;的场景。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-mq-定级-如何定级">Part 6：能否用 MQ 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，消息队列是技术栈面试里区分度极高的探针</strong>——因为它天然分层：会用 API → 知道三大产品差异 → 懂底层原理（分区/副本/交换机）→ 能讲清可靠性主线（不丢不重有序积压）→ 有生产排障与事务一致性实战 → 懂演进与选型。但 MQ 知识面很广，<strong>对没做过中间件或高并发业务的候选人，强问底层只会考察背诵</strong>，要结合岗位使用：业务后端问到 Part 3 的&quot;不丢不重&quot;即可，中间件/架构团队再深入 Part 4/5。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>用过某个 MQ 的 API，知道解耦/异步/削峰；说不清三大产品差异与可靠性</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>知道分区/副本/消费者组、Exchange 类型、事务消息等基本结构；说不清不丢不重的完整链路</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能分三环节讲清消息不丢、幂等、顺序、积压处理；理解 ISR/ack/手动提交</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有事务消息/最终一致性实战，能讲高可用与 CAP 取舍，能定位线上积压与故障</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 KRaft/分层存储/Quorum Queue，能做 MQ 选型与体系化一致性设计</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;解耦/异步/削峰 + 三大代价 + 最终一致性&quot;→ 至少 L2；只会说&quot;异步解耦&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿可靠性主线深挖。</strong> 这是定级核心，重点追问&quot;为什么&quot;：</p>
+<ul>
+<li>为什么&quot;至少一次&quot;仍会重复？（ack 丢失重投）</li>
+<li>为什么 <code>acks=all</code> 还要 <code>min.insync.replicas</code>？（防 ISR 退化为单副本）</li>
+<li>为什么扩消费者要先扩分区？（并行度=分区数）</li>
+<li>为什么手动提交 offset + 幂等要一起用？（不丢与不重的平衡）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出<strong>具体的生产事故与排查细节</strong>（&quot;线上积压百万，先扩分区再扩消费者&quot; / &quot;rebalance 导致重复消费，靠 Redis SETNX 兜底&quot; / &quot;半消息回查没设计好导致消息漏发&quot;）。能讲细节 &gt; 教科书答案。</li>
+<li><strong>抽象能力</strong>：能否把三大产品统一到&quot;<strong>一条消息的完整链路 + 不丢不重有序</strong>&quot;的主线，而不是各背一套名词。</li>
+<li><strong>权衡能力</strong>：能否说清&quot;什么场景不该用 MQ&quot;、&quot;可靠性与吞吐/一致性的取舍&quot;——只会讲优点、讲不出适用边界的，通常停在 L2。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到 KRaft/源码级</strong>——很多优秀的中级工程师没跟进新版本但原理扎实。区分&quot;理解设计&quot;和&quot;背版本名词&quot;，前者更有价值。</li>
+<li><strong>把&quot;可靠性主线（Part 3）&quot;作为 L3 分水岭</strong>：能完整讲清不丢、不重、有序、积压的，一定是真懂 MQ 而非背八股。</li>
+<li><strong>警惕&quot;只会用不会选&quot;</strong>：能说清&quot;为什么这个场景用 RocketMQ 不用 Kafka&quot;的，通常是 L4+；只会说&quot;我们公司用的就是 X&quot;的，是 L1/L2 信号。</li>
+<li><strong>结合岗位</strong>：业务开发问到 Part 3 足够；中间件/基础架构/架构师才需要 Part 4 事务一致性与 Part 5 演进视野。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么用 MQ？→（解耦/异步/削峰 + 可用性/一致性/复杂度三大代价）</li>
+<li>有哪些角色？Queue vs Topic？→（Producer/Broker/Consumer；消费者组组间广播、组内竞争）</li>
+<li>三大产品怎么选？→（Kafka 高吞吐流处理 / RabbitMQ 灵活路由 / RocketMQ 事务消息）</li>
+<li>Kafka 核心架构？→（Topic/Partition/副本/ISR/offset/消费者组 + 顺序写/零拷贝/分区并行）</li>
+<li>RabbitMQ Exchange 四种类型？→（direct 精确 / topic 通配 / fanout 广播 / headers）</li>
+<li>RocketMQ 特色？→（事务消息 Half+回查、顺序消息、18 级延迟）</li>
+<li>消息如何不丢？→（生产端 confirm+acks / Broker 持久化+副本 / 消费端手动 ack）</li>
+<li>重复消费怎么办？→（唯一 ID+SETNX/唯一键/状态机 CAS 做幂等）</li>
+<li>如何保证顺序？→（同 key 同分区/队列 + 串行消费，局部有序）</li>
+<li>消息积压怎么处理？→（先问能否丢/保序/实时性 → 拉 lag 定位根因 → 可丢重置 offset、不可丢临时 topic 搬运、扩分区再扩消费者、批量提吞吐；消费者数 ≤ 分区数）</li>
+<li>事务与最终一致？→（本地消息表 / 事务消息 / 最大努力通知）</li>
+<li>高可用与演进？→（ISR/Quorum Queue/Dledger；KRaft 去 ZK、分层存储）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L1/L2</li>
+<li>答到第 4–6 问 → L2</li>
+<li>答到第 7–10 问（可靠性主线）→ L3</li>
+<li>答到第 11 问 + 有生产排障/一致性实战 → L4</li>
+<li>第 13 问（百万积压）单独定级：只会加实例/重置 → L2；先问业务+拉 lag → L3；临时 topic 搬运+数字换算 → L4；上升到治理体系 → L5</li>
+<li>答到第 12 问 + 能做选型与体系化设计 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;用了 MQ 就不用考虑一致性&quot;、分不清&quot;至少一次/幂等/恰好一次&quot;、说不出消息丢失可能发生在哪个环节、认为&quot;消费者越多消费越快（与分区数无关）&quot; → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 Kafka（KIP-500/KRaft、KIP-405 分层存储）、RabbitMQ（Quorum Queue / Streams）、RocketMQ 官方文档，以及《设计数据密集型应用》与 2026 年 Java 后端面试趋势资料。涉及版本细节（如 Kafka 4.0 发布时间与默认模式）采用保守表述，具体以官方发布为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

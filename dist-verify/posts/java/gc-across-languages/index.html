@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>除了 JVM，其他语言怎么做垃圾回收？</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>几乎所有托管语言都有自动内存管理，只是算法不同。先看总表，再看分类。</p>
+<h2 id="主流一览">主流一览</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>语言</th>
+<th>机制</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Java</td>
+<td>分代 + 多种收集器（G1/ZGC 等）</td>
+<td>吞吐与延迟可调</td>
+</tr>
+<tr>
+<td>JavaScript (V8)</td>
+<td>分代：新生代 Scavenge + 老生代标记整理</td>
+<td>短命对象多</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>引用计数 + 分代标记清除</td>
+<td>循环引用靠分代 GC</td>
+</tr>
+<tr>
+<td>Go</td>
+<td>并发三色标记清除</td>
+<td>STW 极短，工程上很均衡</td>
+</tr>
+<tr>
+<td>C#</td>
+<td>分代标记清除压缩</td>
+<td>Gen0/1/2</td>
+</tr>
+<tr>
+<td>Ruby</td>
+<td>增量 / 分代演进</td>
+<td>RGenGC</td>
+</tr>
+<tr>
+<td>Erlang</td>
+<td>每进程独立堆 GC</td>
+<td>互不影响</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td>引用计数 + 循环检测</td>
+<td>Zend</td>
+</tr>
+<tr>
+<td>Swift/ObjC</td>
+<td>ARC</td>
+<td>编译期插计数，非 tracing GC</td>
+</tr>
+<tr>
+<td>Rust</td>
+<td>无 GC</td>
+<td>所有权 + 借用检查，编译期定生命周期</td>
+</tr>
+</tbody></table></div>
+<p>更多 JVM 入门见 <a href="/posts/java/jvm-gc-basics/">JVM GC 入门</a>。</p>
+<h2 id="算法分类">算法分类</h2>
+<h3 id="引用计数">引用计数</h3>
+<p>对象持有计数，归零即回收。实时性好；<strong>循环引用</strong>要额外检测（Python/PHP）。Swift ARC 偏编译期插入。</p>
+<h3 id="标记-清除">标记 - 清除</h3>
+<p>从根可达标记，清未标记。能处理环；可能碎片，经典实现常有 STW。</p>
+<h3 id="标记-整理">标记 - 整理</h3>
+<p>标记后把存活对象挤到一端，减碎片。V8 老生代、.NET 常见。</p>
+<h3 id="复制">复制（Copying）</h3>
+<p>半区复制，适合<strong>存活率低</strong>的新生代。代价是预留空间。V8 Scavenge、部分函数式运行时。</p>
+<h3 id="分代">分代</h3>
+<p>按年龄分区，新区用复制、老区用标记类算法。现代托管语言几乎都借这个思想。</p>
+<h2 id="三个代表">三个代表</h2>
+<h3 id="go-三色标记-并发">Go：三色标记 + 并发</h3>
+<p>白（未扫）/ 灰（扫到但孩子未完）/ 黑（完成）。写屏障保证并发标记正确性，STW 可到亚毫秒～毫秒级体感。</p>
+<h3 id="python-计数为主-分代收环">Python：计数为主，分代收环</h3>
+<pre><code class="language-python">import gc
+print(gc.get_threshold())
+
+a, b = [], []
+a.append(b)
+b.append(a)
+del a, b
+gc.collect()  # 清理循环引用
+</code></pre>
+<h3 id="rust-不做运行时-gc">Rust：不做运行时 GC</h3>
+<p>所有权移动、借用检查在编译期挡住悬垂与数据竞争；运行时无 tracing GC 开销，代价是学习曲线与表达约束。</p>
+<h2 id="怎么选直觉">怎么选直觉</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>诉求</th>
+<th>更常被提到的方向</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>开发效率 + 自动内存</td>
+<td>Java / Go / C# / JS</td>
+</tr>
+<tr>
+<td>极低停顿</td>
+<td>Go、JVM ZGC/Shenandoah、按进程 GC（Erlang）</td>
+</tr>
+<tr>
+<td>极致可控与性能</td>
+<td>Rust（无 GC）</td>
+</tr>
+</tbody></table></div>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/java/jvm-gc-basics/">JVM GC 入门</a>  </li>
+<li><a href="/posts/java/java-deep-water/">Java 深水区</a>  </li>
+<li><a href="/posts/python/python-deep-water/">Python 深水区</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

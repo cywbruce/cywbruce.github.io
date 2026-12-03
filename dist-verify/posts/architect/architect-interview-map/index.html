@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/architect" data-discover="true">architect</a></p><h1>架构师面试官地图：总览、组卷与定级</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>面向<strong>面试官</strong>。架构师面试不考背诵，考三件事：<strong>能不能把模糊需求变成可验收的指标、能不能讲清取舍、能不能推动落地。</strong></p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>画像</th>
+<th>定级信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级（资深开发转架构）</td>
+<td>能设计单个系统，懂常见中间件</td>
+<td>方案能跑通，指标意识弱</td>
+</tr>
+<tr>
+<td>中级（系统架构师）</td>
+<td>能负责一条业务线的架构与演进</td>
+<td>能量化指标、讲清选型理由、有故障复盘</td>
+</tr>
+<tr>
+<td>高级（平台 / 首席架构师）</td>
+<td>跨团队技术战略、治理与组织</td>
+<td>讲成本、风险、组织影响，能说「不做什么」</td>
+</tr>
+</tbody></table></div>
+<h2 id="90-分钟组卷">90 分钟组卷</h2>
+<ol>
+<li><strong>项目深挖 25 分钟</strong>：候选人主导过的一次架构决策，按背景 → 选项 → 取舍 → 结果 → 复盘追问</li>
+<li><strong>系统设计 40 分钟</strong>：按级别选一道（见下表）</li>
+<li><strong>治理与演进 15 分钟</strong>：技术债、选型评估、容量规划，任选一个</li>
+<li><strong>收尾 10 分钟</strong>：反问；按评分维度打分</li>
+</ol>
+<h2 id="系统设计题按级别选">系统设计题按级别选</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>题目</th>
+<th>答案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>中级</td>
+<td>短链系统、技术选型评估</td>
+<td><a href="/posts/architect/architect-tiered-interview/">架构师分级题</a></td>
+</tr>
+<tr>
+<td>高级</td>
+<td>秒杀、Feed 流、IM、异地多活</td>
+<td><a href="/posts/architect/architect-tiered-interview/">架构师分级题</a> · <a href="/posts/architect/design-architecture-handbook/">设计与架构手册 · 秒杀</a></td>
+</tr>
+<tr>
+<td>中级</td>
+<td>延迟关单、点赞计数、限流器</td>
+<td><a href="/posts/architect/system-design-interview/#q2">系统设计题库 · 1、2、5</a></td>
+</tr>
+<tr>
+<td>中高级</td>
+<td>优惠券、通知中心、附近的人</td>
+<td><a href="/posts/architect/system-design-interview/#q4">系统设计题库 · 4、6、7</a></td>
+</tr>
+<tr>
+<td>高级</td>
+<td>抢红包、网盘、分布式缓存、搜索联想</td>
+<td><a href="/posts/architect/system-design-interview/#q3">系统设计题库 · 3、8、9、10</a></td>
+</tr>
+<tr>
+<td>综合</td>
+<td>三轮模拟</td>
+<td><a href="/posts/architect/architect-mock-interview/">架构师模拟面经</a></td>
+</tr>
+<tr>
+<td>汇总</td>
+<td>统一答题框架和全站系统设计题索引</td>
+<td><a href="/posts/architect/system-design-interview/">系统设计题库</a></td>
+</tr>
+</tbody></table></div>
+<h2 id="系统设计评分维度">系统设计评分维度</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>初级表现</th>
+<th>中级表现</th>
+<th>高级表现</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>需求澄清</td>
+<td>直接画图</td>
+<td>主动问 QPS、数据量、一致性要求</td>
+<td>区分核心链路和非核心链路，定 SLA</td>
+</tr>
+<tr>
+<td>容量估算</td>
+<td>没有</td>
+<td>数量级估算正确</td>
+<td>估算驱动选型，算出成本</td>
+</tr>
+<tr>
+<td>架构拆分</td>
+<td>堆中间件</td>
+<td>分层清晰，说得出理由</td>
+<td>能说清每一块「为什么不用别的」</td>
+</tr>
+<tr>
+<td>高可用</td>
+<td>提到集群</td>
+<td>限流、熔断、降级、隔离</td>
+<td>故障演练、多活、RTO/RPO</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>没考虑</td>
+<td>知道最终一致和补偿</td>
+<td>按业务分级给方案，能对账</td>
+</tr>
+<tr>
+<td>演进</td>
+<td>一步到位</td>
+<td>分阶段</td>
+<td>有灰度、回滚和指标验收</td>
+</tr>
+</tbody></table></div>
+<h2 id="追问链">追问链（通用）</h2>
+<ol>
+<li>这个方案的瓶颈在哪？QPS 再涨 10 倍，先坏的是哪一块？</li>
+<li>如果去掉某个中间件（Redis / MQ），还能做吗？代价是什么？</li>
+<li>数据不一致时怎么发现、怎么修复？</li>
+<li>这个方案你会怎么说服业务方和其他团队？</li>
+</ol>
+<h2 id="学习材料">学习材料</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>文章</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>题目与答案</td>
+<td><a href="/posts/architect/system-design-interview/">系统设计题库</a> · <a href="/posts/architect/architect-tiered-interview/">架构师分级题</a> · <a href="/posts/architect/architect-mock-interview/">模拟面经</a> · <a href="/posts/design-patterns/patterns-interview/">设计模式题</a></td>
+</tr>
+<tr>
+<td>深度手册</td>
+<td><a href="/posts/architect/design-architecture-handbook/">设计与架构手册</a> · <a href="/posts/architect/java-architect-guide/">Java 架构师完全教程</a> · <a href="/posts/backend/distributed-systems-handbook/">分布式系统手册</a></td>
+</tr>
+<tr>
+<td>子地图</td>
+<td><a href="/posts/design-patterns/patterns-interview-map/">设计模式地图</a> · <a href="/posts/backend/backend-interview-map/">后端地图</a></td>
+</tr>
+</tbody></table></div>
+<h2 id="系统设计入门模块">系统设计入门模块</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">导读</a> · <a href="/posts/system-design/fundamentals/">基础知识</a> · <a href="/posts/system-design/estimation/">估算</a> · <a href="/posts/system-design/design-questions/">设计题</a> · <a href="/posts/system-design/ood-questions/">面向对象设计题</a> · <a href="/posts/system-design/solutions-code/">题解代码</a> · <a href="/posts/system-design/solutions-walkthrough/">题解拆解</a> · <a href="/posts/system-design/reading-list/">阅读清单</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

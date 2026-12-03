@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/system-design" data-discover="true">system-design</a></p><h1>估算与延迟数字（系统设计必备）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>系统设计面试里，容量估算不要求精确，<strong>数量级对就行</strong>。这篇给出要记住的数字，和一套估算方法。内容整理自 <a href="https://github.com/donnemartin/system-design-primer/blob/master/README-zh-Hans.md">system-design-primer</a>。</p>
+<hr>
+<h2 id="sec-1">一、2 的幂</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>幂</th>
+<th>精确值</th>
+<th>近似值</th>
+<th>字节</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>2^10</td>
+<td>1,024</td>
+<td>一千</td>
+<td>1 KB</td>
+</tr>
+<tr>
+<td>2^16</td>
+<td>65,536</td>
+<td>—</td>
+<td>64 KB</td>
+</tr>
+<tr>
+<td>2^20</td>
+<td>1,048,576</td>
+<td>一百万</td>
+<td>1 MB</td>
+</tr>
+<tr>
+<td>2^30</td>
+<td>1,073,741,824</td>
+<td>十亿</td>
+<td>1 GB</td>
+</tr>
+<tr>
+<td>2^32</td>
+<td>4,294,967,296</td>
+<td>四十亿</td>
+<td>4 GB</td>
+</tr>
+<tr>
+<td>2^40</td>
+<td>1,099,511,627,776</td>
+<td>一万亿</td>
+<td>1 TB</td>
+</tr>
+</tbody></table></div>
+<p><strong>常用推论：</strong> 32 位 ID 最多约 43 亿个；IPv4 地址约 43 亿个；short（16 位）最大 6.5 万。</p>
+<h2 id="sec-2">二、每个程序员都该知道的延迟数字</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>操作</th>
+<th>耗时</th>
+<th>直觉</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>L1 缓存访问</td>
+<td>0.5 ns</td>
+<td>—</td>
+</tr>
+<tr>
+<td>分支预测失败</td>
+<td>5 ns</td>
+<td>—</td>
+</tr>
+<tr>
+<td>L2 缓存访问</td>
+<td>7 ns</td>
+<td>约为 L1 的 14 倍</td>
+</tr>
+<tr>
+<td>互斥锁加锁和解锁</td>
+<td>25 ns</td>
+<td>—</td>
+</tr>
+<tr>
+<td>内存访问</td>
+<td>100 ns</td>
+<td>约为 L1 的 200 倍</td>
+</tr>
+<tr>
+<td>用 Zippy 压缩 1 KB</td>
+<td>10 µs</td>
+<td>—</td>
+</tr>
+<tr>
+<td>千兆网络发送 1 KB</td>
+<td>10 µs</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SSD 随机读 4 KB</td>
+<td>150 µs</td>
+<td>—</td>
+</tr>
+<tr>
+<td>从内存顺序读 1 MB</td>
+<td>250 µs</td>
+<td>—</td>
+</tr>
+<tr>
+<td>同一机房网络往返</td>
+<td>500 µs</td>
+<td>0.5 ms</td>
+</tr>
+<tr>
+<td>从 SSD 顺序读 1 MB</td>
+<td>1 ms</td>
+<td>约为内存的 4 倍</td>
+</tr>
+<tr>
+<td>机械硬盘寻道</td>
+<td>10 ms</td>
+<td>约为机房内往返的 20 倍</td>
+</tr>
+<tr>
+<td>从千兆网络读 1 MB</td>
+<td>10 ms</td>
+<td>—</td>
+</tr>
+<tr>
+<td>从机械硬盘顺序读 1 MB</td>
+<td>30 ms</td>
+<td>约为 SSD 的 30 倍</td>
+</tr>
+<tr>
+<td>跨洲网络往返（如美国到欧洲）</td>
+<td>150 ms</td>
+<td>—</td>
+</tr>
+</tbody></table></div>
+<p><strong>数字来源：</strong> Jeff Dean 和 Peter Norvig 整理的经典表格，硬件在进步，绝对值仅供参考，<strong>相对比例才是重点</strong>。</p>
+<p><strong>几条结论：</strong></p>
+<ul>
+<li>内存比 SSD 快约 4 倍，SSD 比机械硬盘快约 30 倍。</li>
+<li>同机房一次网络往返（0.5ms）比读一次内存慢 5000 倍，所以<strong>减少网络调用次数</strong>很重要，比如批量接口、用 pipeline。</li>
+<li>顺序读远快于随机读，这就是 Kafka、LSM-Tree 选择顺序写的原因。</li>
+<li>跨地域一次往返约 150ms，所以跨地域部署时，数据要就近读写（异地多活）。</li>
+</ul>
+<p><strong>吞吐的粗略参考：</strong></p>
+<ul>
+<li>机械硬盘顺序读约 30 MB/s</li>
+<li>千兆网络约 100 MB/s</li>
+<li>SSD 约 1 GB/s</li>
+<li>内存约 4 GB/s 以上</li>
+</ul>
+<h2 id="sec-3">三、估算方法</h2>
+<h3 id="s3-1">3.1 QPS</h3>
+<pre><code class="language-text">日均 QPS = 日活用户 × 每人每天的请求次数 ÷ 86400（约 10^5 秒）
+峰值 QPS = 日均 QPS × 峰值系数（一般 2–5 倍，大促或秒杀 10 倍以上）
+读 QPS / 写 QPS = 按读写比拆分（社交、内容类业务通常 10:1 到 100:1）
+</code></pre>
+<p><strong>口算技巧：</strong> 一天按 10 万秒算。每天 100 万次请求约等于 10 QPS；每天 1 亿次约等于 1000 QPS。</p>
+<h3 id="s3-2">3.2 存储</h3>
+<pre><code class="language-text">每天新增 = 每天写入次数 × 单条数据大小
+总量 = 每天新增 × 保留天数 × 副本数（通常是 3）×（1 + 索引和其他开销，约 30%）
+</code></pre>
+<h3 id="s3-3">3.3 带宽</h3>
+<pre><code class="language-text">带宽 = 峰值 QPS × 平均响应大小
+</code></pre>
+<h3 id="s3-4">3.4 机器数量</h3>
+<pre><code class="language-text">机器数 = 峰值 QPS ÷ 单机能承受的 QPS × 冗余系数（约 1.5–2）
+</code></pre>
+<p><strong>单机能力参考，数量级：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>能力</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>普通 Java 业务服务</td>
+<td>每台 500 到 2000 QPS（取决于业务逻辑）</td>
+</tr>
+<tr>
+<td>Nginx</td>
+<td>数万 QPS</td>
+</tr>
+<tr>
+<td>Redis 单实例</td>
+<td>约 10 万 QPS</td>
+</tr>
+<tr>
+<td>MySQL 单实例</td>
+<td>简单查询数千到 1 万 QPS；写入数千 TPS</td>
+</tr>
+<tr>
+<td>Kafka 单个 Broker</td>
+<td>每秒数十万条消息</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-4">四、例题</h2>
+<h3 id="例-1-短链服务">例 1：短链服务</h3>
+<ul>
+<li><strong>已知：</strong> 每月新增 1 亿条短链；读写比 100:1；数据保留 5 年；每条约 500 字节。</li>
+<li><strong>写 QPS：</strong> 1 亿 ÷ 30 天 ÷ 10 万秒 ≈ <strong>40</strong></li>
+<li><strong>读 QPS：</strong> 40 × 100 ≈ <strong>4000</strong>，峰值按 2 倍算约 <strong>8000</strong></li>
+<li><strong>存储：</strong> 1 亿 × 12 个月 × 5 年 × 500 字节 = <strong>3 TB</strong>（不算副本）</li>
+<li><strong>短码长度：</strong> 一共 60 亿条，<code>62^6</code> 约 568 亿，<strong>6 位</strong>就够了。</li>
+</ul>
+<h3 id="例-2-类似微博的-feed-流">例 2：类似微博的 Feed 流</h3>
+<ul>
+<li><strong>已知：</strong> 日活 1 亿；每人每天发 0.1 条、刷 50 次 Feed；每条 1 KB。</li>
+<li><strong>发帖写 QPS：</strong> 1 亿 × 0.1 ÷ 10 万 ≈ <strong>100</strong></li>
+<li><strong>读 Feed QPS：</strong> 1 亿 × 50 ÷ 10 万 ≈ <strong>5 万</strong>，峰值约 <strong>15 万</strong></li>
+<li><strong>结论：</strong> 这是读远多于写的业务，必须用缓存。大 V 发帖如果写扩散（推送到每个粉丝的收件箱），一次要写几千万份，所以大 V 要改成<strong>读扩散</strong>，也就是推拉结合。</li>
+</ul>
+<h3 id="例-3-图片存储">例 3：图片存储</h3>
+<ul>
+<li><strong>已知：</strong> 每天上传 1000 万张图片，平均 200 KB，保留 10 年，3 个副本。</li>
+<li><strong>每天新增：</strong> 1000 万 × 200 KB = <strong>2 TB</strong></li>
+<li><strong>10 年总量：</strong> 2 TB × 3650 × 3 ≈ <strong>22 PB</strong></li>
+<li><strong>结论：</strong> 必须用对象存储，冷热分层（低频访问的图片转成归档存储），再加 CDN。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、估算时的注意事项</h2>
+<ol>
+<li><strong>先说出假设</strong>（DAU、读写比、单条数据大小），再计算，并和面试官确认假设是否合理。</li>
+<li><strong>数字取整</strong>，用 10 的幂计算，避免心算出错。</li>
+<li><strong>算完要得出结论</strong>：数据库扛不扛得住？要不要分片？要不要加缓存？估算是用来驱动选型的。</li>
+</ol>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">系统设计入门导读</a></li>
+<li><a href="/posts/system-design/fundamentals/">系统设计基础知识</a></li>
+<li><a href="/posts/system-design/design-questions/">系统设计题（primer 版）</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>RocketMQ 面试题库：原理 + 集群搭建 + 场景设计 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 RocketMQ 5.x 为准，兼顾 4.x 常考点。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、基础与原理</h2>
+<h3 id="q1">1. RocketMQ 的架构？</h3>
+<p><strong>主问：</strong> RocketMQ 的架构？
+<strong>答</strong>：</p>
+<ul>
+<li><strong>NameServer</strong>：轻量注册中心，Broker 每 30 秒上报路由信息，生产者消费者从 NameServer 拉取路由。NameServer 之间<strong>互不通信</strong>，无状态，挂一台不影响。</li>
+<li><strong>Broker</strong>：存储和转发消息，分 Master / Slave；一个 Topic 分布在多个 Broker 上，每个 Broker 上有多个 <strong>MessageQueue</strong>（类似 Kafka 的分区）。</li>
+<li><strong>Producer / Consumer</strong>：消费者组内负载均衡（集群消费）或每个都收到（广播消费）。</li>
+<li><strong>5.x 新增 Proxy</strong>：无状态代理层，客户端用 gRPC 连 Proxy，支持多语言和 SimpleConsumer（无 Rebalance 的消息粒度负载均衡），可以和 Broker 合并部署（Local 模式）或分开部署（Cluster 模式）。</li>
+<li><strong>追问：为什么不用 ZooKeeper 做注册中心？</strong> 路由信息只需要最终一致，不需要强一致的选举；NameServer 设计极简，无状态、可水平扩展，避免 ZK 的复杂度和 CP 带来的不可用。</li>
+<li><strong>追问：NameServer 怎么发现 Broker 挂了？</strong> 每 10 秒扫描，超过 120 秒没心跳就移除。期间客户端可能拿到旧路由，靠生产者重试和故障规避（latencyFaultTolerance）避开故障 Broker。</li>
+</ul>
+<h3 id="q2">2. 存储设计？CommitLog、ConsumeQueue、IndexFile？</h3>
+<p><strong>主问：</strong> 存储设计？CommitLog、ConsumeQueue、IndexFile？
+<strong>答</strong>：</p>
+<ul>
+<li><strong>CommitLog</strong>：所有 Topic 的消息顺序写入同一个文件（默认 1GB 一个），最大化顺序写。</li>
+<li><strong>ConsumeQueue</strong>：每个 Topic 的每个队列一个逻辑队列，每条 20 字节：CommitLog 物理偏移（8B）+ 消息大小（4B）+ Tag 哈希（8B）。消费者先读 ConsumeQueue，再去 CommitLog 取消息体。</li>
+<li><strong>IndexFile</strong>：按 Message Key 和时间建哈希索引，支持按 Key 查消息（排查问题用）。</li>
+<li>使用 <strong>mmap</strong> 内存映射读写文件（不是 sendfile，因为要在用户态处理消息）。</li>
+<li><strong>追问：和 Kafka 存储比，优劣？</strong> Kafka 每个分区一个文件，分区多了变成随机写，性能下降；RocketMQ 所有消息写一个 CommitLog，即使上万个 Topic 也是顺序写，适合业务场景大量 Topic。代价是读消息需要两次查找（ConsumeQueue → CommitLog），可能有随机读，依赖 Page Cache。</li>
+<li><strong>追问：Tag 过滤怎么实现？</strong> Broker 端用 ConsumeQueue 里的 Tag 哈希初筛（不用读 CommitLog），客户端再比较 Tag 字符串精确过滤（防哈希冲突）。SQL92 过滤需要读消息属性，开销更大。</li>
+</ul>
+<h3 id="q3">3. 刷盘和主从复制？</h3>
+<p><strong>主问：</strong> 刷盘和主从复制？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>配置</th>
+<th>选项</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>刷盘 <code>flushDiskType</code></td>
+<td><code>ASYNC_FLUSH</code>（默认）</td>
+<td>写 PageCache 就返回，后台线程刷盘，宕机可能丢</td>
+</tr>
+<tr>
+<td></td>
+<td><code>SYNC_FLUSH</code></td>
+<td>刷盘完成才返回（组提交 GroupCommit 合并多条），可靠但慢</td>
+</tr>
+<tr>
+<td>复制 <code>brokerRole</code></td>
+<td><code>ASYNC_MASTER</code></td>
+<td>Master 写完就返回，Slave 异步复制</td>
+</tr>
+<tr>
+<td></td>
+<td><code>SYNC_MASTER</code></td>
+<td>Slave 也写入才返回</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>推荐</strong>：异步刷盘 + 同步复制（靠多副本保证可靠，性能和可靠性平衡）。金融场景用同步刷盘 + 同步复制。</li>
+<li><strong>追问：Master 挂了能自动切换吗？</strong> 4.x 传统主从不能自动切换，Slave 只能提供读，写入会切到其他 Broker 组；4.5 引入 <strong>DLedger</strong>（Raft）自动选主；5.x 推荐 <strong>Controller 模式</strong>（可嵌入 NameServer），自动主备切换，支持 <code>inSyncReplicas</code>（类似 Kafka ISR）。</li>
+</ul>
+<h3 id="q4">4. 消息发送方式？</h3>
+<p><strong>主问：</strong> 消息发送方式？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>说明</th>
+<th>场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>同步</td>
+<td>等待 Broker 返回 SendResult</td>
+<td>重要通知、订单</td>
+</tr>
+<tr>
+<td>异步</td>
+<td>回调处理结果</td>
+<td>对 RT 敏感</td>
+</tr>
+<tr>
+<td>单向（oneway）</td>
+<td>只发不等</td>
+<td>日志</td>
+</tr>
+<tr>
+<td>顺序</td>
+<td>用 <code>MessageQueueSelector</code> 选固定队列</td>
+<td>订单状态流转</td>
+</tr>
+<tr>
+<td>延迟 / 定时</td>
+<td>4.x 18 个级别（1s 5s 10s 30s 1m ... 2h）；5.x 任意时间（时间轮）</td>
+<td>超时取消</td>
+</tr>
+<tr>
+<td>事务</td>
+<td>半消息 + 本地事务 + 回查</td>
+<td>业务和消息一致</td>
+</tr>
+<tr>
+<td>批量</td>
+<td>一次发多条（总大小 ≤ 4MB）</td>
+<td>提高吞吐</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：发送失败怎么重试？</strong> 同步发送失败默认重试 2 次（<code>retryTimesWhenSendFailed</code>），会换一个 Broker；异步默认重试 2 次但只在同一个 Broker。所以生产者也可能重复发送，消费端必须幂等。</li>
+</ul>
+<h3 id="q5">5. 消费模式？Push 和 Pull？</h3>
+<p><strong>主问：</strong> 消费模式？Push 和 Pull？</p>
+<ul>
+<li><strong>PushConsumer</strong>：本质是长轮询 Pull，客户端拉取，Broker 没消息时挂起请求（默认 15 秒），有消息立即返回，兼顾实时性和服务端压力。</li>
+<li><strong>集群消费</strong>：组内每条消息只给一个消费者，offset 存 Broker；<strong>广播消费</strong>：每个消费者都收到，offset 存本地。</li>
+<li><strong>5.x SimpleConsumer</strong>：主动 receive 消息，按消息粒度设置不可见时间（invisibleDuration），处理完 ack，超时未 ack 重新可见。没有队列和消费者的绑定，<strong>不存在 Rebalance</strong>，扩缩容更平滑。</li>
+<li><strong>追问：负载均衡策略（4.x Push）？</strong> 平均分配（默认）、环形、一致性哈希、机房就近。消费者数大于队列数时多出来的空闲。</li>
+</ul>
+<h3 id="q6">6. 怎么保证消息不丢失？（必问）</h3>
+<p><strong>主问：</strong> 怎么保证消息不丢失？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>生产</td>
+<td>同步发送检查 <code>SendStatus.SEND_OK</code>，失败重试 / 记录补偿；或用事务消息</td>
+</tr>
+<tr>
+<td>Broker</td>
+<td>同步刷盘 or 同步复制；Controller / DLedger 自动切换</td>
+</tr>
+<tr>
+<td>消费</td>
+<td>处理成功才返回 <code>CONSUME_SUCCESS</code>，异常返回 <code>RECONSUME_LATER</code>；不要在消费线程里异步处理后直接返回成功</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：<code>SEND_OK</code> 以外的状态？</strong> <code>FLUSH_DISK_TIMEOUT</code>（同步刷盘超时）、<code>FLUSH_SLAVE_TIMEOUT</code>（同步复制超时）、<code>SLAVE_NOT_AVAILABLE</code>。这些都表示消息可能没持久化，要根据业务决定是否重发。</li>
+</ul>
+<h3 id="q7">7. 消费失败重试和死信队列？</h3>
+<p><strong>主问：</strong> 消费失败重试和死信队列？</p>
+<ul>
+<li>集群消费下返回 <code>RECONSUME_LATER</code> 或抛异常，消息被发到重试 Topic <code>%RETRY%消费组</code>，按延迟级别重试：10s 30s 1m 2m 3m 4m 5m 6m 7m 8m 9m 10m 20m 30m 1h 2h，默认最多 16 次。</li>
+<li>超过次数进死信 Topic <code>%DLQ%消费组</code>，不会再被自动消费，需要人工处理（控制台重发或写程序订阅死信 Topic）。</li>
+<li><strong>顺序消息失败</strong>：不会进重试队列，而是本地暂停当前队列重试（<code>SUSPEND_CURRENT_QUEUE_A_MOMENT</code>），会阻塞该队列后面的消息，所以要设最大重试次数（<code>maxReconsumeTimes</code>）。</li>
+<li><strong>追问：广播消费失败会重试吗？</strong> 不会。</li>
+<li><strong>追问：重试会导致什么问题？</strong> 重复消费，所以必须幂等；消息 ID 在重试时不变（用 <code>msgId</code> 或业务 Key 判重）。</li>
+</ul>
+<h3 id="q8">8. 顺序消息？</h3>
+<p><strong>主问：</strong> 顺序消息？</p>
+<ul>
+<li><strong>全局有序</strong>：Topic 只有 1 个队列（吞吐差）。</li>
+<li><strong>分区有序</strong>（常用）：同一个订单号选择同一个队列（<code>MessageQueueSelector</code> 取模 / 5.x 设置 <code>MessageGroup</code>），消费者用 <code>MessageListenerOrderly</code>（对队列加锁，单线程消费该队列）。</li>
+<li><strong>追问：Broker 挂了顺序还能保证吗？</strong> 队列所在 Broker 挂了，生产者如果切到别的队列就会乱序；严格顺序要选择&quot;不可用时报错&quot;而不是切换。</li>
+<li><strong>追问：顺序消费的锁？</strong> 消费者先向 Broker 申请锁定队列（防止 Rebalance 期间两个消费者同时消费），本地对 ProcessQueue 加 synchronized，保证一个队列同时只有一个线程处理。</li>
+</ul>
+<h3 id="q9">9. 事务消息原理？（必问）</h3>
+<p><strong>主问：</strong> 事务消息原理？（必问）
+<strong>流程</strong>：</p>
+<ol>
+<li>生产者发送<strong>半消息</strong>（Half Message）到 Broker 的 <code>RMQ_SYS_TRANS_HALF_TOPIC</code>，消费者不可见。</li>
+<li>半消息发送成功后执行<strong>本地事务</strong>（比如写订单表）。</li>
+<li>根据本地事务结果向 Broker 发 Commit（消息投递到真正的 Topic）或 Rollback（删除）。</li>
+<li>如果第 3 步因为宕机或网络问题没收到，Broker 定时<strong>回查</strong>（默认 60 秒后开始，最多 15 次）生产者的 <code>checkLocalTransaction</code>，由生产者查数据库决定提交还是回滚。</li>
+</ol>
+<ul>
+<li><strong>追问：为什么要先发半消息再执行本地事务？</strong> 如果先执行本地事务，再发消息时 MQ 不可用，就不一致了；先发半消息确认 MQ 可用，再执行事务。</li>
+<li><strong>追问：回查怎么判断本地事务是否成功？</strong> 本地事务里同时写一张事务日志表（或直接查订单是否存在），回查时查这张表。</li>
+<li><strong>追问：能保证下游消费成功吗？</strong> 不能，事务消息只保证&quot;本地事务和消息发送&quot;的一致（最终一致的上半段）；下游消费失败靠重试 + 幂等，再不行人工介入。这叫<strong>可靠消息最终一致性</strong>方案。</li>
+<li><strong>追问：和本地消息表（Outbox）比？</strong> 本地消息表不依赖 MQ 特性、通用，但要自己写扫描投递；事务消息业务侵入少一些，但要实现回查接口。</li>
+</ul>
+<h3 id="q10">10. 延迟消息原理？</h3>
+<p><strong>主问：</strong> 延迟消息原理？</p>
+<ul>
+<li><strong>4.x</strong>：消息先存到 <code>SCHEDULE_TOPIC_XXXX</code> 对应级别的队列，定时任务扫描到期后投递到真实 Topic。只支持 18 个固定级别。</li>
+<li><strong>5.x</strong>：基于 <strong>TimerWheel 时间轮 + TimerLog</strong>，支持任意秒级定时（默认最长 3 天，可配置），Proxy / gRPC 客户端用 <code>setDeliveryTimestamp</code>。</li>
+<li><strong>追问：大量消息同一时刻到期？</strong> 时间轮同一刻度消息很多会造成投递毛刺；业务上给到期时间加随机偏移。</li>
+<li><strong>追问：到期前想取消？</strong> RocketMQ 不支持撤回，消费时检查业务状态（订单已支付则忽略）。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、集群与运维</h2>
+<h3 id="q11">11. 集群部署模式？</h3>
+<p><strong>主问：</strong> 集群部署模式？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>单 Master</td>
+<td>测试用</td>
+</tr>
+<tr>
+<td>多 Master</td>
+<td>性能最好，某台宕机期间其上未消费消息不可读</td>
+</tr>
+<tr>
+<td>多 Master 多 Slave（异步复制）</td>
+<td>主挂了可能丢少量消息，Slave 可读</td>
+</tr>
+<tr>
+<td>多 Master 多 Slave（同步双写）</td>
+<td>不丢消息，RT 略高</td>
+</tr>
+<tr>
+<td>DLedger / Controller</td>
+<td>自动选主，生产推荐（5.x 用 Controller）</td>
+</tr>
+</tbody></table></div>
+<h3 id="q12">12. 消息积压怎么处理？</h3>
+<p><strong>主问：</strong> 消息积压怎么处理？</p>
+<ol>
+<li>看消费组的 <code>Diff</code>（积压量）和消费 TPS，确认是消费慢还是消费卡住（异常一直重试）。</li>
+<li>加消费者实例（不能超过队列数）；或调大 <code>consumeThreadMin/Max</code>（并发消费）、<code>consumeMessageBatchMaxSize</code>（批量消费）。</li>
+<li>队列不够：给 Topic 扩队列（<code>updateTopic -r -w</code>）再加消费者；或者临时转发到队列更多的新 Topic。</li>
+<li>5.x 用 SimpleConsumer / POP 模式，消息粒度负载均衡，消费者数可以超过队列数。</li>
+</ol>
+<ul>
+<li><strong>追问：消息堆积会影响写入吗？</strong> 不会。CommitLog 顺序写，积压只是 offset 没推进；但大量读取冷数据（不在 Page Cache）会影响 Broker 磁盘 IO。</li>
+</ul>
+<h3 id="q13">13. 为什么消费者订阅关系要一致？</h3>
+<p><strong>主问：</strong> 为什么消费者订阅关系要一致？
+同一个消费组内所有消费者必须订阅相同的 Topic 和 Tag。否则 Rebalance 按 Topic 分配队列，A 订阅 TagA、B 订阅 TagB，分给 A 的队列里 TagB 的消息会被 A 过滤掉（直接丢弃），造成消息&quot;丢失&quot;。</p>
+<hr>
+<h2 id="sec-3">三、docker-compose 搭建 2 主 2 从（5.x）+ Proxy + Dashboard</h2>
+<p><strong>目录结构</strong></p>
+<pre><code>rocketmq/
+├── docker-compose.yml
+└── conf/
+    ├── broker-a.conf
+    ├── broker-a-s.conf
+    ├── broker-b.conf
+    └── broker-b-s.conf
+</code></pre>
+<p><strong>conf/broker-a.conf</strong>（其他三个按注释修改）</p>
+<pre><code class="language-properties">brokerClusterName = DefaultCluster
+brokerName = broker-a          # broker-b.conf 改为 broker-b
+brokerId = 0                   # 0 表示 Master；Slave 文件改成 1
+brokerRole = SYNC_MASTER       # Slave 文件改成 SLAVE
+flushDiskType = ASYNC_FLUSH
+namesrvAddr = namesrv:9876
+brokerIP1 = 宿主机IP            # 让宿主机上的 Java 程序能连上，例如 192.168.1.10
+listenPort = 10911             # 4 个 Broker 分别用 10911 / 11911 / 12911 / 13911
+deleteWhen = 04
+fileReservedTime = 48
+autoCreateTopicEnable = false
+timerWheelEnable = true        # 5.x 任意延迟消息
+</code></pre>
+<p><strong>docker-compose.yml</strong></p>
+<pre><code class="language-yaml">x-mq: &amp;mq
+  image: apache/rocketmq:5.3.0
+  networks: [mq]
+  environment:
+    JAVA_OPT_EXT: -Xms512m -Xmx512m
+
+services:
+  namesrv:
+    &lt;&lt;: *mq
+    command: sh mqnamesrv
+    ports: [&quot;9876:9876&quot;]
+
+  broker-a:
+    &lt;&lt;: *mq
+    command: sh mqbroker -c /home/rocketmq/conf/broker.conf
+    ports: [&quot;10909:10909&quot;, &quot;10911:10911&quot;, &quot;10912:10912&quot;]
+    volumes:
+      - ./conf/broker-a.conf:/home/rocketmq/conf/broker.conf
+      - ./data/broker-a:/home/rocketmq/store
+    depends_on: [namesrv]
+  broker-a-s:
+    &lt;&lt;: *mq
+    command: sh mqbroker -c /home/rocketmq/conf/broker.conf
+    ports: [&quot;11911:11911&quot;]
+    volumes:
+      - ./conf/broker-a-s.conf:/home/rocketmq/conf/broker.conf
+      - ./data/broker-a-s:/home/rocketmq/store
+    depends_on: [namesrv]
+  broker-b:
+    &lt;&lt;: *mq
+    command: sh mqbroker -c /home/rocketmq/conf/broker.conf
+    ports: [&quot;12911:12911&quot;]
+    volumes:
+      - ./conf/broker-b.conf:/home/rocketmq/conf/broker.conf
+      - ./data/broker-b:/home/rocketmq/store
+    depends_on: [namesrv]
+  broker-b-s:
+    &lt;&lt;: *mq
+    command: sh mqbroker -c /home/rocketmq/conf/broker.conf
+    ports: [&quot;13911:13911&quot;]
+    volumes:
+      - ./conf/broker-b-s.conf:/home/rocketmq/conf/broker.conf
+      - ./data/broker-b-s:/home/rocketmq/store
+    depends_on: [namesrv]
+
+  proxy:                     # 5.x gRPC 客户端走 8081
+    &lt;&lt;: *mq
+    command: sh mqproxy
+    environment:
+      NAMESRV_ADDR: namesrv:9876
+    ports: [&quot;8080:8080&quot;, &quot;8081:8081&quot;]
+    depends_on: [broker-a, broker-b]
+
+  dashboard:
+    image: apacherocketmq/rocketmq-dashboard:latest
+    environment:
+      JAVA_OPTS: -Drocketmq.namesrv.addr=namesrv:9876
+    ports: [&quot;8180:8080&quot;]
+    depends_on: [namesrv]
+    networks: [mq]
+
+networks:
+  mq: {}
+</code></pre>
+<pre><code class="language-bash">mkdir -p data/broker-{a,a-s,b,b-s} &amp;&amp; chmod -R 777 data
+docker compose up -d
+
+# 查看集群
+docker exec -it $(docker ps -qf name=namesrv) sh mqadmin clusterList -n namesrv:9876
+
+# 建 Topic：每个 Broker 4 个读写队列
+docker exec -it $(docker ps -qf name=namesrv) sh mqadmin updateTopic -n namesrv:9876 -c DefaultCluster -t order-topic -r 4 -w 4
+# 5.x 延迟消息 Topic 需要声明类型
+docker exec -it $(docker ps -qf name=namesrv) sh mqadmin updateTopic -n namesrv:9876 -c DefaultCluster -t delay-topic -a +message.type=DELAY
+</code></pre>
+<blockquote>
+<p>最常见的坑：Broker 在容器里注册给 NameServer 的是容器内 IP，宿主机上的客户端连不上，所以必须配 <code>brokerIP1=宿主机IP</code>，并映射各自的 <code>listenPort</code>（4 个 Broker 端口不能重复）。镜像目录以实际版本为准，如果启动报权限问题，给 <code>data</code> 目录 777 或用 <code>user: root</code>。</p>
+</blockquote>
+<ul>
+<li><strong>追问：演示主从？</strong> 停掉 broker-a，生产者自动只往 broker-b 写；broker-a 的旧消息可以从 broker-a-s 读取消费（传统主从不会自动选主，要自动切换得配 Controller 模式）。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、场景设计题</h2>
+<h3 id="场景1-下单扣库存-订单和库存的分布式事务">场景1：下单扣库存，订单和库存的分布式事务（事务消息）</h3>
+<p><strong>1）需求</strong>：订单服务创建订单后，库存服务扣减库存、积分服务加积分；不能出现&quot;订单创建了但库存没扣&quot;或&quot;订单失败了库存却扣了&quot;。</p>
+<p><strong>2）方案：事务消息 + 可靠消息最终一致性</strong></p>
+<pre><code>订单服务                         Broker                   库存服务
+  │ 1. 发送半消息 ───────────────&gt; 存储（消费者不可见）
+  │ &lt;───────────── 2. 返回成功
+  │ 3. 执行本地事务：写订单 + 写事务日志（同一个 DB 事务）
+  │ 4. Commit / Rollback ────────&gt; 投递到 order-topic / 删除
+  │                                │ ──────────────────&gt; 5. 扣库存（幂等）
+  │ &lt;──── 回查（第 4 步丢失时）──── │                     失败 → 重试 16 次 → 死信 → 告警人工
+  │ 查事务日志表返回结果
+</code></pre>
+<p><strong>3）追问</strong></p>
+<ul>
+<li><strong>Q：库存扣减失败（库存不足）怎么办？</strong> 事务消息只保证&quot;订单 → 消息&quot;可靠，下游业务失败无法自动回滚上游。方案：库存不足的业务失败发&quot;扣减失败&quot;消息，订单服务消费后取消订单（反向补偿，Saga 思想）；或者下单前先在 Redis 预扣库存，保证下游基本不会失败。</li>
+<li><strong>Q：和 Seata 比？</strong> Seata AT/TCC 是同步强一致（或近似），性能低、实现复杂；事务消息是异步最终一致，吞吐高，适合能接受短暂不一致的场景（大部分电商下游）。</li>
+<li><strong>Q：回查时本地事务还没执行完？</strong> 返回 <code>UNKNOW</code>，Broker 稍后继续回查。</li>
+<li><strong>Q：事务日志表要清理吗？</strong> 定期清理已完成的记录（比如 7 天前）。</li>
+</ul>
+<h3 id="场景2-订单-30-分钟未支付自动取消">场景2：订单 30 分钟未支付自动取消（延迟消息）</h3>
+<p><strong>1）方案</strong>：下单成功时发送延迟 30 分钟的消息（5.x 任意时间；4.x 用级别 16 = 30 分钟）。消费者收到后查订单状态：未支付则 <code>UPDATE ... SET status=CANCEL WHERE status=UNPAID</code>，回补库存；已支付则忽略。</p>
+<p><strong>2）对比其他方案</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>定时任务扫表</td>
+<td>简单</td>
+<td>有延迟，扫大表压力大</td>
+</tr>
+<tr>
+<td>Redis ZSet</td>
+<td>实现简单、精度高</td>
+<td>可靠性靠自己保证</td>
+</tr>
+<tr>
+<td>RocketMQ 延迟消息</td>
+<td>可靠、高吞吐、有重试</td>
+<td>4.x 只有固定级别</td>
+</tr>
+<tr>
+<td>JDK DelayQueue / 时间轮</td>
+<td>快</td>
+<td>单机，重启丢失</td>
+</tr>
+</tbody></table></div>
+<p><strong>3）追问</strong></p>
+<ul>
+<li><strong>Q：用户在第 29 分 59 秒支付，同时取消消息到达？</strong> 数据库状态机 + 条件更新（乐观锁），只有一个能成功；支付回调发现订单已取消则自动退款。</li>
+<li><strong>Q：4.x 需要 15 分钟、45 分钟这种不在级别里的延迟？</strong> 改 Broker 配置 <code>messageDelayLevel</code>（全局生效）；或者分段投递：先发 30 分钟，消费时发现还没到时间再发一个 10 分钟+5 分钟。</li>
+</ul>
+<h3 id="场景3-订单状态顺序变更同步">场景3：订单状态顺序变更同步（顺序消息）</h3>
+<p><strong>1）需求</strong>：订单的&quot;创建 → 支付 → 发货 → 完成&quot;事件要按顺序同步到下游（比如数据仓库、物流系统），乱序会导致状态错乱。</p>
+<p><strong>2）方案</strong>：生产者用订单号做 <code>MessageQueueSelector</code> 的 key（5.x 用 <code>messageGroup = 订单号</code>），同一订单进同一队列；消费者用 <code>MessageListenerOrderly</code>。</p>
+<p><strong>3）追问</strong></p>
+<ul>
+<li><strong>Q：某个订单的消息一直消费失败，阻塞了整个队列？</strong> 设 <code>maxReconsumeTimes</code>（如 3 次），超过后记录到数据库并返回成功跳过，由补偿任务处理；或者把该订单后续消息也暂存，保证该订单内部顺序。</li>
+<li><strong>Q：顺序消费吞吐太低？</strong> 增加队列数（并行度 = 队列数）；消费逻辑里不要做慢操作。</li>
+<li><strong>Q：下游其实能接受乱序吗？</strong> 很多场景可以用状态机兜底（只允许状态前进，旧事件忽略），这样直接用并发消费，吞吐高得多——面试里提出这个取舍是加分项。</li>
+</ul>
+<h3 id="场景4-秒杀异步下单">场景4：秒杀异步下单</h3>
+<ul>
+<li>Redis Lua 扣库存成功 → 同步发送 RocketMQ 下单消息（消息 Key = 秒杀单号）→ 订单服务消费写库。</li>
+<li><strong>追问：发送失败？</strong> 同步发送重试 2 次仍失败则回补 Redis 库存，返回&quot;系统繁忙&quot;。</li>
+<li><strong>追问：消费速度控制？</strong> <code>consumeThreadMax</code> 控制并发，<code>pullBatchSize</code>；数据库压力大时可以动态调整（Dashboard 改配置或重启）。</li>
+<li><strong>追问：怎么查某个用户的秒杀消息有没有被消费？</strong> 按消息 Key（秒杀单号）在 Dashboard 查询消息轨迹（需开启 <code>traceTopicEnable</code>）。</li>
+</ul>
+<h3 id="场景5-分布式缓存失效通知">场景5：分布式缓存失效通知（广播消费）</h3>
+<ul>
+<li>商品信息修改后，各应用实例的本地缓存（Caffeine）都要清除：用广播模式，每个实例都收到失效消息。</li>
+<li><strong>追问：实例重启期间错过消息？</strong> 广播消费 offset 存本地，重启可能从最新开始；本地缓存设较短的 TTL 作为兜底。</li>
+<li><strong>追问：为什么不用 Redis Pub/Sub？</strong> Pub/Sub 不持久化，实例断线期间的消息直接丢；RocketMQ 可靠性更高。两者都可以，看对一致性的要求。</li>
+</ul>
+<h3 id="场景6-消息过滤">场景6：消息过滤（一个 Topic 多种业务）</h3>
+<ul>
+<li>订单 Topic 用 Tag 区分 <code>CREATED</code>、<code>PAID</code>、<code>CANCELLED</code>；积分服务只订阅 <code>PAID</code>，库存服务订阅 <code>CREATED || CANCELLED</code>。</li>
+<li>更复杂的条件（金额 &gt; 1000 且地区=上海）用 SQL92 过滤（需开启 <code>enablePropertyFilter=true</code>）。</li>
+<li><strong>追问：Tag 和 Topic 怎么划分？</strong> 业务完全不同、数据量差异大的用不同 Topic；同一业务的不同类型用 Tag。消费组订阅关系必须一致。</li>
+</ul>
+<h3 id="场景7-消息积压-2-小时-大促中怎么处理">场景7：消息积压 2 小时，大促中怎么处理？</h3>
+<ol>
+<li>Dashboard 看各消费组 Diff 和消费 TPS；看消费者日志有没有异常和慢调用（RT 突增）。</li>
+<li>修复异常（毒消息直接跳过）；下游数据库慢就扩数据库或限流降级非核心逻辑。</li>
+<li>扩容消费者（不超过队列总数），调大消费线程数，开批量消费。</li>
+<li>队列不够：扩队列（Topic 的读写队列数调大）后加消费者。</li>
+<li>非核心消息（日志、统计）可以重置消费位点跳过（<code>resetOffsetByTime</code>），事后补数据。</li>
+</ol>
+<hr>
+<h2 id="sec-5">五、Java 实现（Spring Boot 3 + rocketmq-spring-boot-starter）</h2>
+<h3 id="s5-1">5.1 依赖与配置</h3>
+<pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.apache.rocketmq&lt;/groupId&gt;
+  &lt;artifactId&gt;rocketmq-spring-boot-starter&lt;/artifactId&gt;
+  &lt;version&gt;2.3.1&lt;/version&gt;
+&lt;/dependency&gt;
+</code></pre>
+<pre><code class="language-yaml">rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: order-producer-group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+    retry-times-when-send-async-failed: 2
+    retry-next-server: true          # 存储失败时换 Broker 重试
+</code></pre>
+<h3 id="s5-2">5.2 各种发送方式</h3>
+<pre><code class="language-java">public record OrderMsg(String orderNo, String type, long amount, String uid) {}
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class OrderMqProducer {
+
+    private final RocketMQTemplate mq;
+    private static final String TOPIC = &quot;order-topic&quot;;
+
+    /** 同步发送：destination 格式 &quot;topic:tag&quot;，KEYS 用于按业务号查询消息 */
+    public void sendSync(OrderMsg m) {
+        Message&lt;OrderMsg&gt; msg = MessageBuilder.withPayload(m)
+                .setHeader(RocketMQHeaders.KEYS, m.orderNo()).build();
+        SendResult r = mq.syncSend(TOPIC + &quot;:&quot; + m.type(), msg);
+        if (r.getSendStatus() != SendStatus.SEND_OK) {
+            // 刷盘或同步复制超时：消息可能没持久化，记录下来补偿
+            log.warn(&quot;send status {} for {}&quot;, r.getSendStatus(), m.orderNo());
+        }
+    }
+
+    /** 异步发送 */
+    public void sendAsync(OrderMsg m) {
+        mq.asyncSend(TOPIC + &quot;:&quot; + m.type(), m, new SendCallback() {
+            @Override public void onSuccess(SendResult r) { log.debug(&quot;ok {}&quot;, r.getMsgId()); }
+            @Override public void onException(Throwable e) { log.error(&quot;async fail {}&quot;, m.orderNo(), e); /* 落库补偿 */ }
+        });
+    }
+
+    /** 顺序发送：hashKey=订单号 → 同一订单进同一队列 */
+    public void sendOrderly(OrderMsg m) {
+        mq.syncSendOrderly(TOPIC + &quot;:&quot; + m.type(), m, m.orderNo());
+    }
+
+    /** 4.x 延迟级别：16 = 30 分钟 */
+    public void sendDelayLevel(OrderMsg m) {
+        mq.syncSend(&quot;order-timeout-topic&quot;, MessageBuilder.withPayload(m).build(), 3000, 16);
+    }
+
+    /** 5.x 任意延迟（Broker 开启 timerWheelEnable，Topic 类型为 DELAY） */
+    public void sendDelay(OrderMsg m, Duration delay) {
+        mq.syncSendDelayTimeMills(&quot;order-timeout-topic&quot;, m, delay.toMillis());
+    }
+
+    /** 批量发送（同一 Topic，总大小 ≤ 4MB） */
+    public void sendBatch(List&lt;OrderMsg&gt; list) {
+        List&lt;Message&lt;OrderMsg&gt;&gt; msgs = list.stream()
+                .map(m -&gt; MessageBuilder.withPayload(m).setHeader(RocketMQHeaders.KEYS, m.orderNo()).build())
+                .toList();
+        mq.syncSend(TOPIC, msgs);
+    }
+}
+</code></pre>
+<h3 id="s5-3">5.3 事务消息：下单 + 发消息一致</h3>
+<p><strong>表</strong></p>
+<pre><code class="language-sql">CREATE TABLE tx_log (
+  tx_id      VARCHAR(64) PRIMARY KEY,   -- 事务 ID，回查用
+  biz_no     VARCHAR(64) NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+</code></pre>
+<p><strong>发送半消息</strong></p>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class OrderTxService {
+
+    private final RocketMQTemplate mq;
+
+    public void createOrder(CreateOrderCmd cmd) {
+        String txId = UUID.randomUUID().toString();
+        Message&lt;OrderMsg&gt; msg = MessageBuilder
+                .withPayload(new OrderMsg(cmd.orderNo(), &quot;CREATED&quot;, cmd.amount(), cmd.uid()))
+                .setHeader(RocketMQHeaders.TRANSACTION_ID, txId)
+                .setHeader(RocketMQHeaders.KEYS, cmd.orderNo())
+                .build();
+        // 第 3 个参数会原样传给 executeLocalTransaction
+        TransactionSendResult r = mq.sendMessageInTransaction(&quot;order-topic:CREATED&quot;, msg, cmd);
+        if (r.getLocalTransactionState() != LocalTransactionState.COMMIT_MESSAGE) {
+            throw new IllegalStateException(&quot;下单失败: &quot; + r.getLocalTransactionState());
+        }
+    }
+}
+</code></pre>
+<p><strong>本地事务与回查</strong></p>
+<pre><code class="language-java">@RocketMQTransactionListener   // 2.x 起一个 RocketMQTemplate 对应一个事务监听器
+@RequiredArgsConstructor
+@Slf4j
+public class OrderTxListener implements RocketMQLocalTransactionListener {
+
+    private final OrderLocalTx localTx;      // 单独 Bean，保证 @Transactional 生效
+    private final TxLogMapper txLogMapper;
+
+    /** 半消息发送成功后执行 */
+    @Override
+    public RocketMQLocalTransactionState executeLocalTransaction(Message msg, Object arg) {
+        String txId = (String) msg.getHeaders().get(RocketMQHeaders.TRANSACTION_ID);
+        try {
+            localTx.createOrderAndLog((CreateOrderCmd) arg, txId);   // 订单 + tx_log 同一个 DB 事务
+            return RocketMQLocalTransactionState.COMMIT;
+        } catch (DuplicateKeyException e) {
+            return RocketMQLocalTransactionState.COMMIT;              // 订单已存在（重复请求）
+        } catch (Exception e) {
+            log.error(&quot;local tx fail {}&quot;, txId, e);
+            return RocketMQLocalTransactionState.ROLLBACK;
+        }
+        // 如果这里宕机或网络超时没返回，Broker 会回查 checkLocalTransaction
+    }
+
+    /** Broker 回查：查 tx_log 判断本地事务结果 */
+    @Override
+    public RocketMQLocalTransactionState checkLocalTransaction(Message msg) {
+        String txId = (String) msg.getHeaders().get(RocketMQHeaders.TRANSACTION_ID);
+        if (txId == null) {   // 部分版本回查时 header 里的事务 ID 在属性 &quot;__transactionId__&quot;
+            txId = (String) msg.getHeaders().get(&quot;rocketmq_&quot; + RocketMQHeaders.TRANSACTION_ID);
+        }
+        return txLogMapper.exists(txId)
+                ? RocketMQLocalTransactionState.COMMIT
+                : RocketMQLocalTransactionState.UNKNOWN;   // 还没写完或失败，稍后再查；超过回查次数默认回滚
+    }
+}
+
+@Service
+@RequiredArgsConstructor
+public class OrderLocalTx {
+    private final OrderMapper orderMapper;
+    private final TxLogMapper txLogMapper;
+
+    @Transactional
+    public void createOrderAndLog(CreateOrderCmd cmd, String txId) {
+        orderMapper.insert(cmd);
+        txLogMapper.insert(txId, cmd.orderNo());
+    }
+}
+</code></pre>
+<blockquote>
+<p>回查返回 <code>UNKNOWN</code> 而不是 <code>ROLLBACK</code> 的原因：回查时本地事务可能还在执行中（慢 SQL），直接回滚会导致订单成功但消息丢失。</p>
+</blockquote>
+<h3 id="s5-4">5.4 并发消费：幂等 + 重试 + 死信</h3>
+<pre><code class="language-java">@Component
+@RequiredArgsConstructor
+@Slf4j
+@RocketMQMessageListener(
+        topic = &quot;order-topic&quot;,
+        selectorExpression = &quot;CREATED&quot;,       // 只要创建事件
+        consumerGroup = &quot;stock-consumer-group&quot;,
+        consumeThreadNumber = 20,
+        maxReconsumeTimes = 5)                 // 超过 5 次进 %DLQ%stock-consumer-group
+public class StockConsumer implements RocketMQListener&lt;MessageExt&gt; {
+
+    private final StockMapper stockMapper;
+    private final MqDedupMapper dedupMapper;   // mq_dedup(biz_key, consumer_group) 唯一索引
+    private final ObjectMapper json;
+
+    @Override
+    @Transactional
+    public void onMessage(MessageExt ext) {
+        String key = ext.getKeys();            // 业务号，重试时不变
+        try {
+            // 幂等：去重记录和业务操作在同一个事务，要么都成功，要么都回滚
+            dedupMapper.insert(key, &quot;stock-consumer-group&quot;);
+        } catch (DuplicateKeyException dup) {
+            log.info(&quot;dup msg {}, skip&quot;, key);
+            return;
+        }
+        OrderMsg m = readJson(ext);
+        int rows = stockMapper.deduct(m.orderNo());   // UPDATE ... WHERE stock &gt;= ?
+        if (rows == 0) {
+            // 库存不足属于业务失败，重试没用：发补偿消息让订单服务取消，而不是抛异常重试
+            log.warn(&quot;stock not enough {}&quot;, m.orderNo());
+            return;
+        }
+        // 抛出任何 RuntimeException → 框架返回 RECONSUME_LATER → 按 10s、30s、1m... 重试
+    }
+
+    private OrderMsg readJson(MessageExt ext) {
+        try { return json.readValue(ext.getBody(), OrderMsg.class); }
+        catch (IOException e) { throw new IllegalArgumentException(e); }
+    }
+}
+</code></pre>
+<p><strong>死信处理</strong></p>
+<pre><code class="language-java">@Component
+@Slf4j
+@RocketMQMessageListener(topic = &quot;%DLQ%stock-consumer-group&quot;, consumerGroup = &quot;stock-dlq-group&quot;)
+public class StockDlqConsumer implements RocketMQListener&lt;MessageExt&gt; {
+    @Override
+    public void onMessage(MessageExt ext) {
+        log.error(&quot;DLQ msgId={} keys={} reconsume={}&quot;, ext.getMsgId(), ext.getKeys(), ext.getReconsumeTimes());
+        // 落库 + 告警，人工修复后通过 Dashboard 重新投递
+    }
+}
+</code></pre>
+<blockquote>
+<p>死信 Topic 默认权限是只写不读（perm=2），要先用 <code>mqadmin updateTopicPerm -t %DLQ%stock-consumer-group -p 6</code> 改成可读，才能订阅。</p>
+</blockquote>
+<h3 id="s5-5">5.5 顺序消费</h3>
+<pre><code class="language-java">@Component
+@RequiredArgsConstructor
+@Slf4j
+@RocketMQMessageListener(
+        topic = &quot;order-topic&quot;,
+        consumerGroup = &quot;order-sync-group&quot;,
+        consumeMode = ConsumeMode.ORDERLY,     // 队列加锁，单线程顺序消费
+        maxReconsumeTimes = 3)
+public class OrderSyncConsumer implements RocketMQListener&lt;MessageExt&gt; {
+
+    private final OrderSyncService sync;
+    private final FailedMsgMapper failedMapper;
+
+    @Override
+    public void onMessage(MessageExt ext) {
+        try {
+            sync.apply(ext);   // 状态机：只允许状态前进，旧事件忽略（双保险）
+        } catch (Exception e) {
+            if (ext.getReconsumeTimes() &gt;= 3) {
+                // 顺序消费不会进重试队列，会在本地一直重试阻塞队列；超过次数落库跳过，不能卡死整个队列
+                failedMapper.insert(ext.getKeys(), new String(ext.getBody(), StandardCharsets.UTF_8));
+                log.error(&quot;skip after retries {}&quot;, ext.getKeys(), e);
+                return;
+            }
+            throw e;   // 暂停当前队列一会儿后重试
+        }
+    }
+}
+</code></pre>
+<h3 id="s5-6">5.6 延迟消息消费：订单超时取消</h3>
+<pre><code class="language-java">@Component
+@RequiredArgsConstructor
+@Slf4j
+@RocketMQMessageListener(topic = &quot;order-timeout-topic&quot;, consumerGroup = &quot;order-timeout-group&quot;)
+public class OrderTimeoutConsumer implements RocketMQListener&lt;OrderMsg&gt; {
+
+    private final OrderMapper orderMapper;
+    private final StockClient stockClient;
+
+    @Override
+    @Transactional
+    public void onMessage(OrderMsg m) {
+        // 条件更新：只有未支付才能取消，和支付回调竞争时只有一个成功
+        int rows = orderMapper.cancelIfUnpaid(m.orderNo());   // UPDATE orders SET status=&#39;CANCEL&#39; WHERE order_no=? AND status=&#39;UNPAID&#39;
+        if (rows == 1) {
+            stockClient.restore(m.orderNo());   // 回补库存（库存服务按订单号幂等）
+            log.info(&quot;order {} canceled by timeout&quot;, m.orderNo());
+        }
+        // rows == 0：已支付或已取消，直接忽略
+    }
+}
+</code></pre>
+<h3 id="s5-7">5.7 广播消费：本地缓存失效</h3>
+<pre><code class="language-java">@Component
+@RequiredArgsConstructor
+@RocketMQMessageListener(topic = &quot;cache-evict-topic&quot;, consumerGroup = &quot;cache-evict-group&quot;,
+        messageModel = MessageModel.BROADCASTING)
+public class CacheEvictConsumer implements RocketMQListener&lt;String&gt; {
+
+    private final Cache&lt;String, Object&gt; localCache;   // Caffeine
+
+    @Override
+    public void onMessage(String key) {
+        localCache.invalidate(key);   // 每个实例都会收到
+    }
+}
+</code></pre>
+<h3 id="s5-8">5.8 5.x gRPC 客户端：SimpleConsumer（无 Rebalance）</h3>
+<pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.apache.rocketmq&lt;/groupId&gt;
+  &lt;artifactId&gt;rocketmq-client-java&lt;/artifactId&gt;
+  &lt;version&gt;5.0.7&lt;/version&gt;
+&lt;/dependency&gt;
+</code></pre>
+<pre><code class="language-java">public class SimpleConsumerDemo {
+    public static void main(String[] args) throws Exception {
+        ClientServiceProvider p = ClientServiceProvider.loadService();
+        ClientConfiguration conf = ClientConfiguration.newBuilder().setEndpoints(&quot;localhost:8081&quot;).build();   // Proxy
+
+        // 定时消息：任意时间
+        Producer producer = p.newProducerBuilder().setClientConfiguration(conf).setTopics(&quot;delay-topic&quot;).build();
+        producer.send(p.newMessageBuilder().setTopic(&quot;delay-topic&quot;).setKeys(&quot;order-1&quot;)
+                .setDeliveryTimestamp(System.currentTimeMillis() + Duration.ofMinutes(30).toMillis())
+                .setBody(&quot;order-1&quot;.getBytes(StandardCharsets.UTF_8)).build());
+
+        // SimpleConsumer：主动拉取，每条消息 30 秒不可见，处理完 ack
+        SimpleConsumer consumer = p.newSimpleConsumerBuilder().setClientConfiguration(conf)
+                .setConsumerGroup(&quot;delay-group&quot;)
+                .setSubscriptionExpressions(Map.of(&quot;delay-topic&quot;, FilterExpression.SUB_ALL))
+                .setAwaitDuration(Duration.ofSeconds(10))
+                .build();
+        while (true) {
+            List&lt;MessageView&gt; list = consumer.receive(16, Duration.ofSeconds(30));
+            for (MessageView mv : list) {
+                try {
+                    handle(mv);
+                    consumer.ack(mv);   // 不 ack，30 秒后重新可见，被其他消费者拿到
+                } catch (Exception e) {
+                    // 可以 changeInvisibleDuration 延后重试
+                }
+            }
+        }
+    }
+    static void handle(MessageView mv) { /* ... */ }
+}
+</code></pre>
+<h3 id="s5-9">5.9 代码亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>代码点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>syncSend</code> 检查 <code>SendStatus</code></td>
+<td>非 <code>SEND_OK</code> 也可能没持久化</td>
+</tr>
+<tr>
+<td>事务消息 + tx_log 回查</td>
+<td>半消息先确认 MQ 可用；回查返回 UNKNOWN 而不是 ROLLBACK</td>
+</tr>
+<tr>
+<td>去重表和业务同事务</td>
+<td>消费幂等的最稳做法</td>
+</tr>
+<tr>
+<td>业务失败不抛异常</td>
+<td>区分&quot;可重试错误&quot;和&quot;业务失败&quot;（反向补偿）</td>
+</tr>
+<tr>
+<td>顺序消费超次数跳过</td>
+<td>防止阻塞整个队列</td>
+</tr>
+<tr>
+<td>延迟消息 + 条件更新</td>
+<td>和支付并发只有一个成功</td>
+</tr>
+<tr>
+<td>广播消费</td>
+<td>本地缓存失效</td>
+</tr>
+<tr>
+<td>SimpleConsumer</td>
+<td>5.x 消息粒度负载均衡，无 Rebalance</td>
+</tr>
+<tr>
+<td>DLQ 权限 perm=6</td>
+<td>死信默认不可读的坑</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-6">六、Kafka vs RocketMQ 高频对比题</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>问题</th>
+<th>Kafka</th>
+<th>RocketMQ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>存储</td>
+<td>每分区独立日志文件</td>
+<td>所有消息一个 CommitLog + ConsumeQueue</td>
+</tr>
+<tr>
+<td>大量 Topic 性能</td>
+<td>分区多时退化为随机写</td>
+<td>依然顺序写</td>
+</tr>
+<tr>
+<td>读消息</td>
+<td>sendfile 零拷贝</td>
+<td>mmap</td>
+</tr>
+<tr>
+<td>高可用</td>
+<td>ISR + Controller（KRaft）</td>
+<td>主从 + DLedger / Controller</td>
+</tr>
+<tr>
+<td>延迟消息</td>
+<td>无</td>
+<td>有（5.x 任意时间）</td>
+</tr>
+<tr>
+<td>事务</td>
+<td>Kafka 内部 exactly-once</td>
+<td>业务本地事务 + 消息一致（半消息回查）</td>
+</tr>
+<tr>
+<td>重试 / 死信</td>
+<td>自己实现（Spring 封装）</td>
+<td>内置 16 级重试 + DLQ</td>
+</tr>
+<tr>
+<td>消息过滤</td>
+<td>无</td>
+<td>Tag / SQL92</td>
+</tr>
+<tr>
+<td>按 Key 查消息</td>
+<td>不支持</td>
+<td>IndexFile 支持</td>
+</tr>
+<tr>
+<td>选型</td>
+<td>日志、大数据、流计算</td>
+<td>电商交易、业务消息</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-7">七、答题模板</h2>
+<ol>
+<li><strong>架构</strong>：NameServer / Broker / Proxy，为什么不用 ZK。</li>
+<li><strong>存储</strong>：CommitLog + ConsumeQueue，刷盘和复制。</li>
+<li><strong>三大特性</strong>：事务消息、延迟消息、顺序消息，各讲原理和坑。</li>
+<li><strong>可靠性</strong>：发送检查状态、同步复制、消费成功才返回、重试 + 死信 + 幂等。</li>
+<li><strong>运维</strong>：积压处理、订阅关系一致、和 Kafka 选型对比。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

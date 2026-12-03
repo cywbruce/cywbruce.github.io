@@ -16,6 +16,12 @@ function categoryLabel(id: string, t: (key: MessageKey) => string): string {
   if (id === 'interview-lab') {
     return t('category.interview-lab');
   }
+  if (id === 'interview-prep') {
+    return t('category.interview-prep');
+  }
+  if (id === 'huawei-od') {
+    return t('category.huawei-od');
+  }
   return id;
 }
 
@@ -46,6 +52,12 @@ export function HomePage() {
         <span className="lab-entry-new">{t('entry.lab.new')}</span>
         <span className="lab-entry-title">{t('entry.lab.title')}</span>
         <span className="lab-entry-desc">{t('entry.lab.desc')}</span>
+        <span className="lab-entry-go" aria-hidden="true">→</span>
+      </Link>
+      <Link to="/topics/interview-prep" className="lab-entry lab-entry--prep">
+        <span className="lab-entry-new">{t('entry.prep.new')}</span>
+        <span className="lab-entry-title">{t('entry.prep.title')}</span>
+        <span className="lab-entry-desc">{t('entry.prep.desc')}</span>
         <span className="lab-entry-go" aria-hidden="true">→</span>
       </Link>
       <section className="roadmap-hero" aria-label={t('roadmap.title')}>

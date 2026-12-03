@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { PostList } from '../components/PostList';
 import { GroupedPostList } from '../components/GroupedPostList';
+import { PrepGroupedList } from '../components/PrepGroupedList';
 import {
   findPostGroup,
   UNCATEGORIZED_ID,
@@ -16,6 +17,12 @@ function categoryLabel(id: string, t: (key: MessageKey) => string): string {
   }
   if (id === 'interview-lab') {
     return t('category.interview-lab');
+  }
+  if (id === 'interview-prep') {
+    return t('category.interview-prep');
+  }
+  if (id === 'huawei-od') {
+    return t('category.huawei-od');
   }
   return id;
 }
@@ -41,6 +48,8 @@ export function TopicPage() {
       </header>
       {group.id === 'interview-lab' ? (
         <GroupedPostList posts={group.posts} />
+      ) : group.id === 'interview-prep' ? (
+        <PrepGroupedList posts={group.posts} />
       ) : (
         <PostList posts={group.posts} />
       )}

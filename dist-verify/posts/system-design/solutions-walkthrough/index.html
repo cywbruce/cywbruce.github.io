@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/system-design" data-discover="true">system-design</a></p><h1>primer 题解完整拆解：推特时间线、Pastebin/短链、查询缓存、销售排行</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>这篇按 <a href="https://github.com/donnemartin/system-design-primer/blob/master/README-zh-Hans.md">system-design-primer</a> 题解的原始结构，把 4 道题<strong>从头到尾</strong>拆一遍：用例 → 约束和估算 → 核心组件 → 扩展。原文是 Python 骨架代码，这里改写成 Java，并补上原文省略的部分。</p>
+<p><a href="/posts/system-design/solutions-code/">题解代码精讲</a>里已经讲过查询缓存和销售排行的核心代码，这篇补齐它们的用例、估算和扩展部分；推特时间线和 Pastebin 是新增的。</p>
+<p><strong>原题解的疏漏：</strong> 读的过程中发现 5 处问题，在每题的「修正」小节里说明，汇总在文末。</p>
+<hr>
+<h2 id="sec-1">一、推特时间线与搜索</h2>
+<h3 id="s1-1">1.1 用例</h3>
+<p><strong>要做：</strong></p>
+<ul>
+<li>用户发推，系统推送给关注者，并发送通知</li>
+<li>查看<strong>用户时间线</strong>（某个人自己发的推）</li>
+<li>查看<strong>主页时间线</strong>（我关注的人发的推）</li>
+<li>按关键词搜索</li>
+<li>服务高可用</li>
+</ul>
+<p><strong>不做：</strong> 向第三方推送数据流、按可见性设置过滤推文。</p>
+<h3 id="s1-2">1.2 约束与估算</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>项</th>
+<th>数值</th>
+<th>怎么算</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>活跃用户</td>
+<td>1 亿</td>
+<td>已知</td>
+</tr>
+<tr>
+<td>每天新推文</td>
+<td>5 亿条</td>
+<td>已知；每月 150 亿条</td>
+</tr>
+<tr>
+<td>平均扇出</td>
+<td>每条推送给 5 人</td>
+<td>已知；每天 50 亿次投递</td>
+</tr>
+<tr>
+<td>单条推文大小</td>
+<td>约 10 KB</td>
+<td>文本 140 字节，媒体平均 10 KB 占大头</td>
+</tr>
+<tr>
+<td>每月新增存储</td>
+<td><strong>150 TB</strong></td>
+<td>10 KB × 5 亿 × 30 天；3 年约 5.4 PB</td>
+</tr>
+<tr>
+<td>读 QPS</td>
+<td><strong>约 10 万</strong></td>
+<td>每月 2500 亿次读 ÷ 250 万秒</td>
+</tr>
+<tr>
+<td>发推 QPS</td>
+<td><strong>约 6000</strong></td>
+<td>150 亿 ÷ 250 万秒</td>
+</tr>
+<tr>
+<td>投递 QPS</td>
+<td><strong>约 6 万</strong></td>
+<td>1500 亿 ÷ 250 万秒</td>
+</tr>
+<tr>
+<td>搜索 QPS</td>
+<td><strong>约 4000</strong></td>
+<td>100 亿 ÷ 250 万秒</td>
+</tr>
+</tbody></table></div>
+<p><strong>结论：</strong> 读远多于写，主页时间线必须<strong>预先算好放在内存里</strong>。</p>
+<p><strong>换算口诀：</strong> 一个月约 250 万秒。每秒 1 次请求，等于每月 250 万次；每秒 400 次，等于每月 10 亿次。</p>
+<h3 id="s1-3">1.3 核心组件</h3>
+<p><strong>发推（写扩散）：</strong></p>
+<pre><code class="language-text">客户端 → Web 服务器 → 写 API
+  ├─ 推文写入 SQL（作者自己的用户时间线）
+  └─ 调用扇出服务：
+       ├─ 从用户关系服务（内存）查出所有粉丝
+       ├─ 把推文 ID 写进每个粉丝的主页时间线缓存（Redis List），O(粉丝数)
+       ├─ 写入搜索索引
+       ├─ 媒体文件存入对象存储
+       └─ 通知服务（通过队列异步发送）
+</code></pre>
+<p><strong>主页时间线在 Redis 里的结构：</strong> 每个元素只存 <code>tweet_id</code>（8 字节）+ <code>user_id</code>（8 字节）+ 元数据（1 字节），一共 17 字节，不存推文正文。读取时再批量查询正文。</p>
+<pre><code class="language-java">class FanOutService {
+    private final Jedis redis;
+    private final UserGraphService graph;
+    private static final int TIMELINE_MAX = 800;   // 每人只保留最近几百条
+
+    void fanOut(long authorId, long tweetId) {
+        byte[] entry = ByteBuffer.allocate(17).putLong(tweetId).putLong(authorId).put((byte) 0).array();
+        try (Pipeline p = redis.pipelined()) {       // 用 pipeline 批量写，减少网络往返
+            for (long follower : graph.activeFollowers(authorId)) {   // 只推给活跃粉丝
+                byte[] key = (&quot;home:&quot; + follower).getBytes();
+                p.lpush(key, entry);
+                p.ltrim(key, 0, TIMELINE_MAX - 1);
+            }
+            p.sync();
+        }
+    }
+}
+</code></pre>
+<p><strong>读主页时间线：</strong></p>
+<pre><code class="language-java">class TimelineService {
+    List&lt;TweetView&gt; home(long userId, int count) {
+        List&lt;byte[]&gt; entries = redis.lrange((&quot;home:&quot; + userId).getBytes(), 0, count - 1); // O(1) 定位
+        List&lt;Long&gt; tweetIds = new ArrayList&lt;&gt;(), userIds = new ArrayList&lt;&gt;();
+        for (byte[] e : entries) { ByteBuffer b = ByteBuffer.wrap(e); tweetIds.add(b.getLong()); userIds.add(b.getLong()); }
+        Map&lt;Long, Tweet&gt; tweets = tweetInfo.multiGet(tweetIds);   // 批量取正文，O(n)
+        Map&lt;Long, User&gt; users = userInfo.multiGet(userIds);       // 批量取作者信息，O(n)
+        return tweetIds.stream().map(id -&gt; TweetView.of(tweets.get(id), users.get(tweets.get(id).authorId()))).toList();
+    }
+}
+</code></pre>
+<p><strong>用户时间线：</strong> 直接从 SQL 按 <code>user_id + created_at</code> 索引查询，不需要扇出。</p>
+<p><strong>搜索：</strong> 解析查询（去标点、分词、纠错、统一大小写、转成布尔表达式）→ <strong>分发到搜索集群的所有分片，再汇总结果</strong>（scatter-gather）→ 合并、打分、排序后返回。</p>
+<p><strong>API：</strong> 对外用 REST（<code>POST /api/v1/tweet</code>、<code>GET /api/v1/home_timeline?user_id=</code>、<code>GET /api/v1/search?query=</code>），服务之间用 RPC。</p>
+<h3 id="s1-4">1.4 扩展与瓶颈</h3>
+<ul>
+<li><strong>扇出服务是最大的瓶颈：</strong> 一个有几百万粉丝的大 V 发一条推，扇出要几分钟，还可能导致 @回复比原推先到达（竞态）。<ul>
+<li><strong>解决办法（推拉结合）：</strong> 大 V 的推文<strong>不扇出</strong>，粉丝读主页时间线时，再单独拉取他关注的大 V 的最新推文，和缓存里的时间线合并，按时间排序。</li>
+</ul>
+</li>
+<li><strong>省内存：</strong><ul>
+<li>每人的主页时间线只缓存几百条；</li>
+<li><strong>只为活跃用户缓存</strong>。30 天没活跃的用户，下次登录时再从 SQL 重建时间线。</li>
+<li>推文信息服务只保留最近一个月的推文；用户信息服务只缓存活跃用户。</li>
+</ul>
+</li>
+<li><strong>搜索：</strong> 索引放在内存里，以降低延迟。</li>
+<li><strong>数据库：</strong> 读请求靠缓存加只读从库；每秒 6000 次的写入，单个主库扛不住，需要按功能拆库、分片、做反范式，或者把部分数据迁到 NoSQL。</li>
+</ul>
+<h3 id="s1-5">1.5 修正与补充</h3>
+<ol>
+<li><strong>估算公式有笔误。</strong> 原文中文版写的是「每秒 400 次请求 / <strong>每月 10 次</strong>请求」，少了「亿」字，应该是每月 10 亿次。</li>
+<li><strong>字段大小不合理。</strong> <code>user_id</code> 写成了 32 字节，实际用 8 字节的 long 就够了（Snowflake ID）。</li>
+<li><strong>补充：</strong> 国内微博的做法类似，普通用户写扩散，大 V 读扩散。站内对应的题见 <a href="/posts/architect/architect-tiered-interview/#q7">架构师分级题 · Feed 流</a>。</li>
+</ol>
+<hr>
+<h2 id="sec-2">二、Pastebin / 短链（Bit.ly）</h2>
+<p><strong>两者的区别：</strong> Pastebin 要存储文本<strong>内容</strong>；短链只存储<strong>原始 URL</strong>。生成短码的方法完全相同。</p>
+<h3 id="s2-1">2.1 用例与约束</h3>
+<p><strong>要做：</strong></p>
+<ul>
+<li>用户粘贴文本，得到一个随机链接；可以设置过期时间，默认永不过期</li>
+<li>访问链接，看到内容</li>
+<li>用户匿名使用</li>
+<li>统计访问量</li>
+<li>清理过期内容</li>
+<li>服务高可用</li>
+</ul>
+<p><strong>不做：</strong> 注册登录、编辑内容、设置可见性、自定义短链。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>项</th>
+<th>数值</th>
+<th>怎么算</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>用户</td>
+<td>1000 万</td>
+<td>已知</td>
+</tr>
+<tr>
+<td>每月写入</td>
+<td>1000 万条</td>
+<td>写 QPS ≈ <strong>4</strong></td>
+</tr>
+<tr>
+<td>每月读取</td>
+<td>1 亿次</td>
+<td>读 QPS ≈ <strong>40</strong>，读写比 10:1</td>
+</tr>
+<tr>
+<td>单条大小</td>
+<td>约 1.27 KB</td>
+<td>内容 1 KB，加上短码、过期时间、创建时间、存储路径</td>
+</tr>
+<tr>
+<td>每月新增</td>
+<td><strong>12.7 GB</strong></td>
+<td>3 年约 450 GB，共 3.6 亿条</td>
+</tr>
+</tbody></table></div>
+<p><strong>结论：</strong> 这道题的规模很小，单个主库加缓存就够了。<strong>面试时要能看出「不需要过度设计」</strong>。</p>
+<h3 id="s2-2">2.2 核心组件</h3>
+<p><strong>表结构：</strong> 关系数据库当作一张大哈希表用，内容本身放对象存储。</p>
+<pre><code class="language-sql">CREATE TABLE pastes (
+  shortlink CHAR(7) PRIMARY KEY,
+  paste_path VARCHAR(255) NOT NULL,          -- 对象存储里的路径
+  expiration_length_in_minutes INT NOT NULL,  -- 0 表示永不过期
+  created_at DATETIME NOT NULL,
+  expire_at DATETIME NULL,                    -- 补充：冗余存一个过期时间点，方便建索引批量清理
+  KEY idx_expire (expire_at)
+);
+</code></pre>
+<p><strong>短码生成：</strong> primer 的做法是 <code>base62(md5(ip + 时间戳))</code>，取前 7 位。62^7 约 3.5 万亿，远大于 3 年 3.6 亿条的需要。</p>
+<pre><code class="language-java">final class ShortLink {
+    private static final char[] ALPHABET =
+        &quot;0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ&quot;.toCharArray();
+
+    static String base62(long num) {          // O(k)，k 是位数
+        StringBuilder sb = new StringBuilder();
+        do { sb.append(ALPHABET[(int) (num % 62)]); num /= 62; } while (num &gt; 0);
+        return sb.reverse().toString();
+    }
+
+    /** primer 原方案：取哈希值再截断，冲突时需要重试 */
+    static String fromHash(String ip, long ts) throws Exception {
+        byte[] md5 = MessageDigest.getInstance(&quot;MD5&quot;).digest((ip + ts).getBytes());
+        long n = ByteBuffer.wrap(md5).getLong() &amp; Long.MAX_VALUE;
+        String s = base62(n);
+        return s.substring(0, Math.min(7, s.length()));
+    }
+}
+</code></pre>
+<p><strong>写入流程：</strong></p>
+<ol>
+<li>生成短码；</li>
+<li>用插入语句的主键冲突来检查是否重复，冲突了就重新生成；</li>
+<li>内容写入对象存储；</li>
+<li>元数据写入 pastes 表；</li>
+<li>返回短码。</li>
+</ol>
+<pre><code class="language-java">String create(String content, int expireMinutes, String ip) throws Exception {
+    for (int attempt = 0; attempt &lt; 5; attempt++) {
+        String code = ShortLink.fromHash(ip, System.nanoTime() + attempt);
+        String path = &quot;pastes/&quot; + code;
+        try {
+            jdbc.update(&quot;INSERT INTO pastes(shortlink, paste_path, expiration_length_in_minutes, created_at, expire_at) VALUES (?,?,?,NOW(),?)&quot;,
+                code, path, expireMinutes, expireMinutes == 0 ? null : Timestamp.from(Instant.now().plus(expireMinutes, ChronoUnit.MINUTES)));
+            objectStore.put(path, content);     // 先占住短码再上传内容；上传失败时删除这条记录
+            return code;
+        } catch (DuplicateKeyException e) { /* 冲突了，重新生成 */ }
+    }
+    throw new IllegalStateException(&quot;短码冲突次数过多&quot;);
+}
+</code></pre>
+<p><strong>读取：</strong> 用短码查元数据。查不到或已过期，返回 404；否则从对象存储读取内容。热门内容加缓存。</p>
+<p><strong>访问统计：</strong> 不需要实时，所以离线<strong>对 Web 服务器日志跑 MapReduce</strong>。Map 阶段输出 <code>(年月, 短码) → 1</code>，Reduce 阶段求和。</p>
+<p><strong>清理过期：</strong> 定时任务删除 <code>expire_at &lt; NOW()</code> 的记录，或者只标记为过期，同时删除对象存储里的内容。</p>
+<h3 id="s2-3">2.3 扩展</h3>
+<ul>
+<li>写入只有 4 QPS，单主库足够；读取 40 QPS，热点内容由内存缓存承担，缓存没命中的请求交给只读从库。</li>
+<li>每月 12.7 GB 的新内容，对象存储轻松应对；分析数据放数据仓库（Redshift / BigQuery / ClickHouse）。</li>
+<li>只有规模扩大 100 倍以上，才需要考虑分片和 NoSQL。</li>
+</ul>
+<h3 id="s2-4">2.4 修正与补充</h3>
+<ol>
+<li><strong>哈希截断会冲突。</strong> 7 位短码只用了哈希值的一部分，冲突概率不能忽略；同一个 IP 在同一毫秒内多次提交，结果也完全一样。所以必须用唯一约束来检查冲突，冲突后重试，上面的代码已经补上。</li>
+<li><strong>更好的方案：</strong> 用<strong>发号器</strong>（Snowflake 或数据库号段）生成全局唯一的自增 ID，再转成 62 进制，<strong>完全不会冲突</strong>。缺点是短码可以被按顺序猜出来，可以先对 ID 做一次可逆的混淆（比如乘以一个大质数再取模，或者 Feistel 置换），再转成 62 进制。</li>
+<li><strong>安全：</strong> 内容要做 XSS 转义；同一个 IP 限制提交频率；防止被用来分发恶意链接（短链场景要接入风控）。</li>
+</ol>
+<hr>
+<h2 id="sec-3">三、查询缓存（搜索结果 KV 缓存）</h2>
+<h3 id="s3-1">3.1 用例与约束</h3>
+<p><strong>要做：</strong></p>
+<ul>
+<li>用户搜索时命中缓存，直接返回</li>
+<li>用户搜索时没命中缓存，查询后写回缓存</li>
+<li>服务高可用</li>
+</ul>
+<p><strong>约束：</strong></p>
+<ul>
+<li>流量不均匀，<strong>热门查询要一直留在缓存里</strong>；</li>
+<li>要决定缓存的过期和刷新策略；</li>
+<li>机器之间的网络延迟低；</li>
+<li>需要缓存几百万个查询。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>项</th>
+<th>数值</th>
+<th>怎么算</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>用户</td>
+<td>1000 万</td>
+<td>已知</td>
+</tr>
+<tr>
+<td>每月查询</td>
+<td>100 亿次</td>
+<td>QPS ≈ <strong>4000</strong></td>
+</tr>
+<tr>
+<td>单条缓存大小</td>
+<td>270 字节</td>
+<td>查询词 50 字节，标题 20 字节，摘要 200 字节</td>
+</tr>
+<tr>
+<td>全部缓存需要的空间</td>
+<td><strong>2.7 TB / 月</strong></td>
+<td>假设所有查询都不重复。内存放不下，所以<strong>必须有淘汰策略</strong></td>
+</tr>
+</tbody></table></div>
+<h3 id="s3-2">3.2 核心组件</h3>
+<p><strong>查询服务的处理流程：</strong></p>
+<ol>
+<li>解析查询：去掉多余内容、分词、纠正拼写、统一大小写、转成布尔表达式；</li>
+<li>查缓存，命中就把这条记录移到 LRU 链表头部，然后返回；</li>
+<li>没命中：查倒排索引服务，按相关度排序取出最匹配的文档 → 文档服务返回标题和摘要 → 写入缓存，放在链表头部。</li>
+</ol>
+<p>LRU 的实现（哈希表加双向链表）见 <a href="/posts/system-design/ood-questions/#q1">OOD 题 · LRU</a>，查询服务的代码见<a href="/posts/system-design/solutions-code/">题解代码精讲 · 查询缓存</a>。</p>
+<p><strong>缓存什么时候更新：</strong> 页面内容变化、页面被删除或新增、页面权重变化时，缓存里的结果都会过时。<strong>最简单的办法是设置 TTL</strong>，到期后自然重新加载。</p>
+<h3 id="s3-3">3.3 扩展：缓存放不下一台机器时</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每台机器各自缓存</td>
+<td>简单</td>
+<td>同一个查询分散在不同机器上，<strong>命中率低</strong></td>
+</tr>
+<tr>
+<td>每台机器缓存全量副本</td>
+<td>简单</td>
+<td><strong>浪费内存</strong></td>
+</tr>
+<tr>
+<td><strong>按查询分片</strong>：<code>machine = hash(query)</code>，或者用一致性哈希</td>
+<td>内存利用率和命中率都最好</td>
+<td>实现更复杂；扩缩容时要迁移数据，用一致性哈希可以减少迁移量</td>
+</tr>
+</tbody></table></div>
+<p><strong>推荐分片方案。</strong></p>
+<h3 id="s3-4">3.4 修正与补充</h3>
+<ol>
+<li><strong>原代码会抛异常。</strong> Python 原版的 <code>get</code> 和 <code>set</code> 都用 <code>self.lookup[query]</code> 取值，键不存在时会抛 <code>KeyError</code>，而不是返回 None。应该用 <code>self.lookup.get(query)</code>。</li>
+<li><strong>原代码参数顺序不一致。</strong> <code>set(self, results, query)</code> 定义的参数顺序，和调用处 <code>set(query, results)</code> 是反的。</li>
+<li><strong>补充：</strong><ul>
+<li>热门查询用「提前刷新」模式，避免过期那一刻大量请求同时打到索引服务（缓存击穿）；</li>
+<li>冷门的长尾查询可以不缓存，或者只缓存很短时间；</li>
+<li>用 W-TinyLFU（Caffeine 的算法）代替 LRU，能防止偶发的大量冷门查询把热门结果挤出缓存。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="sec-4">四、按类别的销售排行（Amazon）</h2>
+<h3 id="s4-1">4.1 用例与约束</h3>
+<p><strong>要做：</strong></p>
+<ul>
+<li>系统按类别计算过去一周最畅销的商品</li>
+<li>用户按类别浏览排行</li>
+<li>服务高可用</li>
+</ul>
+<p><strong>约束：</strong></p>
+<ul>
+<li>一个商品可以属于多个类别，但类别不会变；没有子类别；</li>
+<li><strong>每小时更新一次</strong>，越热门的商品更新越频繁；</li>
+<li>1000 万个商品、1000 个类别。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>项</th>
+<th>数值</th>
+<th>怎么算</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>每月交易</td>
+<td>10 亿笔</td>
+<td>写 QPS ≈ <strong>400</strong></td>
+</tr>
+<tr>
+<td>每月读取</td>
+<td>1000 亿次</td>
+<td>读 QPS ≈ <strong>4 万</strong>，读写比 100:1</td>
+</tr>
+<tr>
+<td>单笔交易</td>
+<td>约 40 字节</td>
+<td>时间、商品、类别、卖家、买家、数量、总价</td>
+</tr>
+<tr>
+<td>每月新增</td>
+<td><strong>40 GB</strong></td>
+<td>3 年约 1.44 TB</td>
+</tr>
+</tbody></table></div>
+<h3 id="s4-2">4.2 核心组件</h3>
+<ul>
+<li><strong>数据流：</strong> 销售 API 把交易日志写入对象存储（不用自己搭分布式文件系统）→ 每小时跑一次 MapReduce → 结果写入 SQL 的 <code>sales_rank</code> 表 → 查询 API 读这张表。</li>
+<li><strong>MapReduce 分两轮：</strong><ul>
+<li>第一轮：输出 <code>(类别, 商品) → 销量</code>，求和；</li>
+<li>第二轮：把销量放进 key 里，利用框架的排序完成按销量排序。</li>
+</ul>
+</li>
+</ul>
+<p>Java 实现（包括按类别分区、销量取反实现降序）见<a href="/posts/system-design/solutions-code/">题解代码精讲 · 销售排行</a>。</p>
+<pre><code class="language-sql">CREATE TABLE sales_rank (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  category_id INT NOT NULL,
+  product_id BIGINT NOT NULL,
+  total_sold INT NOT NULL,
+  KEY idx_cat_sold (category_id, total_sold DESC)    -- 补充：按类别取前 N 名直接走索引
+);
+</code></pre>
+<p><strong>API：</strong> <code>GET /api/v1/popular?category_id=1234</code>，返回这个类别下按销量排序的商品列表。</p>
+<h3 id="s4-3">4.3 扩展</h3>
+<ul>
+<li><strong>读取：</strong> 每秒 4 万次读，大部分请求要由<strong>内存缓存</strong>挡住。排行每小时才变一次，缓存命中率非常高。</li>
+<li><strong>写入：</strong> 每秒 400 次的交易写入，单个主库比较吃力，需要按功能拆库、分片，或者使用 NoSQL。</li>
+<li><strong>分析：</strong> 数据仓库（Redshift / BigQuery）；数据库里只保留最近一段时间的数据。</li>
+</ul>
+<h3 id="s4-4">4.4 修正与补充</h3>
+<ol>
+<li><strong>原代码排出来是升序。</strong> 第二轮 MapReduce 用 <code>(类别, 销量)</code> 做 key，框架默认<strong>升序</strong>排序，结果是销量最少的排在最前面，和「畅销榜」的要求相反。需要把销量取反或者自定义排序比较器，Java 版本已经处理。</li>
+<li><strong>原代码会输出全量数据。</strong> 原文的第二轮 Reduce 原样输出所有数据，1000 万个商品全部写进表里。实际上每个类别只需要前 N 名（比如 100 个），在 Reduce 阶段截断即可。</li>
+<li><strong>补充：</strong><ul>
+<li>想要分钟级更新，用 Flink 滑动窗口实时计算 Top-N，见 <a href="/posts/system-design/design-questions/#q4">Top-K 题</a>；</li>
+<li>排行结果写进 Redis ZSet，前端直接读取；</li>
+<li>要过滤刷单（按买家去重、接入风控）。</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h2 id="sec-5">五、四道题的对比</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>推特时间线</th>
+<th>Pastebin</th>
+<th>查询缓存</th>
+<th>销售排行</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>读 QPS</td>
+<td>10 万</td>
+<td>40</td>
+<td>4000</td>
+<td>4 万</td>
+</tr>
+<tr>
+<td>写 QPS</td>
+<td>6000（扇出后 6 万）</td>
+<td>4</td>
+<td>—</td>
+<td>400</td>
+</tr>
+<tr>
+<td>主要矛盾</td>
+<td>扇出、大 V</td>
+<td>短码唯一性</td>
+<td>内存放不下，热点数据</td>
+<td>海量日志聚合</td>
+</tr>
+<tr>
+<td>核心手段</td>
+<td>写扩散、推拉结合、只缓存活跃用户</td>
+<td>关系库当哈希表、内容放对象存储</td>
+<td>LRU 加 TTL、按查询分片</td>
+<td>两轮 MapReduce、结果缓存</td>
+</tr>
+<tr>
+<td>是否要分片</td>
+<td>要</td>
+<td>不需要</td>
+<td>缓存层要</td>
+<td>写入量大时要</td>
+</tr>
+</tbody></table></div>
+<p><strong>共同规律：</strong> 先根据估算判断「量级到底有多大」，再决定架构复杂度。Pastebin 只有 4 QPS 写入，用不上分布式；推特每秒 6 万次扇出，不用缓存根本扛不住。</p>
+<h2 id="原题解疏漏汇总">原题解疏漏汇总</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>题</th>
+<th>问题</th>
+<th>修正</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>推特</td>
+<td>估算公式里「每月 10 亿」写成了「每月 10」，<code>user_id</code> 写成 32 字节</td>
+<td>改为每月 10 亿；<code>user_id</code> 用 8 字节</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Pastebin</td>
+<td>哈希截断后会冲突，同一个 IP 同一毫秒提交会生成相同的短码</td>
+<td>用唯一约束检查冲突后重试，或者改用发号器加混淆</td>
+</tr>
+<tr>
+<td>3</td>
+<td>查询缓存</td>
+<td>用 <code>dict[key]</code> 取值，键不存在会抛异常；<code>set</code> 的参数顺序和调用处相反</td>
+<td>改用 <code>.get()</code>，统一参数顺序</td>
+</tr>
+<tr>
+<td>4</td>
+<td>销售排行</td>
+<td>第二轮按升序排序，畅销榜顺序是反的</td>
+<td>销量取反，或者自定义比较器</td>
+</tr>
+<tr>
+<td>5</td>
+<td>销售排行</td>
+<td>第二轮输出了全量商品</td>
+<td>每个类别只保留前 N 名</td>
+</tr>
+</tbody></table></div>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">系统设计入门导读</a></li>
+<li><a href="/posts/system-design/solutions-code/">题解代码精讲（Java）</a></li>
+<li><a href="/posts/system-design/design-questions/">系统设计题（primer 版）</a></li>
+<li><a href="/posts/system-design/estimation/">估算与延迟数字</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

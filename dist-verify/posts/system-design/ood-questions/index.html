@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/system-design" data-discover="true">system-design</a></p><h1>面向对象设计题（LRU · 哈希表 · 停车场 · 呼叫中心 · 聊天服务 · 扑克牌）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>面向对象设计（OOD）题考的是：<strong>能不能从需求里抽出合适的类、职责和关系，并写出可扩展的代码。</strong> 答题步骤是：澄清需求 → 找出核心对象（名词）→ 定义行为（动词）→ 画类图或写接口 → 写核心代码 → 讨论扩展。题目来自 <a href="https://github.com/donnemartin/system-design-primer/blob/master/README-zh-Hans.md">system-design-primer</a>，代码改写为 Java。</p>
+<hr>
+<h3 id="q1">1. 设计 LRU 缓存（中级）</h3>
+<p><strong>主问：</strong> 实现一个 LRU 缓存，<code>get</code> 和 <code>put</code> 都要 O(1)，容量满了以后淘汰最久没被访问的数据。</p>
+<p><strong>参考答案：</strong> 哈希表加双向链表。哈希表负责 O(1) 定位节点；双向链表维护访问顺序，最近访问的放在头部，淘汰时删除尾部。</p>
+<pre><code class="language-java">class LRUCache&lt;K, V&gt; {
+    private final class Node { K k; V v; Node prev, next; Node(K k, V v){this.k=k;this.v=v;} }
+    private final int cap;
+    private final Map&lt;K, Node&gt; map = new HashMap&lt;&gt;();
+    private final Node head = new Node(null, null), tail = new Node(null, null); // 哨兵节点
+
+    LRUCache(int cap) { this.cap = cap; head.next = tail; tail.prev = head; }
+
+    public V get(K k) {
+        Node n = map.get(k);
+        if (n == null) return null;
+        unlink(n); addFirst(n);
+        return n.v;
+    }
+
+    public void put(K k, V v) {
+        Node n = map.get(k);
+        if (n != null) { n.v = v; unlink(n); addFirst(n); return; }
+        if (map.size() == cap) { Node lru = tail.prev; unlink(lru); map.remove(lru.k); }
+        n = new Node(k, v); map.put(k, n); addFirst(n);
+    }
+
+    private void unlink(Node n) { n.prev.next = n.next; n.next.prev = n.prev; }
+    private void addFirst(Node n) { n.next = head.next; n.prev = head; head.next.prev = n; head.next = n; }
+}
+</code></pre>
+<p><strong>快捷写法：</strong> 继承 <code>LinkedHashMap</code>，构造时传入 <code>accessOrder=true</code>，再重写 <code>removeEldestEntry</code> 方法。面试时一般要求手写上面这个版本。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>怎么改成线程安全？（整体加锁最简单；高并发时按 Key 分段加锁；或者直接用 Caffeine，它用的是 W-TinyLFU 算法）</li>
+<li>LRU 和 LFU 有什么区别？（LFU 按访问频次淘汰，能抵抗偶发的批量扫描把热点数据挤出去；实现上需要按频次分桶）</li>
+<li>Redis 的 LRU 是精确的吗？（不是。Redis 是随机抽样一批 Key，从中淘汰最久没访问的，属于近似 LRU，用来节省内存）</li>
+</ol>
+<h3 id="q2">2. 设计哈希表（中级）</h3>
+<p><strong>主问：</strong> 不用语言内置的 Map，自己实现一个哈希表，支持 <code>put</code>、<code>get</code>、<code>remove</code>。</p>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>结构：</strong> 数组加链表（拉链法）。下标 = <code>hash(key) &amp; (capacity - 1)</code>，容量取 2 的幂，这样可以用位运算代替取模。</li>
+<li><strong>扩容：</strong> 元素个数超过「容量 × 负载因子（0.75）」时，容量翻倍并重新分配所有元素。</li>
+<li><strong>冲突处理：</strong><ul>
+<li>拉链法：同一个下标的元素用链表串起来，Java 8 在链表长度超过 8 时改成红黑树；</li>
+<li>开放寻址法：冲突时往后找空位（线性探测、二次探测），对 CPU 缓存更友好，但删除时要做标记。</li>
+</ul>
+</li>
+</ul>
+<pre><code class="language-java">class MyHashMap&lt;K, V&gt; {
+    static class Entry&lt;K, V&gt; { final K k; V v; Entry&lt;K, V&gt; next; Entry(K k, V v, Entry&lt;K, V&gt; n){this.k=k;this.v=v;this.next=n;} }
+    private Entry&lt;K, V&gt;[] table = new Entry[16];
+    private int size;
+
+    private int idx(Object k, int len) { int h = k.hashCode(); return (h ^ (h &gt;&gt;&gt; 16)) &amp; (len - 1); }
+
+    public V get(K k) {
+        for (Entry&lt;K, V&gt; e = table[idx(k, table.length)]; e != null; e = e.next) if (e.k.equals(k)) return e.v;
+        return null;
+    }
+
+    public void put(K k, V v) {
+        int i = idx(k, table.length);
+        for (Entry&lt;K, V&gt; e = table[i]; e != null; e = e.next) if (e.k.equals(k)) { e.v = v; return; }
+        table[i] = new Entry&lt;&gt;(k, v, table[i]);
+        if (++size &gt; table.length * 3 / 4) resize();
+    }
+
+    private void resize() {
+        Entry&lt;K, V&gt;[] old = table; table = new Entry[old.length &lt;&lt; 1];
+        for (Entry&lt;K, V&gt; head : old)
+            for (Entry&lt;K, V&gt; e = head; e != null; ) { Entry&lt;K, V&gt; nx = e.next; int i = idx(e.k, table.length); e.next = table[i]; table[i] = e; e = nx; }
+    }
+}
+</code></pre>
+<p><strong>追问：</strong> 为什么要做 <code>h ^ (h &gt;&gt;&gt; 16)</code>？（把高 16 位的信息混到低位里。容量较小时，下标只取决于低几位，不混合的话高位的差异就被浪费了，冲突会更多）</p>
+<h3 id="q3">3. 设计停车场（初级～中级）</h3>
+<p><strong>主问：</strong> 设计一个停车场系统：有多层，车位分摩托车、普通车、大车三种；车辆进场时分配车位，出场时计费。</p>
+<p><strong>参考答案：</strong></p>
+<pre><code class="language-text">ParkingLot ── 1..* ── Level ── 1..* ── ParkingSpot(size, isFree)
+Vehicle(abstract)：Motorcycle / Car / Bus  —— canFitIn(spot)
+Ticket(vehicle, spot, entryTime) ；FeeStrategy(计费策略)
+</code></pre>
+<pre><code class="language-java">enum SpotSize { SMALL, COMPACT, LARGE }
+
+abstract class Vehicle {
+    abstract SpotSize size();
+    boolean canFitIn(ParkingSpot s) { return s.size.ordinal() &gt;= size().ordinal(); }
+}
+class Car extends Vehicle { SpotSize size() { return SpotSize.COMPACT; } }
+
+class ParkingSpot {
+    final SpotSize size; Vehicle vehicle;
+    ParkingSpot(SpotSize s) { size = s; }
+    boolean isFree() { return vehicle == null; }
+}
+
+class ParkingLot {
+    private final List&lt;ParkingSpot&gt; spots;
+    private final FeeStrategy fee;
+    private final Map&lt;String, Ticket&gt; active = new ConcurrentHashMap&lt;&gt;();
+
+    synchronized Ticket park(String plate, Vehicle v) {
+        ParkingSpot s = spots.stream().filter(p -&gt; p.isFree() &amp;&amp; v.canFitIn(p))
+            .min(Comparator.comparing(p -&gt; p.size)).orElseThrow(() -&gt; new IllegalStateException(&quot;满了&quot;));
+        s.vehicle = v;
+        Ticket t = new Ticket(plate, s, Instant.now());
+        active.put(plate, t);
+        return t;
+    }
+
+    synchronized long leave(String plate) {
+        Ticket t = active.remove(plate);
+        t.spot().vehicle = null;
+        return fee.calc(t.entry(), Instant.now(), t.spot().size);
+    }
+}
+interface FeeStrategy { long calc(Instant in, Instant out, SpotSize size); }
+record Ticket(String plate, ParkingSpot spot, Instant entry) {}
+</code></pre>
+<p><strong>设计要点：</strong></p>
+<ul>
+<li>车辆类型用继承或枚举表示，<code>canFitIn</code> 把「哪种车能停哪种车位」的规则封装起来。</li>
+<li>计费用<strong>策略模式</strong>，按小时计费、包月、节假日费率都可以替换。</li>
+<li>空闲车位查询的优化：按车位类型维护各自的空闲队列，分配是 O(1)，不用每次遍历所有车位。</li>
+</ul>
+<p><strong>追问：</strong></p>
+<ol>
+<li>大巴要占连续 5 个车位怎么办？（每层按排组织车位，寻找连续的空闲车位）</li>
+<li>多个入口同时进车，会不会把同一个车位分给两辆车？（分配操作加锁，或者对车位做 CAS 抢占；分布式部署时用数据库的条件更新）</li>
+</ol>
+<h3 id="q4">4. 设计呼叫中心（中级）</h3>
+<p><strong>主问：</strong> 呼叫中心有三级员工：接线员、主管、经理。来电先分配给空闲的接线员，接线员处理不了就升级给主管，主管处理不了再升级给经理。都忙的时候排队等待。</p>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>核心对象：</strong> <code>Employee</code>（抽象类，有级别和是否空闲两个属性）、<code>Operator</code>、<code>Supervisor</code>、<code>Director</code>、<code>Call</code>（来电，带当前级别）、<code>CallCenter</code>（负责分配和排队）。</li>
+<li><strong>分配逻辑：</strong> 按 <code>call.level</code> 从对应级别的员工里找空闲的人；没有空闲的就放进对应级别的等待队列；员工处理完一个来电，就从队列里取下一个。</li>
+<li><strong>升级：</strong> 员工调用 <code>escalate(call)</code>，把来电级别加一，重新分配。这就是<strong>责任链模式</strong>的思想。</li>
+</ul>
+<pre><code class="language-java">abstract class Employee {
+    final Rank rank; volatile Call current;
+    Employee(Rank r) { rank = r; }
+    void take(Call c) { current = c; }
+    void finish(CallCenter cc) { current = null; cc.onFree(this); }
+    void escalate(CallCenter cc) { Call c = current; current = null; c.rank = c.rank.next(); cc.dispatch(c); cc.onFree(this); }
+}
+enum Rank { OPERATOR, SUPERVISOR, DIRECTOR; Rank next() { return values()[Math.min(ordinal() + 1, 2)]; } }
+
+class CallCenter {
+    private final Map&lt;Rank, List&lt;Employee&gt;&gt; staff;
+    private final Map&lt;Rank, Queue&lt;Call&gt;&gt; waiting = new EnumMap&lt;&gt;(Rank.class);
+
+    synchronized void dispatch(Call c) {
+        staff.get(c.rank).stream().filter(e -&gt; e.current == null).findFirst()
+            .ifPresentOrElse(e -&gt; e.take(c), () -&gt; waiting.computeIfAbsent(c.rank, r -&gt; new ArrayDeque&lt;&gt;()).add(c));
+    }
+    synchronized void onFree(Employee e) {
+        Call next = waiting.getOrDefault(e.rank, new ArrayDeque&lt;&gt;()).poll();
+        if (next != null) e.take(next);
+    }
+}
+</code></pre>
+<p><strong>追问：</strong> 想按技能分配来电（比如英语客服、VIP 客户优先）怎么改？（给员工加技能标签，来电带上所需技能和优先级，等待队列改成优先级队列，分配逻辑抽成可替换的策略）</p>
+<h3 id="q5">5. 设计聊天服务（中级～高级）</h3>
+<p><strong>主问：</strong> 设计一个聊天服务的核心对象模型：用户可以加好友、发起私聊和群聊、发送消息、查看历史记录。</p>
+<p><strong>参考答案：</strong></p>
+<pre><code class="language-text">User(id, name, friends, chats)
+  ├─ sendFriendRequest / accept / reject
+Chat(abstract, id, members, messages)
+  ├─ PrivateChat（固定两人）
+  └─ GroupChat（add/remove member, owner）
+Message(id, sender, chatId, content, timestamp, status)
+FriendRequest(from, to, status: PENDING/ACCEPTED/REJECTED)
+UserService / ChatService（应用服务：编排、权限校验）
+</code></pre>
+<p><strong>设计要点：</strong></p>
+<ul>
+<li><code>PrivateChat</code> 和 <code>GroupChat</code> 继承同一个 <code>Chat</code>，共享发送消息、获取历史记录这些行为；群聊额外有成员管理和群主权限。</li>
+<li>消息的状态流转：已发送 → 已送达 → 已读，可以用状态模式表示。</li>
+<li>好友申请的状态也是一个小状态机。</li>
+<li><strong>分层：</strong> 领域对象只负责业务规则，比如「非好友不能发起私聊」；连接管理、推送、存储放在基础设施层。这样领域模型不依赖 WebSocket 这类技术细节。</li>
+</ul>
+<p><strong>扩展到系统设计：</strong></p>
+<ul>
+<li>长连接网关维护用户和连接的对应关系；</li>
+<li>消息先落库再推送，按会话 ID 分片存储；</li>
+<li>用户离线时走推送通道；</li>
+<li>多端同步靠消息序号（seq），客户端按序号增量拉取。</li>
+</ul>
+<p>详见 <a href="/posts/architect/architect-tiered-interview/#q8">架构师分级题 · IM</a>。</p>
+<p><strong>追问：</strong> 群聊有 1 万人，发一条消息要存 1 万份吗？（不用。消息只存一份，每个成员只记录自己读到的位置（已读序号）；推送时按在线状态做扩散）</p>
+<h3 id="q6">6. 设计扑克牌游戏（21 点）（初级～中级）</h3>
+<p><strong>主问：</strong> 设计一副通用的扑克牌，并在它的基础上实现 21 点游戏。</p>
+<p><strong>参考答案：</strong></p>
+<pre><code class="language-java">enum Suit { HEART, SPADE, CLUB, DIAMOND }
+record Card(Suit suit, int rank) {}  // rank 1..13
+
+class Deck {
+    private final Deque&lt;Card&gt; cards = new ArrayDeque&lt;&gt;();
+    Deck() {
+        List&lt;Card&gt; all = new ArrayList&lt;&gt;();
+        for (Suit s : Suit.values()) for (int r = 1; r &lt;= 13; r++) all.add(new Card(s, r));
+        Collections.shuffle(all);
+        cards.addAll(all);
+    }
+    Card deal() { return cards.pop(); }
+}
+
+class Hand {
+    protected final List&lt;Card&gt; cards = new ArrayList&lt;&gt;();
+    void add(Card c) { cards.add(c); }
+}
+
+class BlackjackHand extends Hand {
+    int score() {   // A 可以算 1 或 11，取不爆牌的最大值
+        int sum = 0, aces = 0;
+        for (Card c : cards) { int v = Math.min(c.rank(), 10); if (c.rank() == 1) { aces++; v = 11; } sum += v; }
+        while (sum &gt; 21 &amp;&amp; aces-- &gt; 0) sum -= 10;
+        return sum;
+    }
+    boolean busted() { return score() &gt; 21; }
+}
+</code></pre>
+<p><strong>设计要点：</strong> <code>Card</code>、<code>Deck</code>、<code>Hand</code> 是<strong>通用</strong>的；21 点的计分规则放在子类 <code>BlackjackHand</code> 里。以后要实现德州扑克，只需要再写一个 <code>PokerHand</code>，前面的通用部分不用改，这就是开闭原则。</p>
+<p><strong>追问：</strong> 怎么保证洗牌是公平的？（用 Fisher–Yates 算法，<code>Collections.shuffle</code> 就是这个实现；线上的真钱游戏还要用安全随机数 <code>SecureRandom</code>，并接受审计）</p>
+<hr>
+<h2 id="面试官评分要点">面试官评分要点</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>初级</th>
+<th>中级</th>
+<th>高级</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>需求澄清</td>
+<td>直接写代码</td>
+<td>先问清边界条件</td>
+<td>主动区分核心需求和扩展需求</td>
+</tr>
+<tr>
+<td>抽象</td>
+<td>写出一个大类</td>
+<td>职责拆分合理</td>
+<td>能用上合适的模式（策略、状态、责任链），而且不过度设计</td>
+</tr>
+<tr>
+<td>代码</td>
+<td>能运行</td>
+<td>能处理边界，命名清晰</td>
+<td>考虑并发、可测试性，便于扩展</td>
+</tr>
+<tr>
+<td>扩展讨论</td>
+<td>没有</td>
+<td>能回答追问</td>
+<td>能从对象模型推广到系统设计</td>
+</tr>
+</tbody></table></div>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">系统设计入门导读</a></li>
+<li><a href="/posts/design-patterns/patterns-interview/">设计模式核心面试题</a></li>
+<li><a href="/posts/system-design/design-questions/">系统设计题（primer 版）</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

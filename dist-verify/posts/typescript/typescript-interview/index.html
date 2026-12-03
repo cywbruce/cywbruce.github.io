@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/typescript" data-discover="true">typescript</a></p><h1>TypeScript 核心面试知识点（初 / 中 / 高 + 追问）</h1><time dateTime="2026-11-04">2026-11-04</time><div class="post-body"><p>面向<strong>面试官</strong>。TypeScript 题很容易变成背工具类型名词；更好的筛法是：<strong>能否用类型表达业务约束，并在严格度和生产力之间取舍。</strong></p>
+<hr>
+<h2 id="怎么用这份提纲定级">怎么用这份提纲定级</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>大致画像</th>
+<th>回答特征</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>能给 props/函数补类型，项目能过编译</td>
+<td>熟悉 interface / type / 联合 / 可选</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>能写泛型组件与工具类型，会收窄</td>
+<td>能解释推断、<code>extends</code>、映射类型</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能定 <code>tsconfig</code> 与类型规范，解复杂建模</td>
+<td>谈可维护性、性能（类型检查）、避免过度体操</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-1">一、类型基础与建模</h2>
+<h3 id="初级">初级</h3>
+<p><strong>主问：</strong> <code>interface</code> 和 <code>type</code> 有什么区别？项目里你怎么选？</p>
+<p><strong>期望要点：</strong> 都能描述对象；<code>type</code> 擅长联合/元组/映射；<code>interface</code> 可声明合并；现代项目两者都能用，团队统一即可。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>any</code>、<code>unknown</code>、<code>never</code> 分别什么时候用？  </li>
+<li>可选属性 <code>?</code> 和 <code>| undefined</code> 有何细微差别？  </li>
+<li>枚举 <code>enum</code> 和联合字面量类型你更推荐哪个？为什么？</li>
+</ol>
+<p><strong>定级信号：</strong> 日常类型写得对，知道少用 <code>any</code>。</p>
+<h3 id="中级">中级</h3>
+<p><strong>主问：</strong> 如何给「多种状态的请求结果」建模？（idle / loading / success / error）</p>
+<p><strong>期望要点：</strong> 可辨识联合（discriminated union）；<code>switch</code> + 收窄后字段安全。</p>
+<pre><code class="language-ts">type Result&lt;T&gt; =
+  | { status: &#39;idle&#39; }
+  | { status: &#39;loading&#39; }
+  | { status: &#39;success&#39;; data: T }
+  | { status: &#39;error&#39;; error: Error }
+</code></pre>
+<p><strong>追问：</strong></p>
+<ol>
+<li>为什么用可辨识联合比 <code>data?: T; error?: Error</code> 更安全？  </li>
+<li><code>satisfies</code> 运算符解决什么问题？  </li>
+<li>对象「只读深层」怎么表达？（<code>Readonly</code> 不够时）</li>
+</ol>
+<p><strong>定级信号：</strong> 会用联合表达业务状态 → 中级。</p>
+<h3 id="高级">高级</h3>
+<p><strong>主问：</strong> 领域模型里「金额 / 用户 ID / 普通 number/string」如何避免混用？类型过度设计的边界在哪？</p>
+<p><strong>期望要点：</strong> branded types、名义类型技巧；也要承认成本（样板、互通）；关键路径才加强。</p>
+<p><strong>追问：</strong> 跨包共享类型时，如何避免「类型源真相」分裂？</p>
+<hr>
+<h2 id="sec-2">二、函数、泛型与推断</h2>
+<h3 id="sec-2-初级">初级</h3>
+<p><strong>主问：</strong> 如何给函数标注参数和返回值？什么时候可以省略返回值类型？</p>
+<p><strong>期望要点：</strong> 参数通常显式；返回值可推断；对外 API / 公共库建议显式，防止推断漂移。</p>
+<p><strong>追问：</strong> 可选参数和默认参数在类型上要注意什么？</p>
+<h3 id="sec-2-中级">中级</h3>
+<p><strong>主问：</strong> 写一个 <code>prop</code> 函数：<code>prop(obj, key)</code> 返回值类型要跟键走。</p>
+<p><strong>期望要点：</strong></p>
+<pre><code class="language-ts">function prop&lt;T, K extends keyof T&gt;(obj: T, key: K): T[K] {
+  return obj[key]
+}
+</code></pre>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>keyof</code>、<code>T[K]</code>、<code>extends</code> 在这里各起什么作用？  </li>
+<li>若 <code>key</code> 是字符串运行时变量，类型怎么安全收窄？  </li>
+<li>泛型默认值 <code>&lt;T = string&gt;</code> 什么场景有用？</li>
+</ol>
+<p><strong>定级信号：</strong> 独立写出 <code>keyof</code> 约束 → 中级。</p>
+<h3 id="sec-2-高级">高级</h3>
+<p><strong>主问：</strong> 如何设计一个类型安全的事件总线或路由 params 推断？推断失败时你怎么调试？</p>
+<p><strong>期望要点：</strong> 映射类型 + 泛型约束；看生成的类型、拆中间 <code>type</code>、避免循环；权衡 <code>as</code> 逃生舱。</p>
+<p><strong>追问：</strong> 条件类型分布式特性坑过你吗？举例。</p>
+<hr>
+<h2 id="sec-3">三、工具类型与类型编程</h2>
+<h3 id="sec-3-初级">初级</h3>
+<p><strong>主问：</strong> 常用工具类型：<code>Partial</code>、<code>Required</code>、<code>Pick</code>、<code>Omit</code>、<code>Record</code> 各举一个业务例子。</p>
+<p><strong>追问：</strong> <code>Pick</code> 和手动再写一个 interface 如何选？</p>
+<h3 id="sec-3-中级">中级</h3>
+<p><strong>主问：</strong> <code>Partial</code> 大概怎么实现？<code>ReturnType</code>、<code>Parameters</code> 有什么用？</p>
+<p><strong>期望要点：</strong> 映射类型 + <code>keyof</code>；从函数抽类型，利于包装 hooks / API client。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>Readonly&lt;T&gt;</code> 和 <code>as const</code> 关系？  </li>
+<li>如何把 <code>{ a: string; b?: number }</code> 变成所有键必填且去掉 undefined？  </li>
+<li>模板字面量类型用过吗？用在什么场景（路由 path、事件名）？</li>
+</ol>
+<h3 id="sec-3-高级">高级</h3>
+<p><strong>主问：</strong> 什么时候该上「类型体操」，什么时候该停？如何保证类型错误信息对同事可读？</p>
+<p><strong>期望要点：</strong> 库作者 / 强约束 DSL 才值得深体操；业务代码优先简单模型；用中间类型、报错测试、文档化。</p>
+<p><strong>追问：</strong> 类型检查变慢你怎么排查？（大联合、交叉、非尾递归条件类型等）</p>
+<hr>
+<h2 id="sec-4">四、收窄、断言与运行时</h2>
+<h3 id="sec-4-初级">初级</h3>
+<p><strong>主问：</strong> <code>as</code> 类型断言和类型守卫有什么区别？</p>
+<p><strong>期望要点：</strong> 断言是编译期告诉编译器；守卫是运行时检查并收窄；优先守卫与合法收窄。</p>
+<p><strong>追问：</strong> <code>as const</code> 和 <code>as SomeType</code> 不是一类东西，能说说吗？</p>
+<h3 id="sec-4-中级">中级</h3>
+<p><strong>主问：</strong> 如何写一个 <code>isUser</code> 类型守卫？<code>assert</code> 函数返回 <code>asserts x is T</code> 什么场景用？</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>in</code>、<code>typeof</code>、<code>instanceof</code>、可辨识字段，各自局限？  </li>
+<li><code>JSON.parse</code> 结果如何安全进业务类型？（zod 等）  </li>
+<li>为什么说「TypeScript 不消除运行时错误」？</li>
+</ol>
+<p><strong>定级信号：</strong> 强调运行时校验边界 → 扎实中级。</p>
+<h3 id="sec-4-高级">高级</h3>
+<p><strong>主问：</strong> 前后端契约（OpenAPI / tRPC / zod）在类型流中怎么接？出事故时常见断裂点在哪？</p>
+<p><strong>期望要点：</strong> 生成类型与校验单源；版本化；客户端勿盲信断言；边界校验。</p>
+<hr>
+<h2 id="sec-5">五、与 React / 工程结合</h2>
+<h3 id="sec-5-初级">初级</h3>
+<p><strong>主问：</strong> 函数组件的 <code>props</code> 怎么写？<code>children</code> 类型怎么写？</p>
+<p><strong>期望要点：</strong> <code>type Props = { ... }</code>；<code>React.ReactNode</code>；事件类型 <code>React.ChangeEvent&lt;HTMLInputElement&gt;</code> 等。</p>
+<p><strong>追问：</strong> <code>FC</code> 还建议用吗？为什么很多团队不推荐？</p>
+<h3 id="sec-5-中级">中级</h3>
+<p><strong>主问：</strong> 泛型组件怎么写？例如 <code>Table&lt;T&gt;</code> 的 <code>columns</code> 与 <code>data</code> 如何约束在一起？</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>useRef</code> 在 DOM 与可变值两种场景类型差异（<code>null</code> 初始值）？  </li>
+<li><code>useState</code> 推断不出来时如何显式标注？  </li>
+<li>高阶组件或 <code>forwardRef</code> 的类型难点是什么？</li>
+</ol>
+<h3 id="sec-5-高级">高级</h3>
+<p><strong>主问：</strong> 制定团队 TS + React 规范：<code>strict</code> 开关、禁止策略、<code>any</code> 治理、第三方坏类型怎么包一层？</p>
+<p><strong>期望要点：</strong> <code>strict</code>、<code>noUncheckedIndexedAccess</code> 等取舍；<code>eslint</code> 限制；渐进打补丁；不要为过关而全局关闭检查。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>monorepo 里共享 UI 包的类型入口与 <code>peerDependencies</code> 注意点？  </li>
+<li>路径别名、项目引用（project references）什么时候上？  </li>
+<li>如何评审「为了过编译而 <code>as any</code>」的 PR？</li>
+</ol>
+<hr>
+<h2 id="sec-6">六、速查：按级别建议题单（约 40 分钟）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>建议主问</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>interface/type、any/unknown、props 标注、常用工具类型</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>可辨识联合、<code>keyof</code> 泛型、类型守卫、泛型列表组件</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>契约与运行时校验、规范与 <code>strict</code>、类型性能与可读性权衡</td>
+</tr>
+</tbody></table></div>
+<p><strong>初级过线：</strong> 少 <code>any</code>、props 正确、懂基础工具类型。<br><strong>中级过线：</strong> 联合建模 + 泛型约束 + 守卫。<br><strong>高级过线：</strong> 能定规范、接好运行时边界、知道何时不要炫技。</p>
+<hr>
+<h2 id="附-追问参考答案">附：追问参考答案</h2>
+<h3 id="一-类型基础与建模">一、类型基础与建模</h3>
+<ul>
+<li><strong>any / unknown / never：</strong> <code>any</code> 关闭检查，会传染，只在迁移期临时用；<code>unknown</code> 用于外部输入，必须先收窄才能使用；<code>never</code> 用于穷尽检查、不可能的分支，以及只抛异常的函数的返回值。</li>
+<li><strong><code>?</code> 和 <code>| undefined</code>：</strong> <code>a?: T</code> 表示键可以不存在；<code>a: T | undefined</code> 表示键必须存在，但值可以是 undefined。开启 <code>exactOptionalPropertyTypes</code> 后，<code>a?: T</code> 不允许显式赋值 <code>undefined</code>。</li>
+<li><strong>enum 和字面量联合：</strong> 推荐 <code>as const</code> 对象加字面量联合。原因是不产生运行时代码，和 <code>isolatedModules</code>、类型擦除工具兼容，也不会有数字枚举那样的宽松赋值问题。</li>
+<li><strong>可辨识联合为什么更安全：</strong> <code>data?: T; error?: Error</code> 允许「两个都有」或「两个都没有」这种非法组合；可辨识联合让非法状态在类型上无法表示，<code>switch</code> 收窄后访问字段也是安全的。</li>
+<li><strong>satisfies：</strong> 只校验值符合某个类型，不会把推断结果拓宽成那个类型。适合配置对象，既保证结构正确，又保留字面量键和值。</li>
+<li><strong>深层只读：</strong> 内置 <code>Readonly</code> 只作用于第一层，需要递归写 <code>DeepReadonly</code>，并排除函数；如果只针对单个值，用 <code>as const</code> 更简单。</li>
+<li><strong>跨包类型单一来源：</strong> 类型放进独立的 <code>types</code> 包，或者从 schema 生成（OpenAPI / zod / Prisma）；业务包只引用、不复制；在 CI 里校验生成的类型和 schema 是否一致。</li>
+</ul>
+<h3 id="二-函数-泛型与推断">二、函数、泛型与推断</h3>
+<ul>
+<li><strong>可选参数和默认参数：</strong> 可选参数必须放在必选参数后面，类型里会带 <code>| undefined</code>；有默认值的参数在函数内部不会是 undefined，对调用方来说仍然可以不传。</li>
+<li><strong>keyof / T[K] / extends：</strong> <code>keyof T</code> 取出键的联合；<code>K extends keyof T</code> 约束 key 只能是合法的键；<code>T[K]</code> 是索引访问类型，让返回值跟着键变化。</li>
+<li><strong>运行时字符串 key：</strong> 先用守卫收窄，例如 <code>function isKey&lt;T extends object&gt;(o: T, k: PropertyKey): k is keyof T { return k in o }</code>，不要直接用 <code>as keyof T</code>。</li>
+<li><strong>泛型默认值：</strong> 用于大多数调用方不需要传泛型的 API，例如 <code>useState&lt;T = undefined&gt;</code>、<code>EventEmitter&lt;E = Record&lt;string, any[]&gt;&gt;</code>。</li>
+<li><strong>分布式的坑：</strong> <code>type IsNever&lt;T&gt; = T extends never ? true : false</code>，传入 never 时得到 never 而不是 true；<code>ToArray&lt;string | number&gt;</code> 得到的是 <code>string[] | number[]</code>。用 <code>[T]</code> 包一层可以关闭分布。详见 <a href="/posts/typescript/typescript-type-system/">类型系统原理</a>。</li>
+</ul>
+<h3 id="三-工具类型与类型编程">三、工具类型与类型编程</h3>
+<ul>
+<li><strong>Pick 还是手写 interface：</strong> 和原类型强相关时用 <code>Pick</code> / <code>Omit</code> 派生，原类型变化会自动同步；两者语义已经独立，未来会各自演化时，就单独定义。</li>
+<li><strong>Readonly 和 as const：</strong> <code>Readonly&lt;T&gt;</code> 作用于类型，只读一层；<code>as const</code> 作用于值，会把整个字面量变成深层只读，并且保留字面量类型。</li>
+<li><strong>全部必填并去掉 undefined：</strong> <code>{ [K in keyof T]-?: Exclude&lt;T[K], undefined&gt; }</code>，或者 <code>Required&lt;T&gt;</code> 加 <code>NonNullable</code>。</li>
+<li><strong>模板字面量：</strong> 用于事件名（<code>on${Capitalize&lt;K&gt;}</code>）、路由参数提取、CSS 单位、i18n 键路径。见 <a href="/posts/typescript/typescript-handwritten-types/">手写工具类型 20 题</a>。</li>
+<li><strong>类型检查变慢：</strong> 用 <code>--extendedDiagnostics</code> 和 <code>--generateTrace</code> 定位，详见 <a href="/posts/typescript/typescript-engineering/">工程化</a>。</li>
+</ul>
+<h3 id="四-收窄-断言与运行时">四、收窄、断言与运行时</h3>
+<ul>
+<li><strong>as const 和 as T：</strong> <code>as const</code> 是「更窄的推断」，安全；<code>as T</code> 是「让编译器相信我」，可能是在撒谎。</li>
+<li><strong>各收窄手段的局限：</strong><ul>
+<li><code>typeof null</code> 是 <code>&#39;object&#39;</code>；</li>
+<li><code>instanceof</code> 跨 iframe 会失效，而且对 interface 无效；</li>
+<li><code>in</code> 遇到可选属性时收窄不完整；</li>
+<li>可辨识字段需要在设计阶段就预留。</li>
+</ul>
+</li>
+<li><strong>JSON.parse 的结果：</strong> 类型是 <code>any</code>，应该先当作 <code>unknown</code>，再用 zod 之类的库 <code>schema.parse(x)</code>，类型用 <code>z.infer&lt;typeof schema&gt;</code> 推导，让校验逻辑和类型共用一份定义。</li>
+<li><strong>TS 不消除运行时错误：</strong> 类型在编译后会被擦除。外部数据、<code>as</code> 断言、<code>any</code>、数组越界（没开 <code>noUncheckedIndexedAccess</code> 时），都能让编译期的类型和运行时的值不一致。</li>
+</ul>
+<h3 id="五-与-react-工程结合">五、与 React / 工程结合</h3>
+<ul>
+<li><strong>FC 是否推荐：</strong> 早期的 <code>React.FC</code> 会隐式带上 <code>children</code>，对泛型组件不友好，<code>defaultProps</code> 推断也有问题。现在更推荐普通函数加 <code>Props</code> 类型。React 18 的类型去掉了隐式 <code>children</code>，但大多数团队仍然沿用普通函数写法。</li>
+<li><strong>泛型 Table：</strong></li>
+</ul>
+<pre><code class="language-tsx">type Column&lt;T&gt; = { key: keyof T; title: string; render?: (row: T) =&gt; React.ReactNode }
+function Table&lt;T extends { id: React.Key }&gt;({ data, columns }: { data: T[]; columns: Column&lt;T&gt;[] }) { /* ... */ }
+</code></pre>
+<ul>
+<li><strong>useRef：</strong> <code>useRef&lt;HTMLDivElement&gt;(null)</code> 得到的 <code>.current</code> 是只读的 <code>RefObject</code>，供 DOM 绑定使用；<code>useRef&lt;number | null&gt;(null)</code> 得到可变的 <code>MutableRefObject</code>，用来存定时器 ID 之类的值。</li>
+<li><strong>useState 推断不出来：</strong> 例如 <code>useState&lt;User | null&gt;(null)</code>、<code>useState&lt;string[]&gt;([])</code>。空数组和 null 作为初始值时，必须显式标注类型。</li>
+<li><strong>forwardRef 和高阶组件：</strong> <code>forwardRef</code> 会丢失泛型，常见的解法是类型断言或 <code>as</code> 包装，React 19 起 <code>ref</code> 可以直接作为 prop 传入；高阶组件的难点在于 props 的注入和剔除（<code>Omit&lt;P, Injected&gt;</code>），以及透传静态属性。</li>
+<li><strong>monorepo 共享 UI 包：</strong> <code>react</code> 放进 <code>peerDependencies</code>，避免出现两份 React；类型入口通过 <code>exports.types</code> 暴露；用 project references 做增量构建。</li>
+<li><strong>路径别名和 project references：</strong> 层级很深的 import 用路径别名，同时要配好打包器；包很多、<code>tsc</code> 很慢时，上 project references。</li>
+<li><strong>评审 <code>as any</code> 的 PR：</strong> 先要求说明原因，再按顺序找替代方案：正确的类型 → 守卫 → <code>unknown</code> 加校验 → 最小范围的 <code>as</code>，最后才考虑 <code>// @ts-expect-error</code> 并附说明。用 ESLint 规则禁止新增 <code>any</code>，再配合 CI 统计数量，只允许下降。</li>
+</ul>
+<hr>
+<h2 id="sec-7">七、相关文章</h2>
+<ul>
+<li><a href="/posts/react/react-interview/">React 面试提纲</a>  </li>
+<li><a href="/posts/react/hook-vs-utils/">Hook 与工具函数</a></li>
+<li><a href="/posts/typescript/typescript-handwritten-types/">手写工具类型 20 题</a>  </li>
+<li><a href="/posts/typescript/typescript-engineering/">TypeScript 工程化：tsconfig、声明文件与编译链</a></li>
+<li><a href="/posts/typescript/typescript-type-system/">TypeScript 类型系统原理</a>  </li>
+<li><a href="/posts/typescript/js-fundamentals-interview/">JavaScript 基础八股与手写题</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

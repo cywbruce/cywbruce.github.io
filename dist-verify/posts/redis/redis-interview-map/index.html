@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/redis" data-discover="true">redis</a></p><h1>Redis 面试官地图：怎么出题、怎么定级</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。Redis 八股多；用<strong>缓存一致性、热 Key、大 Key、集群故障</strong>场景区分中高级。</p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>画像</th>
+<th>信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>会 get/set、过期、做简单缓存</td>
+<td>知道五种基础类型用途</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>能选对数据结构、防穿透击穿雪崩</td>
+<td>能讲持久化、内存淘汰、分布式锁坑</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能定缓存规范与高可用</td>
+<td>谈集群、一致性、热 Key 治理</td>
+</tr>
+</tbody></table></div>
+<h2 id="组卷">组卷</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>类型选型 + 过期 + 为什么快</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>穿透/击穿/雪崩 + 锁 + RDB/AOF</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>一致性方案 + 集群/哨兵 + 大 Key</td>
+</tr>
+</tbody></table></div>
+<p>详情见 <a href="/posts/redis/redis-interview/">Redis 核心面试题</a>。</p>
+<h2 id="追问链">追问链</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主问（题库）</th>
+<th>初级期望</th>
+<th>中级追问</th>
+<th>高级追问</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/redis/redis-interview/#q1">为什么快</a></td>
+<td>内存、单线程、IO 多路复用</td>
+<td>6.0 多线程 IO 是什么</td>
+<td>慢命令如何影响整体</td>
+</tr>
+<tr>
+<td><a href="/posts/redis/redis-interview/#q2">数据结构选型</a></td>
+<td>五种类型用途</td>
+<td>底层编码（listpack、skiplist）</td>
+<td>大 Key 拆分方案</td>
+</tr>
+<tr>
+<td><a href="/posts/redis/redis-interview/#q5">穿透 / 击穿 / 雪崩</a></td>
+<td>能区分三者</td>
+<td>布隆过滤器、互斥锁、随机过期</td>
+<td>多级缓存与降级</td>
+</tr>
+<tr>
+<td><a href="/posts/redis/redis-interview/#q6">缓存一致性</a></td>
+<td>先更新 DB 再删缓存</td>
+<td>延迟双删、订阅 binlog</td>
+<td>按业务分级的一致性方案</td>
+</tr>
+<tr>
+<td><a href="/posts/redis/redis-interview/#q7">分布式锁</a></td>
+<td>SET NX EX</td>
+<td>误删、续期（看门狗）</td>
+<td>Redlock 争议与替代方案</td>
+</tr>
+<tr>
+<td><a href="/posts/redis/redis-interview/#q8">持久化 / 集群</a></td>
+<td>RDB 和 AOF</td>
+<td>混合持久化、哨兵</td>
+<td>Cluster 槽迁移、脑裂</td>
+</tr>
+</tbody></table></div>
+<h2 id="学习材料">学习材料</h2>
+<ul>
+<li>题目与答案：<a href="/posts/redis/redis-interview/">Redis 核心面试题</a></li>
+<li>深度手册：<a href="/posts/redis/redis-handbook/">缓存专题深度面试手册</a></li>
+<li>上级地图：<a href="/posts/backend/backend-interview-map/">后端面试官地图</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

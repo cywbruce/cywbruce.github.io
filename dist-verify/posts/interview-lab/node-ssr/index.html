@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Node.js 与 SSR 面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把全栈候选人对 <strong>Node.js 运行时与 SSR 框架</strong> 的真实深度&quot;问出来&quot;——覆盖事件循环、模块、Stream、异步上下文、工程化与服务端渲染。
+核心原则：<strong>Node 的每道题，最终都会落到&quot;V8 + libuv → 单线程事件循环 + 非阻塞 I/O → 异步编程（Promise/Stream/上下文）&quot;这条主线</strong>；SSR 的每道题，最终都会落到&quot;<strong>同构 → 服务端出 HTML → 客户端水合（hydrate）→ 渲染策略取舍</strong>&quot;这条主线。只会调 Express API 却讲不清事件循环与同构水合的人，基本停留在 API 记忆层。
+配套：与 Java 体系共用 L1–L5 定级标尺。OS 层的 select/poll/epoll 见《操作系统-面试题库》，本题聚焦 <strong>Node 运行时机制与 SSR 框架层</strong>，不重复 OS 底层。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（事件循环 / 模块 / Stream）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（题眼，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：RSC / Edge SSR / 原生 TS</a></li>
+<li><a href="#part-6">Part 6：能否用 Node+SSR 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 Node.js 和 SSR 的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>①② Node.js 是<strong>基于 V8 + libuv 的 JS 运行时</strong>，核心是<strong>事件驱动 + 非阻塞 I/O</strong>：一个 JS 主线程配合 libuv 处理并发，适合 <strong>I/O 密集</strong>、不适合 <strong>CPU 密集</strong>（会阻塞唯一 JS 线程）；&quot;单线程&quot;仅指 <strong>JS 执行主线程</strong>，底层仍有线程池。SSR 是<strong>服务端把组件渲染成完整 HTML 返回浏览器</strong>，相对 CSR 换来<strong>更好的首屏与 SEO</strong>，代价是<strong>服务器压力和复杂度</strong>。</p>
+<p>③④ 关键机制是<strong>同构（Isomorphic）</strong>：同一份组件代码服务端跑出 HTML、客户端接管交互；通过 <strong>hydrate（水合）</strong> 复用服务端 DOM 并绑定事件，而非重绘整棵 DOM。渲染策略是一条光谱 <strong>CSR / SSR / SSG / ISR</strong>，按内容动态性、首屏要求、服务器成本取舍。</p>
+<p>⑤ 对全栈而言，Node 的价值是<strong>用同一语言打通前后端</strong>，承担 BFF/中间层（聚合接口、鉴权、直出首屏），SSR 正是&quot;前端基础设施化&quot;的典型落地。</p>
+</blockquote>
+<p><strong>评分要点：</strong> V8+libuv / 事件驱动非阻塞 I/O / I/O 密集 vs CPU 密集 / 同构+水合 / CSR-SSR-SSG-ISR 取舍 这几个点，对应入门到高级。能说清&quot;事件循环阶段&quot;或&quot;水合过程&quot;的，直接往 Part 2/3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-node-js-到底是什么-为什么说全栈工程师要懂它">Q1. Node.js 到底是什么？为什么说全栈工程师要懂它？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>本质</strong>：Node.js = <strong>V8（执行 JS）+ libuv（事件循环、线程池、异步 I/O）+ 核心模块（fs/http/net）</strong>，把浏览器 JS 能力搬到服务端并补上文件、网络、进程等系统能力。</li>
+<li><strong>特点</strong>：事件驱动、非阻塞 I/O、单线程 JS 主线程。适合高并发 I/O 密集（API 网关、BFF、实时通信、SSR），<strong>不适合 CPU 密集</strong>（加密、图像处理、大计算会堵死主线程，需 worker_threads / 多进程）。</li>
+<li><strong>&quot;单线程&quot;的准确含义</strong>：只有 <strong>JS 执行单线程</strong>；libuv 默认 4 个线程池线程处理文件 I/O、DNS、加密，网络 I/O 由 OS 异步机制完成——是&quot;JS 单线程 + 底层多线程&quot;的混合模型。</li>
+<li><strong>全栈为何要懂</strong>：① 同一语言/类型（TS）贯通前后端；② 承担 <strong>BFF/中间层</strong>，聚合服务、裁剪数据、鉴权与 SSR 直出；③ 前端工具链（Webpack/Vite/esbuild）都跑在 Node 上；④ 能独立完成接口到页面的闭环。</li>
+</ul>
+<p><strong>追问 1：Node 和 Java 处理高并发的模型有何本质不同？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Java 传统是<strong>多线程阻塞模型</strong>（一请求一线程，线程稀缺要池化限流）；Node 是<strong>单线程事件循环 + 非阻塞 I/O</strong>（一个线程靠异步回调撑起大量并发，瓶颈从&quot;线程数&quot;变成&quot;事件循环是否被阻塞&quot;）。Java 靠多核吃 CPU 密集，Node 靠异步吃 I/O 密集；现代两者在融合（Java 虚拟线程、Node worker_threads）。</p>
+</blockquote>
+<p><strong>追问 2：既然有线程池，为什么还说 CPU 密集会卡死 Node？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为 <strong>JS 代码永远只在唯一的 JS 主线程上跑</strong>。线程池只帮 I/O 操作（文件、DNS、crypto）干活，回调最终仍回主线程执行。死循环或大计算占满主线程，所有请求回调都排不上队——这就是&quot;阻塞事件循环&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q2-csr-ssr-ssg-isr-分别是什么-怎么取舍">Q2. CSR / SSR / SSG / ISR 分别是什么？怎么取舍？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>渲染时机</th>
+<th>首屏</th>
+<th>SEO</th>
+<th>服务器压力</th>
+<th>适合场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>CSR</strong></td>
+<td>浏览器端</td>
+<td>慢（先下 JS）</td>
+<td>差（HTML 空壳）</td>
+<td>低</td>
+<td>后台系统、强交互、无 SEO</td>
+</tr>
+<tr>
+<td><strong>SSR</strong></td>
+<td>每次请求时服务端</td>
+<td>快</td>
+<td>好</td>
+<td>高（每请求渲染）</td>
+<td>内容动态 + 要首屏/SEO（电商、资讯）</td>
+</tr>
+<tr>
+<td><strong>SSG</strong></td>
+<td>构建时一次性</td>
+<td>最快</td>
+<td>好</td>
+<td>极低（纯静态）</td>
+<td>内容不常变（博客、文档）</td>
+</tr>
+<tr>
+<td><strong>ISR</strong></td>
+<td>构建时 + 按间隔/按需再生成</td>
+<td>快</td>
+<td>好</td>
+<td>低</td>
+<td>内容偶尔变、量大（商品详情）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>本质取舍</strong>：<strong>内容动态性 vs 首屏/SEO vs 服务器成本</strong> 的三角。<strong>SSR 收益</strong>：首屏直出完整 HTML（FCP/LCP 更好）、爬虫可读；<strong>代价</strong>：渲染吃 CPU/内存、同构/水合/数据同步、缓存与部署复杂。</li>
+<li><strong>ISR</strong> 是 SSG 增强：按 revalidate 时间或按需（on-demand）后台重新生成静态页，兼顾静态性能与内容更新。</li>
+</ul>
+<p><strong>追问 1：什么情况下反而不该用 SSR？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 强交互、无 SEO 的内部后台（CSR 更简单）；② 纯静态内容（SSG 更划算）；③ 服务器资源紧张或流量极大而内容可缓存（SSG/ISR + CDN）。<strong>SSR 不是银弹</strong>，复杂度只有在&quot;首屏 + SEO + 动态内容&quot;三者同时需要时才值得。</p>
+</blockquote>
+<p><strong>追问 2：SSR 的&quot;首屏快&quot;是绝对的吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不绝对。SSR 把渲染搬到服务端，<strong>多了服务端计算和往返（TTFB 可能变高）</strong>，只是把&quot;白屏&quot;提前成&quot;有内容的 HTML&quot;。若服务端慢或水合前不可交互（TTI 仍慢），收益会被削弱。要区分**首屏可见（FCP）<strong>与</strong>可交互（TTI）**两个指标。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（事件循环 / 模块 / Stream）</h2>
+<blockquote>
+<p>这是&quot;会写 Node 代码&quot;和&quot;懂 Node 运行时&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-讲清-libuv-事件循环的完整执行顺序-6-个阶段-microtask-何时执行">Q3. 讲清 libuv 事件循环的完整执行顺序（6 个阶段），microtask 何时执行？</h3>
+<p><strong>标准答案：</strong> （能画出这张表基本是 L3）</p>
+<p>事件循环每轮（tick）按固定顺序经过 6 个阶段，每个阶段有一个 FIFO 回调队列，每两阶段之间清空 microtask：</p>
+<pre><code class="language-text">timers → pending callbacks → idle,prepare → poll → check → close callbacks →（回到 timers）
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>主要回调</th>
+<th>关键点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>timers</td>
+<td><code>setTimeout</code> / <code>setInterval</code></td>
+<td>到期才执行；精度不保证（受调度/poll 耗时影响）</td>
+</tr>
+<tr>
+<td>pending callbacks</td>
+<td>系统级 I/O 回调</td>
+<td>上一轮延迟的 I/O 回调（如 TCP 错误）</td>
+</tr>
+<tr>
+<td>idle, prepare</td>
+<td>内部使用</td>
+<td>无需关注</td>
+</tr>
+<tr>
+<td><strong>poll</strong></td>
+<td>I/O 回调</td>
+<td><strong>核心</strong>：队列非空则执行回调；队列空且有 setImmediate 则进 check；队列空且无 setImmediate 则<strong>阻塞等待</strong> I/O（受 timers 到期时间约束）</td>
+</tr>
+<tr>
+<td>check</td>
+<td><code>setImmediate</code></td>
+<td>紧接 poll，故 I/O 回调里的 setImmediate 总先于 setTimeout(0)</td>
+</tr>
+<tr>
+<td>close callbacks</td>
+<td><code>close</code> 事件</td>
+<td>连接/句柄关闭的清理（socket.on(&#39;close&#39;)）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>microtask（Promise.then / queueMicrotask）</strong>：在<strong>每个阶段切换之间、每个回调之后</strong>清空。<code>process.nextTick</code> <strong>优先级高于 microtask</strong>：当前 JS 操作结束后先清空整个 nextTick 队列，再清空 microtask，然后事件循环继续。滥用 nextTick 会&quot;饿死&quot;事件循环（递归 nextTick 卡在当前阶段）。</li>
+</ul>
+<p><strong>追问 1：<code>setTimeout(fn, 0)</code> 和 <code>setImmediate(fn)</code> 谁先？poll 阶段到底做什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>顶层同步代码中顺序不确定</strong>——取决于进入循环时 timers 阶段是否已过及 poll 耗时，两种结果都可能出现；但在 <strong>I/O 回调内部 setImmediate 一定先于 setTimeout(0)</strong>（I/O 在 poll 执行，紧接 check 跑 setImmediate，setTimeout 要等下一轮 timers）。poll 是&quot;心脏&quot;：绝大多数异步 I/O 回调在此触发，Node 的高并发本质就是 poll 阶段&quot;高效等待 + 就绪即执行&quot;，无需为每连接开线程。</p>
+</blockquote>
+<p><strong>追问 2：为什么定时器不准时？一个耗时 5 秒的同步计算会怎样？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> setTimeout 延迟是&quot;<strong>至少</strong> N 毫秒&quot;而非&quot;恰好&quot;——poll 阶段执行耗时回调或队列很长会推迟 timers。5 秒同步计算会占满 JS 主线程，事件循环无法进入任何阶段，所有回调积压、HTTP 服务&quot;假死&quot;。解决：拆成异步分片、用 <code>setImmediate</code>/<code>queueMicrotask</code> 让出主线程，或移到 worker_threads / 子进程 / 多进程。</p>
+</blockquote>
+<hr>
+<h3 id="q4-commonjs-与-esm-的模块机制有哪些关键差异-require-的解析与缓存是怎样的">Q4. CommonJS 与 ESM 的模块机制有哪些关键差异？require 的解析与缓存是怎样的？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>CommonJS (<code>require</code>)</th>
+<th>ESM (<code>import</code>)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>加载时机</td>
+<td>运行时<strong>同步</strong>加载</td>
+<td>编译时<strong>静态</strong>解析、异步加载</td>
+</tr>
+<tr>
+<td>导出本质</td>
+<td><code>module.exports</code> 值的<strong>拷贝/快照</strong></td>
+<td><strong>live binding</strong>（只读实时引用）</td>
+</tr>
+<tr>
+<td>严格模式</td>
+<td>非默认</td>
+<td>默认严格模式，顶层 <code>this</code> 为 <code>undefined</code></td>
+</tr>
+<tr>
+<td>提升</td>
+<td>无</td>
+<td><code>import</code> 有提升</td>
+</tr>
+<tr>
+<td>路径变量</td>
+<td>有 <code>__dirname</code> / <code>__filename</code></td>
+<td>无，用 <code>import.meta.url</code> + <code>fileURLToPath</code></td>
+</tr>
+<tr>
+<td>区分方式</td>
+<td><code>.cjs</code> / 默认</td>
+<td><code>.mjs</code> 或 package.json <code>&quot;type&quot;: &quot;module&quot;</code></td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>require 缓存</strong>：首次加载后存入 <code>Module._cache</code>，后续 <code>require</code> 同一路径<strong>直接返回缓存的 exports</strong>（同一实例）——模块是<strong>单例</strong>，适合放共享状态/配置。</li>
+<li><strong>require 解析流程</strong>：① 核心模块（fs/http）优先 → ② 相对/绝对路径（依次试 <code>.js</code> <code>.json</code> <code>.node</code>，目录找 <code>package.json</code> 的 <code>main</code> 或 <code>index.js</code>）→ ③ 逐级向上找 <code>node_modules</code> → ④ 命中缓存。</li>
+<li><strong>循环依赖</strong>：require 返回<strong>模块&quot;当前已执行到&quot;的 exports 快照</strong>。A require B、B 又 require A 时，B 可能拿到未执行完的不完整导出（undefined）。避免：把相互引用<strong>延迟到函数体内 require</strong>，或重构消除环。</li>
+</ul>
+<p><strong>追问 1：<code>require</code> 和 <code>import</code> 如何互操作？能在 CommonJS 里 require 一个 ESM 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ESM 中可 <code>import</code> CommonJS（默认导出指向 <code>module.exports</code>，命名导入靠静态推断、有限制）。反过来 CommonJS <strong>同步 <code>require</code> ESM 受限</strong>：较新 Node 提供了 <code>require(esm)</code> 支持（部分场景/曾为实验性），历史上需动态 <code>import()</code>（返回 Promise）。细节随版本演进，<strong>以所用 Node 版本官方文档为准</strong>；答出&quot;ESM 异步、CommonJS 同步，模型不同、互操作有限制&quot;即达标。</p>
+</blockquote>
+<p><strong>追问 2：ESM 里怎么拿到 <code>__dirname</code>？<code>import.meta</code> 还有什么用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用 <code>import { fileURLToPath } from &#39;node:url&#39;</code> 与 <code>path.dirname(fileURLToPath(import.meta.url))</code> 得到目录。<code>import.meta</code> 是 ESM 模块元数据对象，提供 <code>import.meta.url</code>（当前模块 file URL）、<code>import.meta.resolve()</code>，取代 CommonJS 的 <code>__filename</code> / <code>__dirname</code> / <code>require.resolve</code>。</p>
+</blockquote>
+<hr>
+<h3 id="q5-stream-有哪几种-什么是背压-为什么流式处理大文件省内存">Q5. Stream 有哪几种？什么是背压？为什么流式处理大文件省内存？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Buffer</strong>：处理二进制数据的定长原始内存块（基于 <code>ArrayBuffer</code>），支持 <code>utf8</code>/<code>latin1</code>/<code>base64</code>/<code>hex</code> 等编码，<code>Buffer.from()</code> / <code>Buffer.alloc()</code> 创建，是 Stream 传输的数据单元。</li>
+<li><strong>四种流</strong>：<strong>Readable</strong>（可读，<code>fs.createReadStream</code>）、<strong>Writable</strong>（可写，<code>fs.createWriteStream</code>）、<strong>Duplex</strong>（双工，<code>net.Socket</code>，读写独立）、<strong>Transform</strong>（转换，Duplex 特例，读写间加工，如 <code>zlib.createGzip</code>）。</li>
+</ul>
+<pre><code class="language-js">const fs = require(&#39;node:fs&#39;), zlib = require(&#39;node:zlib&#39;);
+// 读 → gzip 压缩 → 写，全程分块、自动处理背压
+fs.createReadStream(&#39;in.log&#39;).pipe(zlib.createGzip())
+  .pipe(fs.createWriteStream(&#39;out.log.gz&#39;))
+  .on(&#39;finish&#39;, () =&gt; console.log(&#39;done&#39;));
+</code></pre>
+<ul>
+<li><strong>背压（backpressure）</strong>：Writable 处理不过来、内部缓冲堆积时 <code>write()</code> 返回 <code>false</code>（&quot;别再灌了&quot;）；<code>pipe()</code> 据此<strong>暂停 Readable，等 Writable 触发 <code>drain</code> 再恢复</strong>，形成流量控制避免内存撑爆。手写流须监听 <code>drain</code> 并在 <code>write()</code> 返回 false 时暂停。</li>
+<li><strong>为什么省内存</strong>：<code>fs.readFile</code> <strong>一次性把整个文件读进内存</strong>（O(文件大小)）；Stream 按 chunk（默认 64KB）逐块处理，任意时刻内存里只有少量 chunk（O(chunk)），能处理 GB 级文件。</li>
+</ul>
+<p><strong>追问 1：手写&quot;写速度慢&quot;的消费者，怎么正确处理背压？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 核心是 <code>write()</code> 返回 false → 停写 → <code>once(&#39;drain&#39;, next)</code> → 恢复：</p>
+</blockquote>
+<pre><code class="language-js">function writeChunks(writable, chunks) {
+  let i = 0;
+  (function next() {
+    while (i &lt; chunks.length &amp;&amp; writable.write(chunks[i++]));
+    if (i &gt;= chunks.length) return writable.end();
+    writable.once(&#39;drain&#39;, next);  // 缓冲区满：暂停，等 drain 再继续
+  })();
+}
+</code></pre>
+<p>用 <code>pipe()</code> 则这些都已自动处理。</p>
+<p><strong>追问 2：Stream 的 <code>end</code> / <code>finish</code> / <code>close</code> 事件有什么区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>end</code> 是 <strong>Readable</strong> 侧事件（数据读完）；<code>finish</code> 是 <strong>Writable</strong> 侧事件（<code>end()</code> 后数据全刷到底层）；<code>close</code> 表示底层资源（文件描述符）已关闭。写&quot;管道完成&quot;逻辑通常监听最后一个 Writable 的 <code>finish</code>（或 <code>close</code>）。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（题眼，定级主战场）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清异步上下文传播、SSR 同构水合、中间件模型，直接决定 L3 还是 L4/L5。定级主要看这里。</p>
+</blockquote>
+<h3 id="q6-asynclocalstorage-是什么-和-java-的-threadlocal-scopedvalue-有什么思想联系">Q6. AsyncLocalStorage 是什么？和 Java 的 ThreadLocal / ScopedValue 有什么思想联系？</h3>
+<p><strong>标准答案：</strong> （考察异步上下文传播的通识抽象能力）</p>
+<ul>
+<li><strong>问题背景</strong>：异步模型里一个请求的调用链被 <code>await</code>、Promise、回调切成碎片，如何把 traceId、用户身份、租户这类<strong>请求级上下文</strong>贯穿整条链？全局变量会串请求，层层传参太侵入。</li>
+<li><strong>AsyncLocalStorage</strong>：Node 在 <code>async_hooks</code> 之上的高层封装。<code>als.run(store, callback)</code> 在一段异步流里设定上下文，此后这条链任意深处 <code>als.getStore()</code> 都能取到，<strong>跨 await / Promise / 回调自动传播</strong>且请求间隔离。</li>
+</ul>
+<pre><code class="language-js">const { AsyncLocalStorage } = require(&#39;node:async_hooks&#39;);
+const als = new AsyncLocalStorage();
+app.use((req, res, next) =&gt; als.run({ traceId: req.headers[&#39;x-trace-id&#39;] }, next));
+function log(msg) { console.log(als.getStore().traceId, msg); } // 任意深处读取
+</code></pre>
+<ul>
+<li><strong>与 Java 的联系（抽象主线：上下文传播）</strong>：<ul>
+<li><strong>ThreadLocal</strong> 绑定&quot;线程&quot;，虚拟线程/协程/异步下执行会在不同线程切换，语义失效或需 TTL 增强。</li>
+<li><strong>ScopedValue（JDK 25 转正）</strong> 是 Java 现代方案——<strong>结构化、不可变、作用域内自动清理</strong>，由 <code>where(...).call()</code> 界定生命周期，天然适配虚拟线程。</li>
+<li><strong>AsyncLocalStorage</strong> 把上下文绑到<strong>异步执行链（AsyncResource / 执行上下文 id）</strong> 而非线程，思想与 ScopedValue 一致：<strong>上下文随执行流走、作用域结束自动失效</strong>，都比 ThreadLocal 更适合高并发异步场景。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问 1：为什么不能用全局/模块级变量存 traceId？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Node 单线程高并发，多请求交错执行，全局变量被所有请求共享、互相覆盖——A 的 traceId 可能被 B 改掉。必须让上下文<strong>跟异步执行流隔离</strong>，这正是 AsyncLocalStorage 的价值。</p>
+</blockquote>
+<p><strong>追问 2：<code>unhandledRejection</code> 和 <code>uncaughtException</code> 有何区别？生产怎么处理？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>unhandledRejection</code> 是 Promise reject 但无 <code>.catch</code>（较新 Node 默认会 throw 致进程退出）；<code>uncaughtException</code> 是同步异常一路未捕获。生产应<strong>显式监听两者</strong>：记录日志、上报监控、优雅关闭后退出让进程管理器重启，而不是吞掉继续运行（此时状态可能不一致）。根本手段仍是 Promise 链加 <code>.catch</code>、<code>async/await</code> + try/catch。</p>
+</blockquote>
+<hr>
+<h3 id="q7-ssr-的同构原理是什么-hydrate-水合-做了什么-什么是-hydration-mismatch">Q7. SSR 的同构原理是什么？hydrate（水合）做了什么？什么是 hydration mismatch？</h3>
+<p><strong>标准答案：</strong> （SSR 题眼，L3/L4 分水岭）</p>
+<p><strong>SSR + 同构完整流程：</strong></p>
+<pre><code class="language-text">① 浏览器发请求 → ② SSR 服务：路由匹配 → 服务端取数 → 同一份组件代码渲染出 HTML
+③ HTML + 序列化初始数据（__INITIAL_STATE__ / __NEXT_DATA__）返回
+④ 浏览器看到完整内容（首屏直出、SEO），但尚不可交互
+⑤ 水合：客户端在已有 DOM 上&quot;激活&quot;——绑定事件、建立组件树映射 → ⑥ 可交互（TTI）
+</code></pre>
+<ul>
+<li><strong>同构（Isomorphic / Universal）</strong>：<strong>同一份组件代码既能服务端渲染出 HTML，又能浏览器端运行接管交互</strong>；代码不能依赖纯浏览器 API（服务端会崩）或纯 Node API（客户端会崩）。</li>
+<li><strong>hydrate 水合</strong>：<strong>不是重新渲染整棵 DOM</strong>，而是&quot;认领&quot;服务端已生成的 DOM，附加事件监听、建立组件树与 fiber/vnode 映射，并复用序列化数据作初始 state，避免重复取数。</li>
+<li><strong>数据获取与状态同步</strong>：服务端取数后<strong>序列化内嵌进 HTML</strong>，客户端 hydrate 读同一份数据作初始 state（dehydration → rehydration），保证两端首屏一致、不二次请求。</li>
+<li><strong>hydration mismatch</strong>：服务端 HTML 与客户端首次渲染结果<strong>结构/内容不一致</strong>。诱因：① 用 <code>Date.now()</code>/<code>Math.random()</code> 等非确定性值；② 渲染期访问 <code>window</code>/<code>document</code>/<code>localStorage</code>（服务端不存在）；③ 两端初始数据不一致。后果：React/Vue 报警告、水合失败、可能回退客户端重渲染（丢收益、页面闪烁）。<strong>规避</strong>：保证首屏渲染<strong>确定性</strong>，浏览器 API 放 <code>useEffect</code>/<code>onMounted</code>，保持两端数据一致。</li>
+</ul>
+<p><strong>追问 1：Node 中间层 / BFF 在 SSR 架构里为什么有价值？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>聚合裁剪</strong>：多个微服务接口聚合成页面所需一份数据，减少客户端请求、避免暴露内部接口；② <strong>鉴权会话</strong>：统一处理登录态、Cookie、权限；③ <strong>同构渲染</strong>：同一层跑 SSR 直出首屏；④ <strong>前后端解耦</strong>：后端改接口时在 BFF 适配。是&quot;前端靠近业务&quot;的落地形态。</p>
+</blockquote>
+<p><strong>追问 2：SSR 的主要代价是什么？什么时候退回 CSR？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 代价：① <strong>服务器压力</strong>——每请求都渲染吃 CPU/内存，需缓存、限流、扩容；② <strong>复杂度</strong>——同构、水合、数据同步、mismatch 排查、部署运维更重；③ <strong>缓存策略复杂</strong>（页面级/接口级/CDN）。当页面无 SEO、强交互、流量极大而内容可静态化时，退回 CSR 或改 SSG/ISR 更划算。</p>
+</blockquote>
+<hr>
+<h3 id="q8-express-和-koa-的中间件模型有什么区别-nestjs-的设计理念是什么">Q8. Express 和 Koa 的中间件模型有什么区别？NestJS 的设计理念是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Express</strong>：中间件 <code>(req, res, next)</code>，<strong>线性顺序执行</strong>，<code>next()</code> 交控制权（不调用则挂起）；错误中间件是 <code>(err, req, res, next)</code> 四参数。简单直观，但异步靠回调、异常处理分散。</li>
+<li><strong>Koa</strong>：中间件 <code>async (ctx, next)</code>，<strong>洋葱模型</strong>（koa-compose）：<code>await next()</code> 前是请求阶段、后是响应阶段，形成&quot;进→出&quot;同心圆；天然 async/await，错误可用外层 try/catch 统一捕获，<code>ctx</code> 封装 req/res。</li>
+</ul>
+<pre><code class="language-js">// Koa 洋葱模型：输出 1 → 2 → 2-after → 1-after
+app.use(async (ctx, next) =&gt; { console.log(1); await next(); console.log(&#39;1-after&#39;); });
+app.use(async (ctx, next) =&gt; { console.log(2); await next(); console.log(&#39;2-after&#39;); });
+</code></pre>
+<ul>
+<li><strong>NestJS</strong>：基于 <strong>TypeScript + 装饰器</strong> 的企业级框架，理念借鉴 Angular——<strong>模块化（Module）、依赖注入（DI）、Controller + Provider 分层</strong>，大量运用 AOP（守卫 Guard、拦截器 Interceptor、管道 Pipe）。<strong>底层可插拔</strong>（默认 Express，可切 Fastify）。适合大型团队、需强结构与可测试性的项目。</li>
+</ul>
+<p><strong>追问 1：洋葱模型相比 Express 线性模型的核心优势？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <code>await next()</code> 前后都能写逻辑，天然实现&quot;请求进入 + 响应后处理&quot;（耗时统计、统一响应包装、错误捕获）；② 基于 async/await，异步流程更清晰；③ 外层 try/catch 能捕获下游抛错，统一错误处理更优雅。</p>
+</blockquote>
+<p><strong>追问 2：NestJS 的依赖注入解决了什么问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> DI 把组件创建与依赖交给框架容器管理，而非类内部 <code>new</code>。好处：① <strong>解耦</strong>，依赖可替换（测试注入 mock）；② <strong>可测试性</strong>；③ 配合模块/装饰器实现清晰边界与生命周期（provider 单例）。这是它区别于 Express/Koa &quot;轻量自由&quot;的&quot;重约定&quot;路线。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<blockquote>
+<p>案例驱动，识别&quot;背题型&quot;候选人——背八股的人能答原理，但答不好这里的落地与排障细节。</p>
+</blockquote>
+<h3 id="q9-生产如何优雅关闭-cluster-pm2-是怎么回事-线上-cpu-打满-内存上涨-变慢怎么排查">Q9. 生产如何优雅关闭？cluster / PM2 是怎么回事？线上 CPU 打满 / 内存上涨 / 变慢怎么排查？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>优雅关闭（Graceful Shutdown）</strong>：收到 <code>SIGTERM</code>（K8s 滚动更新/停机）不能直接 <code>process.exit</code>，否则在途请求、未写完数据丢失。步骤：① 停止接收新连接（<code>server.close()</code> + 连接跟踪）；② 等在途请求完成（宽限期）；③ 关闭数据库连接池、消息队列、清定时器；④ 设<strong>超时兜底</strong>后退出。</li>
+<li><strong>cluster</strong>：Node 内置模块，<strong>master fork 多个 worker 共享同一端口</strong>（默认 round-robin 分发），利用多核（弥补单进程 JS 只能跑一核），worker 崩了 master 可拉起。</li>
+<li><strong>PM2</strong>：生产进程管理器——<strong>守护/自动重启、cluster 模式负载均衡、日志集中、监控、<code>reload</code> 零停机重启</strong>。</li>
+<li><strong>CPU 打满</strong>：<code>node --cpu-prof</code> 或 <code>--prof</code>（<code>--prof-process</code> 解析）生成 profile，导入 Chrome DevTools / 火焰图看<strong>热点函数</strong>；常见根因是同步 CPU 密集代码、正则灾难性回溯、死循环、大对象 JSON 序列化。</li>
+<li><strong>内存持续上涨（疑似泄漏）</strong>：<code>v8.writeHeapSnapshot()</code> 或 <code>--heapsnapshot-signal=SIGUSR2</code> 在两个时间点各抓一份堆快照，DevTools Memory 做 <strong>comparison（对比 delta）</strong>，沿 <strong>retainer / dominator tree（支配树）</strong> 找引用源。常见泄漏：全局/闭包持有、监听器未移除、缓存无限增长、定时器未清、大 Buffer 未释放。关注 RSS vs heap：RSS 涨而 heap 稳可能是<strong>堆外内存</strong>。</li>
+<li><strong>变慢但 CPU 不高</strong>：多半在<strong>等 I/O</strong>——查下游接口、慢查询、连接池耗尽；用 APM/链路追踪（traceId 贯穿，正是 AsyncLocalStorage 的用武之地）定位瓶颈。</li>
+</ul>
+<p><strong>追问 1：SSR 服务相比普通 API，内存泄漏更容易出现在哪？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 组件/模块级缓存无上限堆积（按 URL 缓存渲染结果不设 LRU 上限）；② 请求创建的对象被全局/闭包意外持有；③ 渲染中事件监听、观察者未清理；④ 序列化大 HTML 的临时 Buffer 未及时回收。SSR 每请求都渲染，泄漏会被流量快速放大。</p>
+</blockquote>
+<p><strong>追问 2：怎么防止单个慢请求拖垮整个 Node 服务？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 外部调用设<strong>超时 + 熔断</strong>；② 用 <strong>AbortController</strong> 在客户端断开时取消下游请求；③ CPU 密集任务丢到 worker_threads / 独立服务；④ 限流 + 连接池上限做背压；⑤ 监控事件循环延迟（<code>perf_hooks.monitorEventLoopDelay</code>），飙升即告警。</p>
+</blockquote>
+<p><strong>追问 3：worker_threads 和 cluster 有什么区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>cluster</code> 是<strong>进程级</strong>，多个独立进程各跑一份事件循环、共享端口，用于横向扩展整个服务；<code>worker_threads</code> 是<strong>线程级</strong>，同进程内多线程可共享内存（SharedArrayBuffer），用于把<strong>单个 CPU 密集任务</strong>分拆并行。二者解决不同层次问题。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-rsc-edge-ssr-原生-ts">Part 5：2026 新趋势：RSC / Edge SSR / 原生 TS</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野与学习敏锐度。细节以官方文档为准，避免编造 API/版本号。</p>
+</blockquote>
+<h3 id="q10-谈谈-react-server-components-app-router-edge-ssr-和-node-原生-typescript-的演进">Q10. 谈谈 React Server Components、App Router、Edge SSR 和 Node 原生 TypeScript 的演进。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>RSC（React Server Components）与 SSR 的关系</strong>：RSC 是 React 的<strong>组件级服务端范式</strong>——Server Component 在服务端执行、<strong>代码不进入客户端 bundle（零客户端 JS）</strong>，结果可流式传输；与 SSR <strong>互补而非替代</strong>：SSR 解决&quot;输出 HTML 首屏&quot;，RSC 解决&quot;哪些组件只在服务端跑、哪些进 bundle&quot;。用 <code>&#39;use client&#39;</code> 标记交互组件。</li>
+<li><strong>Next.js App Router / Nuxt 4</strong>：App Router 以 <strong>RSC 为默认</strong>，配合 <code>app/</code> 目录、layout、流式渲染 + Suspense、Server Actions；Nuxt 4（Vue 生态）强化 <code>app/</code> 目录、类型安全与数据获取层。共同方向是&quot;框架默认服务端优先、按组件切分运行环境&quot;。</li>
+<li><strong>Edge SSR</strong>：把 SSR 从中心服务器搬到 <strong>CDN 边缘节点</strong>（Edge Runtime / Workers），靠近用户降低 TTFB；代价是运行时受限——Web 标准 API + V8 isolate，<strong>不能用 Node 全部内置模块、不支持长连接/重计算</strong>，适合轻量、延迟敏感页面。</li>
+<li><strong>Node 新 LTS</strong>：遵循&quot;偶数版本每年 10 月进 LTS&quot;；近年活跃 LTS 大致是 <strong>22.x 与 24.x 系列</strong>（具体版本、代号、支持状态以 nodejs.org 官方发布为准）。能说出&quot;偶数版本进 LTS、关注 Active LTS&quot;即可，不必背死版本号。</li>
+<li><strong>Node 原生 TypeScript（类型剥离 type stripping）</strong>：Node 从 <strong>22.6 实验性引入</strong>TS 支持，<strong>22.18.0（2025-07）已默认开启</strong>，并在 <strong>v25.2.0 走向稳定</strong>——不再是实验特性，可直接 <code>node file.ts</code> 运行。核心是<strong>类型剥离（只擦除类型注解、不做类型检查）</strong>。限制：<strong>不等于 tsc 编译</strong>——不做类型检查，<code>enum</code>、<code>namespace</code>、参数属性等有运行时语义的语法不受支持（需用 <code>--erasableSyntaxOnly</code> 规避或改写为 <code>as const</code> 对象）。答&quot;仍是实验性、尚未默认&quot;是过时说法。生产构建仍需 tsc 做完整类型检查。</li>
+</ul>
+<p><strong>追问 1：RSC 会不会取代 SSR？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不会，二者解决不同问题且常一起用。RSC 减少客户端 JS、让组件在服务端流式产出；SSR 保证首屏完整 HTML 与 SEO。生产框架（如 App Router）往往是 <strong>RSC + SSR + 流式渲染 + 水合</strong> 的组合拳，而非二选一。</p>
+</blockquote>
+<p><strong>追问 2：Edge SSR 的运行时限制会带来什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 常见是&quot;本地 Node 跑得好，部署 Edge 就报错&quot;——因为用了 <code>fs</code>、长连接、Node 特有 API 或大型原生模块，而 Edge 只有 Web 标准 API。迁移要核查依赖的运行时兼容性，把重逻辑留在 Node 服务或后端 API。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-node-ssr-定级-如何定级">Part 6：能否用 Node+SSR 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，Node + SSR 是全栈岗位区分度很高的探针</strong>——天然分层：会调 API → 懂运行时结构 → 懂事件循环/模块/Stream 机理 → 能讲清同构水合与异步上下文 → 有生产排障与架构选型经验。但它横跨&quot;运行时 + 框架 + 前端渲染&quot;，<strong>对纯前端或纯后端候选人可能问不动</strong>，要结合岗位：招前端转全栈重点问 SSR 与工程化，招后端转全栈重点问事件循环与服务端工程，强问不熟悉的一侧只会考察背诵。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会用 Express/Koa 起服务、知道 CSR/SSR 之分；说不清事件循环阶段与水合</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>知道 V8+libuv、事件循环 6 阶段、require 缓存、Stream/背压概念</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清 microtask/nextTick 顺序、背压处理、SSR 同构水合与 mismatch、洋葱模型</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有 AsyncLocalStorage 上下文传播实战、优雅关闭/多进程、线上 CPU/内存排障经验</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>理解 RSC/Edge SSR/原生 TS 的定位与取舍，能把 SSR 渲染策略放入整体架构选型</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;V8+libuv + 事件循环 + 同构水合&quot;→ 至少 L2；只知道&quot;Node 能起服务、SSR 是服务端渲染&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：</p>
+<ul>
+<li>为什么 I/O 密集适合 Node、CPU 密集不适合？（主线程被占 vs 异步 I/O）</li>
+<li>为什么 I/O 回调里 setImmediate 先于 setTimeout(0)？（阶段顺序）</li>
+<li>为什么水合会 mismatch、如何规避？（确定性 + 浏览器 API 时机）</li>
+<li>为什么上下文要用 AsyncLocalStorage 而非全局？（单线程并发隔离）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出具体 SSR 上线事故或 Node 排障细节（&quot;堆快照对比定位到缓存无限增长&quot;、&quot;mismatch 是渲染期用了 Date.now&quot;、&quot;SIGTERM 未处理导致滚动更新 5xx&quot;）。能讲细节 &gt; 教科书答案。</li>
+<li><strong>抽象能力</strong>：能否跨主题归纳——Node 上下文与 Java 体系统一为&quot;<strong>上下文传播</strong>&quot;（AsyncLocalStorage ≈ ScopedValue &gt; ThreadLocal）、Stream/pipe/背压统一为&quot;<strong>流量整形</strong>&quot;、CSR/SSR/SSG/ISR 统一为&quot;<strong>渲染时机与成本的取舍光谱</strong>&quot;。</li>
+<li><strong>权衡能力</strong>：能否说清&quot;什么场景不该用 SSR / 不该用 Node&quot;——只会讲优点、讲不出边界的，通常停在 L2。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到源码级</strong>——libuv 源码、V8 微任务实现很深，很多优秀全栈工程师没背过但理解设计。区分&quot;理解机制&quot;和&quot;背过源码&quot;，前者更有价值。</li>
+<li><strong>把&quot;SSR 排障 + 上下文传播实战&quot;作为 L4 分水岭</strong>：能讲清水合 mismatch 的真实排查、用 AsyncLocalStorage 落地全链路 trace 的人，一定是真用过。</li>
+<li><strong>结合岗位</strong>：业务全栈问到 Part 3 足够；基础架构/前端基建团队才需要 Part 4 排障与 Part 5 演进视野。</li>
+<li><strong>2026 新趋势只作加分</strong>：RSC/Edge SSR/原生 TS 细节以官方文档为准，抓住&quot;互补关系与取舍&quot;比背版本号更重要。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Node 是什么？→（V8 + libuv，事件驱动非阻塞 I/O，I/O 密集而非 CPU 密集，单线程指 JS 主线程）</li>
+<li>CSR/SSR/SSG/ISR 区别？→（渲染时机、首屏/SEO、服务器成本三角取舍）</li>
+<li>事件循环 6 阶段？→（timers/pending/idle-prepare/poll/check/close，poll 是核心）</li>
+<li>microtask / nextTick / setTimeout / setImmediate 顺序？→（nextTick &gt; microtask；阶段间清空；I/O 内 setImmediate 先）</li>
+<li>require 缓存与解析？ESM 差异？→（同步+缓存+单例；live binding；__dirname vs import.meta）</li>
+<li>Stream 与背压？→（四种流；write 返回 false + drain；分块省内存）</li>
+<li>AsyncLocalStorage 与上下文传播？→（跨异步链；≈ScopedValue&gt;ThreadLocal；防全局串请求）</li>
+<li>SSR 同构与水合？mismatch？→（同份代码两端跑；hydrate 复用 DOM；确定性+useEffect）</li>
+<li>Node 中间层/BFF 价值？SSR 代价？→（聚合/鉴权/直出；服务器压力+复杂度）</li>
+<li>中间件模型？→（Express 线性 next；Koa 洋葱 await next；NestJS 模块化+DI）</li>
+<li>优雅关闭/多进程/排障？→（SIGTERM 收尾；cluster 多核；CPU profile+堆快照对比）</li>
+<li>2026 新趋势？→（RSC 与 SSR 互补；App Router/Nuxt 4；Edge SSR 受限；原生 TS 类型剥离）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–11 问 + 有实战排障细节 → L4</li>
+<li>答到第 12 问 + 体系化选型权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Node 是多线程并行执行 JS&quot;、&quot;setTimeout(0) 一定先于 setImmediate&quot;、&quot;水合就是客户端重新渲染整棵 DOM&quot;、&quot;Stream 一次把整个文件读入内存&quot;、&quot;require 每次都重新加载模块&quot;、&quot;SSR 一定比 CSR 快&quot; → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 Node.js 官方文档（事件循环指南 / Stream / modules / async_hooks / cluster / 类型剥离说明）、libuv 设计文档、React RSC 与 Next.js App Router / Nuxt 官方文档、V8 堆快照与 Chrome DevTools 文档，以及 2026 年全栈面试趋势资料。涉及版本号与 API 细节以官方发布为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

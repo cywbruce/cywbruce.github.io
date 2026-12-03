@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>JVM 调优案例集面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套<strong>线上问题驱动</strong>的递进问题，把候选人真实的&quot;排查与调优决策能力&quot;问出来——不是考 GC 原理背诵，而是考&quot;线上报警了，你到底怎么做&quot;。
+核心原则：<strong>每一道调优题最终都落到&quot;现象 → 观测数据 → 定位根因 → 干预手段 → 验证闭环&quot;这条主线</strong>。只会背 <code>-XX</code> 参数却讲不出排查路径与验证方法的人，基本停留在配置记忆层。
+配套：本题库与《Java JVM 与 GC 面试题库》（讲内存区域/对象布局/收集器原理）、AQS / ThreadLocal / ThreadPoolExecutor 共同构成&quot;Java 内功面试定级体系&quot;。<strong>本套聚焦&quot;怎么诊断、怎么调、调完怎么验证&quot;</strong>，原理只作背景一句带过，不与原理题重复。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题（调优方法论）</a></li>
+<li><a href="#part-2">Part 2：底层原理题（与调优决策相关的原理）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（题眼，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（案例驱动）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势</a></li>
+<li><a href="#part-6">Part 6：能否用调优案例定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：线上 JVM 报警（OOM / GC 频繁 / 接口卡顿），你的整体思路是什么？</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>第一是<strong>先定性再动手</strong>：先判断是内存泄漏、分配速率过高、线程问题还是代码 bug，靠监控和日志，不靠猜。</p>
+<p>第二是<strong>优先级</strong>：先改代码和架构（修泄漏、降分配速率、改缓存策略），再调 JVM 参数，最后才考虑扩容——调参是最后手段，不是第一反应。</p>
+<p>第三是<strong>可观测性先行</strong>：先开 <code>-Xlog:gc*</code>、<code>-XX:+HeapDumpOnOutOfMemoryError</code> 和关键监控，没有数据支撑绝不调参。</p>
+<p>第四是<strong>追根因</strong>：用 <code>jstat</code>/<code>jcmd</code>/<code>jmap</code>/Arthas/MAT 把&quot;现象&quot;一步步追到&quot;哪类对象、哪段代码&quot;。</p>
+<p>第五是<strong>验证闭环</strong>：建立基线、压测对比、一次只改一个变量、确认改善且可回滚，最后沉淀成规范。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 先定性 / 代码优先 / 可观测 / 追根因 / 验证闭环 五个点。能说出&quot;没有数据不调参、一次只改一个变量&quot;的，直接往 Part 1 深挖。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题（调优方法论）</h2>
+<h3 id="q1-jvm-调优的一般流程是什么-什么时候-不该调">Q1. JVM 调优的一般流程是什么？什么时候&quot;不该调&quot;？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>流程</strong>：① 定义目标与基线（吞吐/延迟/容量 SLO，记录 GC 频率、RT、P99）；② 采集数据（GC 日志、监控、profiling）；③ 定位瓶颈（分配速率、泄漏、晋升失败还是锁竞争）；④ 先代码后参数再资源；⑤ 压测验证 + 灰度 + 可回滚。</li>
+<li><strong>不该调</strong>：没有数据凭感觉调；瓶颈不在 JVM（下游慢、SQL 慢、锁竞争，GC 只是表象）；系统正常但&quot;看着 GC 多&quot;、无 SLO 受损；一次改十几个参数无法归因。核心理念：<strong>调优是&quot;用数据消除瓶颈&quot;的工程活动，不是参数玄学</strong>。</li>
+</ul>
+<p><strong>追问 1：为什么说&quot;先代码/架构，再 JVM 参数，最后扩容&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为绝大多数 GC 问题根因是<strong>分配速率过高或对象生命周期错配</strong>——比如循环里造临时对象、缓存无界增长、线程池队列堆积，这些只能靠改代码/架构解决，调 <code>-Xmx</code> 只是延缓 OOM、把 STW 变长。扩容成本最高且掩盖问题。参数只在&quot;代码已合理但收集器行为不适配&quot;时才见效。</p>
+</blockquote>
+<p><strong>追问 2：什么是&quot;确定性问题&quot;和&quot;可观测性&quot;？为什么强调它们？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 确定性指<strong>改一个变量、结果可预期可复现</strong>（配合压测和基线），不能靠线上碰运气；可观测性指<strong>任何结论都有数据支撑</strong>（日志/指标/dump）。没有这两点，调优就是&quot;重启大法 + 调大 Xmx&quot;的迷信行为，出问题也无法复盘和回滚。</p>
+</blockquote>
+<hr>
+<h3 id="q2-调-jvm-前应该先明确哪些指标和数据-如何建立基线">Q2. 调 JVM 前应该先明确哪些指标和数据？如何建立基线？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>关键指标</strong>：吞吐（TPS）、延迟（均值/P99/P999）、GC（频率、单次耗时、STW 总时长）、内存（堆各区、老年代趋势、元空间、直接内存）、资源（CPU、RSS、线程数）。</li>
+<li><strong>基线与采集</strong>：<strong>稳定负载 + 当前配置</strong>下采集覆盖一个业务周期的数据作参照（没有基线就无法验证&quot;调完好像快了&quot;）；手段：<code>-Xlog:gc*</code>、<code>jstat -gcutil</code>、Prometheus/JMX、必要时 JFR/async-profiler。</li>
+</ul>
+<p><strong>追问 1：只盯&quot;GC 次数少&quot;是不是目标错了？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 是。GC 次数少可能是堆开得极大、单次 STW 巨长，或对象根本没被回收（泄漏）。正确目标应绑定<strong>业务 SLO</strong>：如 Full GC 频次、P99 延迟、单位时间 STW 总时长，而非孤立的 GC 次数。</p>
+</blockquote>
+<p><strong>追问 2：为什么强调&quot;一次只改一个变量&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 同时改 <code>-Xmx</code>、收集器、IHOP、线程数，即使变好也无法归因，下次出问题无从复用；变坏更难回滚。单变量 + 压测对比才能建立因果，沉淀为团队规范。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（与调优决策相关的原理）</h2>
+<blockquote>
+<p>原理题在《JVM 与 GC》题库已系统讲过；这里只讲<strong>直接影响调优决策</strong>的部分：日志怎么读、屏障的代价何时显现、非堆区域怎么惹祸。</p>
+</blockquote>
+<h3 id="q3-如何读懂-gc-日志-xlog-gc-和-jstat-的关键字段各是什么含义">Q3. 如何读懂 GC 日志？<code>-Xlog:gc*</code> 和 <code>jstat</code> 的关键字段各是什么含义？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>JDK9+ 统一日志 <code>-Xlog:gc*</code>（生产建议加 <code>time,uptime,level,tags:file=gc.log:time,uptime:filecount=5,filesize=100m</code> 做滚动）。一条 G1 Young GC 日志：<pre><code class="language-text">[12.345s][info][gc] GC(42) Pause Young (Allocation Failure) 512M-&gt;128M(1024M) 18.6ms
+</code></pre>
+关键看：GC 编号(42)、类型(Pause Young/G1 Evacuation Pause)、触发原因(Allocation Failure)、回收前-&gt;回收后(堆占用)-&gt;堆容量、耗时(18.6ms)。<code>Pause ...</code> 表示 STW。</li>
+<li><code>jstat -gcutil &lt;pid&gt; 1000</code> 每秒输出：<code>E</code>(Eden 使用率)、<code>O</code>(老年代使用率)、<code>M</code>(元空间)、<code>YGC/YGCT</code>(Young GC 次数/总耗时)、<code>FGC/FGCT</code>(Full GC 次数/总耗时)、<code>GCT</code>(GC 总耗时)。</li>
+<li><strong>诊断读法</strong>：O 持续攀升 + FGC 增加 → 泄漏或晋升失败；YGCT 占比高、YG 极频繁 → 分配速率过高；单次 FGCT 很长 → 堆过大或 Full GC 未并发。</li>
+</ul>
+<p><strong>追问 1：日志里 <code>Allocation Failure</code> 和 <code>System.gc()</code> 触发有何区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>Allocation Failure</code> 是分配空间不足的被动触发（正常）；<code>System.gc()</code> / <code>G1 Evacuation Pause (System.gc())</code> 是代码显式调用（如某些框架、Netty 的 <code>System.gc()</code>、RMI），属于<strong>可消除的Full GC诱因</strong>，可用 <code>-XX:+DisableExplicitGC</code> 或 <code>-XX:+ExplicitGCInvokesConcurrent</code> 处理，但要确认依赖它的堆外回收逻辑（DirectBuffer 依赖 System.gc 兜底）。</p>
+</blockquote>
+<p><strong>追问 2：只看 <code>jstat</code> 够吗？什么时候必须看完整 GC 日志或 GCeasy？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不够。<code>jstat</code> 是聚合采样，看不到单次 STW 分布、触发原因、各阶段耗时、晋升量/失败、Humongous 分配。定位&quot;长尾 STW&quot;&quot;偶发 Full GC&quot;必须看详细日志，或用 <strong>GCeasy / GCViewer</strong> 导入日志生成停顿分布、吞吐、晋升曲线，快速发现异常模式。</p>
+</blockquote>
+<hr>
+<h3 id="q4-三色标记与读-写屏障对调优的实战含义是什么">Q4. 三色标记与读/写屏障对<strong>调优</strong>的实战含义是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>原理（背景）：并发标记用三色抽象，漏标靠屏障解决——CMS 增量更新（写后屏障）、G1 SATB（写前屏障）+ RSet（写后屏障）、ZGC 染色指针 + 读屏障。</li>
+<li><strong>对调优的实战含义</strong>：<ul>
+<li><strong>G1 的写屏障成本</strong>：每次跨 Region 写引用都要维护 RSet，写密集、跨 Region 引用多的应用，RSet 内存（可达堆 5%~20%）与写屏障开销显著，是小堆/写密集场景 G1 未必优的原因。</li>
+<li><strong>SATB 的代价</strong>：并发标记期间记录被覆盖的旧引用，高引用变更率会抬高并发标记负担，可能引发并发失败 → to-space exhausted → Full GC。</li>
+<li><strong>ZGC 的读屏障成本</strong>：每次从堆读引用都多一道检查，读密集负载有 CPU 开销；换来的是并发整理、亚毫秒停顿。所以&quot;读多还是写多、堆多大、尾延迟多敏感&quot;决定选 G1 还是 ZGC。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问 1：为什么 G1 会出现 <code>to-space exhausted</code> / 并发失败，调什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 并发标记结束到 Mixed GC 之间，存活对象复制需要空闲 Region 作 to-space；若回收赶不上分配（残留垃圾多、晋升快），空闲 Region 耗尽即 <code>to-space exhausted</code>，退化为 STW Full GC。应对：降低 IHOP 让并发周期早启动、增大堆或 <code>-XX:G1ReservePercent</code>、降低分配速率、增大并发线程 <code>-XX:ConcGCThreads</code>。</p>
+</blockquote>
+<p><strong>追问 2：ZGC 也有&quot;分配停顿&quot;吗？怎么表现？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 有。ZGC 并发回收期间若分配过快、可回收内存不足，会触发 <strong>Allocation Stall</strong>（分配线程阻塞等待 GC 完成），表现为线程莫名卡顿但 GC 日志里 STW 极短。解决方向是降分配速率、增大堆/并行度、或在更高分配速率下确认分代 ZGC 是否跟得上。</p>
+</blockquote>
+<hr>
+<h3 id="q5-tlab-plab-元空间-直接内存这些-非堆-隐性区域-怎么引发线上问题">Q5. TLAB/PLAB、元空间、直接内存这些&quot;非堆/隐性区域&quot;怎么引发线上问题？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>TLAB</strong>（Eden 内线程私有分配缓冲，默认开）：小对象无锁分配；TLAB 浪费（线程退出时未用完被丢弃）会抬高实际分配速率。<code>-XX:+PrintTLAB</code> / JFR 可观测。</li>
+<li><strong>PLAB</strong>（G1 晋升时的线程本地缓冲）：PLAB  sizing 不当会造成<strong>晋升浪费</strong>，让老年代占用虚高、过早触发 Mixed/Full GC。</li>
+<li><strong>元空间 / 直接内存</strong>：元空间存类元数据，动态生成类（CGLIB、反射、JSP）、重复部署致 ClassLoader 泄漏 → <code>Metaspace OOM</code>，用 <code>jcmd VM.metaspace</code>/<code>GC.class_histogram</code> 查、设 <code>-XX:MaxMetaspaceSize</code>；直接内存经 Cleaner + 虚引用释放、受 <code>-XX:MaxDirectMemorySize</code> 限制，Netty 引用计数泄漏会 OOM（<code>Direct buffer memory</code>），用 <code>BufferPoolMXBean</code>/NMT 观测。</li>
+</ul>
+<p><strong>追问 1：<code>MaxDirectMemorySize</code> 不设会怎样？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 默认值约等于 <code>-Xmx</code>（或由 <code>Runtime.maxMemory()</code> 推导），堆外与堆共享物理内存预算。容器里若不设，DirectBuffer + 堆 + 元空间 + 线程栈加起来可能超过 cgroup 限额被 OOM-Kill，所以容器化部署应显式设定并计入总预算。</p>
+</blockquote>
+<p><strong>追问 2：为什么堆外内存泄漏&quot;GC 日志看不出异常&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为 DirectBuffer/Unsafe 分配的内存在堆外，堆占用和 GC 行为可能都很正常，但进程 RSS 持续上涨、最终 OOM 或被 Kill。必须靠 NMT、BufferPool MXBean、RSS 监控才能发现——这也说明调优不能只盯 GC 日志。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（题眼，定级主战场）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否把&quot;现象&quot;系统化地定位到&quot;根因类别&quot;并给出取舍，直接决定 L3 还是 L4/L5。</p>
+</blockquote>
+<h3 id="q6-高并发下-young-gc-非常频繁-你的定位路径是什么-增大年轻代-vs-降低分配速率怎么取舍">Q6. 高并发下 Young GC 非常频繁，你的定位路径是什么？增大年轻代 vs 降低分配速率怎么取舍？</h3>
+<p><strong>标准答案：</strong> （能完整讲下来基本是 L3+）</p>
+<ol>
+<li><strong>确认现象 + 算速率</strong>：<code>jstat -gcutil</code> 看 YGC 每秒次数、YGCT 占比，GC 日志看每次分配/回收量与耗时；<code>分配速率 ≈ 每次 Young GC 的 Eden 回收量 × 频率</code>，用量化代替&quot;感觉频繁&quot;。</li>
+<li><strong>找分配热点</strong>：JFR / async-profiler 分配剖析（<code>alloc</code> 事件）或 Arthas 定位哪段代码在疯狂造对象。</li>
+<li><strong>分情况干预</strong>：<ul>
+<li>若是<strong>短命对象、分配速率本质就高</strong>（正常业务量）：增大年轻代 <code>-Xmn</code>/<code>-XX:NewRatio</code>（G1 下靠自适应，勿手动设 Xmn）可<strong>降低频率但单次耗时变长</strong>，总量不变——治标。</li>
+<li>若是<strong>无意义临时对象</strong>（字符串拼接、装箱、重复序列化）：改代码降低分配速率才是治本。</li>
+<li>若是<strong>对象过早晋升</strong>：Survivor 太小/年龄阈值太低，调 SurvivorRatio、MaxTenuringThreshold。</li>
+</ul>
+</li>
+</ol>
+<p><strong>追问 1：为什么&quot;增大年轻代&quot;只是延缓、不解决根本问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Young GC 的根源是分配速率×时间。年轻代变大只是让 Eden 更晚填满，频率下降但每次回收的存活对象和耗时上升，单位时间 STW 总量和吞吐消耗基本不变；若对象本可优化掉，扩容等于用更多内存养垃圾。</p>
+</blockquote>
+<p><strong>追问 2：怎么区分 Young GC 频繁和&quot;分配速率正常但 Eden 设太小&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 看每次 GC 后 Eden 是否被充分使用、存活对象比例。若 Eden 很小、每次只回收少量对象就触发，属于配置问题，增大 Eden/年轻代有效；若 Eden 已较大、每次回收大量垃圾仍很频繁，说明分配速率确实高，要从代码/并发模型入手。</p>
+</blockquote>
+<hr>
+<h3 id="q7-full-gc-频繁的根因如何系统分类和定位">Q7. Full GC 频繁的根因如何系统分类和定位？</h3>
+<p><strong>标准答案：</strong> 按&quot;谁触发了 Full GC&quot;分桶排查：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>根因类别</th>
+<th>典型信号</th>
+<th>定位手段</th>
+<th>干预</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>内存泄漏</td>
+<td>O 持续攀升不回落，FGC 后仍高</td>
+<td>dump 堆看支配树/GC Roots 链</td>
+<td>修代码泄漏</td>
+</tr>
+<tr>
+<td>晋升失败/过早晋升</td>
+<td>Young GC 后 O 陡增、Promotion failed</td>
+<td>GC 日志晋升量、Survivor 大小</td>
+<td>调新生代/Survivor/阈值</td>
+</tr>
+<tr>
+<td>元空间不足</td>
+<td><code>Metadata GC Threshold</code> 触发</td>
+<td><code>VM.metaspace</code>、类直方图</td>
+<td>查重复部署/动态类、设上限</td>
+</tr>
+<tr>
+<td><code>System.gc()</code></td>
+<td>日志显式标记</td>
+<td>grep 日志/代码</td>
+<td>DisableExplicitGC/改框架</td>
+</tr>
+<tr>
+<td>大对象/Humongous</td>
+<td>G1 Humongous 分配日志</td>
+<td>Region 大小 vs 对象大小</td>
+<td>调 Region/拆大对象</td>
+</tr>
+<tr>
+<td>堆外压力</td>
+<td>堆正常但 RSS 高</td>
+<td>NMT、BufferPool</td>
+<td>修堆外泄漏</td>
+</tr>
+<tr>
+<td>并发失败</td>
+<td><code>concurrent mode failure</code>/to-space exhausted</td>
+<td>完整 GC 日志</td>
+<td>调 IHOP/堆/并发线程</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：看到 Full GC 就调大 <code>-Xmx</code>，为什么可能是错的？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 若是泄漏，调大只是推迟 OOM、拉长单次 STW；若是 <code>System.gc()</code> 或元空间触发，加堆完全无效。必须先按上表定位根因，再决定动作——这正是&quot;先诊断后调参&quot;的体现。</p>
+</blockquote>
+<p><strong>追问 2：如何判断是&quot;缓慢泄漏&quot;还是&quot;突发流量打满&quot;？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 看老年代占用随时间的<strong>趋势</strong>：缓慢泄漏是阶梯式上升、GC 后回落点逐次抬高（锯齿基线漂移）；突发打满是尖峰、流量回落后能回落。前者要 dump heap 找泄漏，后者要做容量/限流/削峰。</p>
+</blockquote>
+<hr>
+<h3 id="q8-接口-p99-突然飙高-怀疑-长-stw-怎么定位是不是-gc-造成的">Q8. 接口 P99 突然飙高、怀疑&quot;长 STW&quot;，怎么定位是不是 GC 造成的？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>关联时间戳</strong>：把 P99 尖峰的时间点与 GC 日志的 <code>Pause</code> 时间段对齐——若高度吻合，GC 是嫌疑；若 GC 正常而 RT 高，查业务/下游/锁。</li>
+<li><strong>量化 STW</strong>：GCeasy/GCViewer 统计单位时间 STW 总时长和最大单次停顿；只有&quot;最大单次停顿&quot;和&quot;累计停顿&quot;都超标才会实质影响 P99。</li>
+<li><strong>区分 GC 类型</strong>：Young GC 偶发几十毫秒通常可接受；Full GC 秒级停顿、或频繁 Mixed GC、或 ZGC 的 Allocation Stall 才是大头。</li>
+<li><strong>非 GC 的 STW</strong>：还要排查偏向锁撤销（安全点）、<code>System.gc()</code>、大数组复制、JIT 反优化、线程栈膨胀等。</li>
+</ul>
+<p><strong>追问 1：GC 日志显示停顿都很短，但 P99 仍高，往哪查？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 说明瓶颈大概率不在 GC。查：① 锁竞争/死锁（<code>jstack</code>、Arthas <code>thread</code>）；② 下游依赖抖动；③ 安全点停顿（如计数循环导致的 safepoint 延迟）；④ 容器 CPU throttling（cgroup quota 被打满）。用 async-profiler 火焰图 + <code>-XX:+PrintSafepointStatistics</code> 辅助。</p>
+</blockquote>
+<p><strong>追问 2：为什么&quot;平均停顿&quot;会骗人，必须看 P99/P999 停顿？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 少量极端长停顿对均值影响小，却直接决定用户感知的长尾延迟。SLO 通常约束 P99/P999，因此评估 GC 要看停顿分布与最大值，而非平均值。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（案例驱动）</h2>
+<blockquote>
+<p><strong>本套重头戏</strong>：每题按&quot;现象 → 排查路径 → 根因 → 调优方案 → 验证&quot;展开。</p>
+</blockquote>
+<h3 id="q9-oom-全家桶-常见-oom-类型-现象-dump-日志特征与解法分别是什么">Q9. OOM 全家桶：常见 OOM 类型、现象、dump/日志特征与解法分别是什么？</h3>
+<p><strong>标准答案：</strong> （一页表格考察是否真正分得清）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>报错/现象</th>
+<th>关键证据</th>
+<th>常见根因</th>
+<th>解法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>堆 OOM</td>
+<td><code>Java heap space</code></td>
+<td>dump 中某类对象 retained heap 暴涨</td>
+<td>泄漏/缓存无界/大对象</td>
+<td>修泄漏、限缓存、必要时加堆</td>
+</tr>
+<tr>
+<td>GC 开销超限</td>
+<td><code>GC overhead limit exceeded</code></td>
+<td>GC 占 ~98% 时间仅回收 &lt;2%</td>
+<td>堆太小或泄漏致无效 GC</td>
+<td>修泄漏/加堆；可临时关 <code>UseGCOverheadLimit</code> 但治标</td>
+</tr>
+<tr>
+<td>元空间 OOM</td>
+<td><code>Metaspace</code> / <code>Metadata GC Threshold</code></td>
+<td>类数量异常、ClassLoader 堆积</td>
+<td>动态生成类、重复部署</td>
+<td>查泄漏、设 MaxMetaspaceSize</td>
+</tr>
+<tr>
+<td>直接内存 OOM</td>
+<td><code>Direct buffer memory</code></td>
+<td>BufferPool/RSS 涨、堆正常</td>
+<td>Netty 引用计数泄漏、Unsafe</td>
+<td>查泄漏、设 MaxDirectMemorySize</td>
+</tr>
+<tr>
+<td>栈溢出</td>
+<td><code>StackOverflowError</code></td>
+<td>线程栈深、递归调用链</td>
+<td>深递归/错误实现</td>
+<td>修递归、适度调 <code>-Xss</code></td>
+</tr>
+<tr>
+<td>无法创建线程</td>
+<td><code>unable to create new native thread</code></td>
+<td>线程数爆、OS 限额</td>
+<td>线程泄漏/Xss 过大/ulimit</td>
+<td>修线程池、减 Xss、调系统限制</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：<code>Java heap space</code> OOM 一定要加 <code>-Xmx</code> 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不一定。先看 dump：若是某业务对象异常堆积（泄漏/缓存无界），加堆只是延缓；若确属业务合理存活量超出堆，才加堆。务必先确认根因，避免&quot;越 OOM 越加堆、STW 越来越长&quot;。</p>
+</blockquote>
+<p><strong>追问 2：<code>StackOverflowError</code> 和 <code>unable to create new native thread</code> 都与栈有关，区别在哪？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 前者是<strong>单个线程栈深度超限</strong>（递归太深），调大 <code>-Xss</code> 可缓解但根因常是算法/递归错误；后者是<strong>线程总数受限于内存/OS 配置</strong>（线程数 ≈ (可用内存−Xmx−元空间)/Xss），Xss 越大可创建线程越少。一个是&quot;深度&quot;，一个是&quot;数量&quot;，方向不同。</p>
+</blockquote>
+<hr>
+<h3 id="q10-案例-某服务运行几天后-full-gc-越来越频繁-最终-oom-请讲完整排查过程">Q10. 案例：某服务运行几天后 Full GC 越来越频繁，最终 OOM。请讲完整排查过程。</h3>
+<p><strong>标准答案：</strong></p>
+<ol>
+<li><strong>现象与数据</strong>：<code>jstat -gcutil</code> 观察老年代 O 占用每次 FGC 后回落点逐次抬高（锯齿基线漂移），判定疑似缓慢泄漏。</li>
+<li><strong>保留现场</strong>：配置 <code>-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/data/dump</code> 自动 dump；也可手动 <code>jcmd &lt;pid&gt; GC.heap_dump</code>（注意 STW 与磁盘 IO）。</li>
+<li><strong>离线分析</strong>：用 <strong>MAT</strong> 看 Leak Suspects 报告；用<strong>直方图按 retained heap 排序</strong>找异常类；对可疑对象看 <strong>支配树</strong> 与 <strong>Path to GC Roots（排除弱/软引用）</strong> 定位持有链；再取&quot;正常时&quot;与&quot;泄漏时&quot;两份 dump 做<strong>直方图对比</strong>，看哪类对象增量最大。</li>
+<li><strong>根因与修复</strong>：常见如静态 Map 缓存无淘汰、ThreadLocal 未 remove、监听器未注销。修复代码（加 TTL/容量上限、finally 中 remove）。</li>
+<li><strong>验证</strong>：压测回放同样时长，观察老年代回落点是否稳定、FGC 是否归零；灰度上线持续监控。</li>
+</ol>
+<p><strong>追问 1：MAT 的 shallow heap 和 retained heap 有什么区别？为什么定位泄漏看 retained？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> shallow heap 是对象自身占用（不含引用对象）；retained heap 是该对象被回收后能连带释放的总内存（支配的子树）。泄漏对象本身可能很小却通过强引用链&quot;吊住&quot;一大片，所以按 retained heap 排序才能找到真正的&quot;内存黑洞&quot;。</p>
+</blockquote>
+<p><strong>追问 2：为什么&quot;Path to GC Roots&quot;要排除软/弱/虚引用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 软/弱/虚引用不阻止对象被 GC，不构成真正的&quot;存活持有&quot;。只有强引用链（静态字段、栈局部变量、常量等）才是对象无法回收的原因，排除弱引用才能看到真正的泄漏持有者。</p>
+</blockquote>
+<hr>
+<h3 id="q11-案例-用了线程池-threadlocal-后偶发-oom-另一个服务用了无界队列线程池也-oom-分别怎么分析">Q11. 案例：用了线程池 + ThreadLocal 后偶发 OOM；另一个服务用了无界队列线程池也 OOM。分别怎么分析？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>ThreadLocal 泄漏</strong>：<code>ThreadLocalMap</code> 的 Entry key 是弱引用、value 是强引用；线程池线程长期复用不销毁，若用完不 <code>remove()</code>，key 被回收成 null 但 value 一直被持有 → 泄漏。现象：dump 中 <code>ThreadLocalMap$Entry</code> 的 value 大量堆积、持有链指向线程池线程。解法：<code>finally</code> 中 <code>threadLocal.remove()</code>；避免存大对象；配合线程池做清理钩子。</li>
+<li><strong>线程池队列堆积 OOM</strong>：无界 <code>LinkedBlockingQueue</code> + 任务生产快于消费 → 任务对象在队列中无限堆积占堆。现象：dump 中大量 Runnable/任务对象、FutureTask，支配链指向队列。解法：改用有界队列 + 合理拒绝策略（降级/丢弃+监控）、限流削峰、按 <code>CPU 密集 ≈ CPU核数</code>、<code>IO 密集 ≈ 核数×(1+等待/计算)</code> 估算线程数。</li>
+</ul>
+<p><strong>追问 1：既然 key 是弱引用会被回收，为什么 value 还会泄漏？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> key 弱引用只保证 ThreadLocal 对象本身可被回收，但 value 是强引用且生命周期跟线程；线程池线程长期存活，value 既不被回收、又因 key 为 null 无法通过 get/set 访问，形成&quot;无效强引用&quot;泄漏。所以弱引用没能解决问题，必须靠 <code>remove()</code>。</p>
+</blockquote>
+<p><strong>追问 2：这两个案例 root cause 有什么共性？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 共性都是<strong>对象生命周期被&quot;长期存活的容器&quot;意外延长</strong>——线程池线程/队列成了事实上的&quot;全局根&quot;。这提示排查 OOM 时要特别关注静态容器、线程池、缓存、单例这些长生命周期持有者，而非只看单条业务调用。</p>
+</blockquote>
+<hr>
+<h3 id="q12-案例-a-netty-服务运行一段时间后-direct-buffer-memory-oom-案例-b-容器里的-java-进程内存涨到-limit-被-oom-kill-但-gc-正常-怎么查">Q12. 案例 A：Netty 服务运行一段时间后 <code>Direct buffer memory</code> OOM；案例 B：容器里的 Java 进程内存涨到 limit 被 OOM-Kill 但 GC 正常。怎么查？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>案例 A（Netty 堆外泄漏）</strong>：现象是堆正常、RSS 持续涨、报 Direct buffer memory。排查：看 <code>BufferPoolMXBean</code> 的 direct 计数/容量、<code>jcmd VM.native_memory</code>；常见根因是 <strong>ByteBuf 未正确 release（引用计数泄漏）</strong>、SSL/handler 未释放。用 Netty 的 <code>LeakDetector</code>（设 <code>PARANOID</code>）打印泄漏栈；解法是修正引用计数（谁申请谁 release、SimpleChannelInboundHandler 自动释放）、<code>-Dio.netty.leakDetection.level=paranoid</code> 定位、设 <code>-XX:MaxDirectMemorySize</code>。</li>
+<li><strong>案例 B（容器超限被 Kill）</strong>：现象是 GC 日志正常但进程被 OOM-Killer 杀掉（dmesg 有记录）。根因是 JVM 总内存预算超过 cgroup limit：堆 + 元空间 + 直接内存 + 线程栈 + JIT/code cache + JVM 自身。JDK10+ 默认 <code>UseContainerSupport</code> 会根据 cgroup 限额设堆，但<strong>直接内存/元空间/线程栈仍需手动纳入预算</strong>。解法：<code>-Xmx</code> 设为 limit 的 ~60%–70%，显式设 <code>-XX:MaxMetaspaceSize</code>、<code>-XX:MaxDirectMemorySize</code>、<code>-Xss</code> 和线程数上限，预留 headroom。</li>
+</ul>
+<p><strong>追问 1：容器里 <code>Xmx</code> 该设多少？为什么不能顶着 limit 设？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 要给堆外各项留空间，通常设为 limit 的 60%–70%（视堆外占比调整）。顶着 limit 设会让堆外一涨就触碰 cgroup 上限被 Kill——注意被 Kill 时不是 Java OOM、不会有 dump，只能靠 dmesg/RSS 监控发现。</p>
+</blockquote>
+<p><strong>追问 2：<code>UseContainerSupport</code> 在版本上有什么注意点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> JDK 10+ 引入并默认开启，让 JVM 读取 cgroup 的 CPU/内存限额来设置堆与并行度；较新版本（约 JDK 19 起）该行为默认强制开启、不再支持关闭。保守做法：明确所用 JDK 版本行为，并仍显式设定各项内存参数，不把容量规划完全交给默认值。</p>
+</blockquote>
+<hr>
+<h3 id="q13-案例-g1-下调了-maxgcpausemillis-反而更慢-另一个老系统还在用-cms-要迁移-什么时候该换-zgc">Q13. 案例：G1 下调了 <code>MaxGCPauseMillis</code> 反而更慢；另一个老系统还在用 CMS 要迁移；什么时候该换 ZGC？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>G1 调优误区</strong>：<code>MaxGCPauseMillis</code>（默认 200ms）是<strong>软目标</strong>。设得过小（如 20ms）会迫使 G1 缩小年轻代、增加 GC 频率，吞吐骤降、YGC 暴增。正确做法是设<strong>合理可达的目标</strong>（如 100–200ms），配合 <code>-XX:InitiatingHeapOccupancyPercent</code>(IHOP，默认约45%) 让并发周期早启动、Region 大小 <code>-XX:G1HeapRegionSize</code> 规避 Humongous；<strong>G1 下不要手动设 <code>-Xmn</code>/<code>-XX:NewRatio</code></strong>（破坏自适应）。</li>
+<li><strong>CMS 迁移</strong>：CMS 在 JDK 9 标记废弃、JDK 14 移除，<code>-XX:+UseConcMarkSweepGC</code> 已不可用。迁移路径：一般业务用默认 <strong>G1</strong>（无碎片、停顿可预测）；超大堆/极严尾延迟用 <strong>ZGC</strong>。注意去掉 CMS 专属参数，重新压测验证。</li>
+<li><strong>何时换 ZGC</strong>：堆很大（数十 GB<del>TB）、P99/P999 要求亚毫秒</del>几毫秒、G1 的 STW 已无法满足。代价：读屏障 + 并发线程带来额外 CPU（吞吐常略低于 G1）、因不支持压缩指针同类数据占内存更多（新版本已有改进）。需压测评估 CPU 余量。</li>
+</ul>
+<p><strong>追问 1：把 <code>MaxGCPauseMillis</code> 从 200ms 调到 50ms，可能发生什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> G1 为达成更短停顿会缩小年轻代（Eden 变小）→ Young GC 频率大幅上升 → 吞吐下降、CPU 更多耗在 GC；若仍达不到目标它也不会&quot;硬保证&quot;。所以&quot;调小停顿目标&quot;不是免费午餐，要在延迟收益与吞吐损失间权衡。</p>
+</blockquote>
+<p><strong>追问 2：ZGC 停顿已达亚毫秒，是不是所有场景都该用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。中小堆、吞吐优先、CPU 紧张的常规业务，G1 通常综合更优（无读屏障开销、吞吐更高）。ZGC 的价值只在&quot;大堆 + 极低尾延迟&quot;场景才抵得过其 CPU/内存成本。选型要看 SLO 与资源预算，而非追新。</p>
+</blockquote>
+<hr>
+<h3 id="q14-工具链串讲-cpu-飙到-100-疑似死锁-偶发长尾-分别用什么工具-怎么串起来">Q14. 工具链串讲：CPU 飙到 100%、疑似死锁、偶发长尾，分别用什么工具、怎么串起来？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>基础工具链</strong>：<code>jps</code>（进程号）→ <code>jstat</code>（GC 统计）→ <code>jinfo</code>（在线看/改参数）→ <code>jstack</code>（线程栈/死锁）→ <code>jmap</code>（堆 dump/直方图）→ <code>jcmd</code>（统一诊断：GC.heap_dump、VM.metaspace、VM.native_memory、Thread.dump_to_file）。</li>
+<li><strong>CPU 100% 排查</strong>：<code>top</code> 找 PID → <code>top -H -p PID</code> 找高 CPU 线程 TID 转 16 进制 → <code>jstack PID | grep &lt;tid&gt;</code> 看栈（业务死循环/正则回溯/GC 线程）。Arthas <code>thread -n 5</code> 一步看最忙线程栈，<code>profiler</code>/trace 定位热点方法。</li>
+<li><strong>死锁</strong>：<code>jstack</code> 末尾直接报 <code>Found one Java-level deadlock</code> 及等待链；Arthas <code>thread -b</code> 找阻塞源头。</li>
+<li><strong>偶发长尾/热点</strong>：async-profiler 生成<strong>火焰图</strong>（CPU/分配/锁），比采样 jstack 更直观；GCeasy/GCViewer 分析 GC 日志；Arthas <code>dashboard</code>/<code>monitor</code>/<code>trace</code>/<code>watch</code> 在线观测无需重启。</li>
+</ul>
+<p><strong>追问 1：生产环境直接用 <code>jmap -dump</code> 有什么风险？怎么规避？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> dump 会触发 STW 且写出超大文件，可能拖垮线上服务/打满磁盘。规避：优先用 <code>-XX:+HeapDumpOnOutOfMemoryError</code> 在 OOM 时自动留现场；需要主动 dump 时选低峰、摘流量、用 <code>jcmd GC.heap_dump</code> 并写到独立磁盘；或先用 <code>jmap -histo</code> 看直方图做轻量判断。</p>
+</blockquote>
+<p><strong>追问 2：Arthas 和 async-profiler 各适合什么场景？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Arthas 适合<strong>在线交互式诊断</strong>（看线程、方法耗时 trace、观察参数/返回值、改日志级别），覆盖&quot;快速定位&quot;；async-profiler 低开销、生成火焰图，适合<strong>CPU/分配/锁热点的统计性剖析</strong>和找长尾根因。两者互补：先 Arthas 定方向，再火焰图看全局分布。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（加分题）</h2>
+<blockquote>
+<p>考察技术视野与<strong>事实准确性</strong>，不确定细节用保守表述，不编造参数。</p>
+</blockquote>
+<h3 id="q15-jdk-21-25-有哪些与-调优-排障-相关的演进-虚拟线程对排障带来什么变化">Q15. JDK 21→25 有哪些与&quot;调优/排障&quot;相关的演进？虚拟线程对排障带来什么变化？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>分代 ZGC 成唯一形态，但默认 GC 仍是 G1（最易混点，必须辨析）</strong>：演进链 JEP 439（JDK21 分代可选）→ JEP 474（JDK23 分代默认）→ JEP 490（JDK24 移除非分代）→ <strong>JDK 25（2025-09 LTS）ZGC 只剩分代形态</strong>。但&quot;分代 ZGC 默认&quot;指<strong>启用 ZGC 后只有分代模式</strong>，<strong>整个 JDK 的默认收集器仍是 G1</strong>，用 ZGC 仍需显式 <code>-XX:+UseZGC</code>。</li>
+<li><strong>JEP 519 紧凑对象头 / JEP 521 分代 Shenandoah（均 JDK25）</strong>：紧凑对象头（opt-in <code>-XX:+UseCompactObjectHeaders</code>）把 64 位对象头从 96/128 位压到 64 位，降堆占用、提升局部性，对小对象密集应用有收益；分代 Shenandoah 为产品特性但默认仍单代，需显式开启，长生命周期对象多的负载单代未必更差。</li>
+<li><strong>虚拟线程对内存与排障的影响</strong>：单个虚拟线程很轻（不占 1MB 平台栈），百万级可行；GC 压力主要来自<strong>高分配速率</strong>而非线程数。排障变化：<code>jstack</code> 输出<strong>不再包含虚拟线程</strong>（不作为本地线程），需用 <code>jcmd &lt;pid&gt; Thread.dump_to_file</code> 导出；线程不池化后 ThreadLocal 泄漏风险上升，推荐 Scoped Values（JEP 506 转正）。</li>
+<li><strong>容器感知 / CDS / GraalVM Native Image</strong>：容器感知（UseContainerSupport）已默认开启；AppCDS 与 JDK 24 JEP 483（AOT 类加载与链接）用于<strong>降启动时间、降内存占用</strong>；GraalVM Native Image AOT 编译为本地可执行文件，<strong>没有 HotSpot 的 JIT 与分代堆调优范式</strong>，收益是启动快、内存低，代价是峰值吞吐/反射兼容差异——调优从&quot;运行时调 JVM&quot;转向&quot;构建期配置 + 原生镜像特性分析&quot;。</li>
+</ul>
+<p><strong>追问 1：JDK 25 的默认垃圾收集器到底是什么？为什么这个点常考？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 是 <strong>G1</strong>。常有人把&quot;分代 ZGC 成默认&quot;误读成&quot;JDK 默认 GC 变 ZGC&quot;。能区分&quot;ZGC 内部形态默认&quot;与&quot;JDK 层面默认收集器&quot;两个层次，是 L5 视野的可靠信号。</p>
+</blockquote>
+<p><strong>追问 2：虚拟线程普及后，为什么排障不能只靠 jstack？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为虚拟线程是用户态调度、数量巨大，且不映射为平台线程，<code>jstack</code> 不再 dump 它们。要用 <code>jcmd Thread.dump_to_file</code>（支持 JSON、含虚拟线程）结合 JFR 事件来分析海量虚拟线程的阻塞与分配，排查思路从&quot;看线程栈&quot;转向&quot;看事件与资源限流&quot;。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用调优案例定级-如何定级">Part 6：能否用调优案例定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，调优案例是区分度最高的探针之一</strong>——因为它天然分层：会配参数 → 懂方法论 → 能读日志/用工具 → 能独立排查真实问题 → 能做选型与容量规划。但案例题对<strong>没有真实线上经验</strong>的候选人极难伪装，结合岗位使用：招初中级问到 Part 1/2 即可，招性能/SRE/中间件岗才需 Part 4 以上。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会配 <code>-Xmx</code>，知道 OOM 大概有哪些，说不出排查路径</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>能读 GC 日志/jstat，知道各类 OOM 区别，会用常见工具</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能系统定位 Young/Full GC 频繁、长 STW，懂取舍</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>能独立讲通多个真实案例（现象→根因→方案→验证），用 MAT/火焰图</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>掌握版本演进与选型，能做容量规划、辨析&quot;默认&quot;语义、规避 JVM 之外瓶颈</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;先定性→代码优先→可观测→追根因→验证闭环&quot;→ 至少 L2；只会&quot;重启 + 加 Xmx&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿案例追问链下探。</strong> 重点追问&quot;为什么&quot;和&quot;怎么验证&quot;：为什么加堆可能是错的（泄漏/System.gc/元空间触发时无效）？为什么 retained heap 比 shallow heap 重要？调完怎么证明有效（基线 + 压测 + 单变量 + 灰度）？</p>
+<p><strong>第三步：三类信号防背题。</strong> ① <strong>真实性</strong>：能否讲出具体案例（现象、命令、日志片段、数值、改的代码），细节越具体越可信；② <strong>方法论</strong>：是否坚持&quot;先数据后调参、单变量验证、可回滚&quot;；③ <strong>权衡能力</strong>：能否讲清&quot;增大年轻代治标不治本&quot;、G1 vs ZGC 取舍、堆 vs 堆外预算。</p>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位：业务开发问到 Part 3 足够；性能/SRE/架构岗需 Part 4 实战与 Part 5 演进。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>别用&quot;背参数&quot;代替&quot;查问题&quot;</strong>：问默认值意义不大，不如给一段 GC 日志让他诊断；<strong>把&quot;能否独立讲通一个真实案例&quot;作为 L4 分水岭</strong>：能讲出现象→工具→根因→修复→验证完整链路的人一定是真做过。</li>
+<li><strong>警惕把 GC 当万能替罪羊</strong>：优秀候选人会先排除下游、锁、容器 CPU throttling 等非 GC 因素；<strong>重视&quot;验证&quot;环节</strong>：能主动提基线/压测/灰度/回滚，是工程成熟度的体现。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>线上报警整体思路？→（先定性/代码优先/可观测/追根因/验证闭环）</li>
+<li>调优前看什么指标、怎么建基线？→（SLO/GC/内存/资源；稳定负载采样）</li>
+<li>GC 日志与 jstat 怎么读？→（<code>-Xlog:gc*</code>；E/O/M、YGCT/FGCT、单次停顿分布）</li>
+<li>屏障对调优的含义？→（G1 RSet 写开销、SATB 并发失败、ZGC 读屏障与 Allocation Stall）</li>
+<li>非堆区域怎么惹祸？→（TLAB/PLAB 浪费、元空间重复部署、直接内存/Netty 泄漏）</li>
+<li>Young GC 频繁怎么定位与取舍？→（算分配速率→找热点；增大年轻代治标、降分配速率治本）</li>
+<li>Full GC 频繁根因分类？→（泄漏/晋升/元空间/System.gc/大对象/堆外/并发失败）</li>
+<li>OOM 全家桶能分清吗？→（heap/GC overhead/Metaspace/Direct buffer/StackOverflow/native thread）</li>
+<li>内存泄漏怎么查？→（dump + MAT 支配树/GC Roots 路径 + 直方图对比；ThreadLocal/线程池）</li>
+<li>Netty 堆外泄漏与容器被 Kill？→（LeakDetector/NMT；cgroup 预算、Xmx 设 60–70%）</li>
+<li>G1 调优误区与 ZGC 选型？→（软目标别设太小、别手动 Xmn；CMS 已移除；大堆低延迟才换 ZGC）</li>
+<li>工具链怎么串？→（jps/jstat/jstack/jmap/jcmd、Arthas、async-profiler 火焰图、GCeasy）</li>
+<li>JDK25 演进辨析？→（分代 ZGC 唯一但默认仍 G1、JEP519/521、虚拟线程 jstack 变化、GraalVM）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–5 问 → L2</li>
+<li>答到第 6–8 问 → L3</li>
+<li>答到第 9–12 问 + 真实案例 → L4</li>
+<li>答到第 13 问 + 体系化选型与辨析 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 把&quot;调大 Xmx / 重启&quot;当万能解、看到 Full GC 不先定位根因、断言&quot;JDK 默认 GC 是 ZGC&quot;却无法辨析、只会罗列参数讲不出任何验证手段 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考《深入理解 Java 虚拟机》（周志明）、OpenJDK/HotSpot 官方文档与 GC 调优指南、JDK Unified Logging 与 JFR 文档、Arthas / async-profiler / Eclipse MAT / GCeasy 官方资料、JEP 439/474/490/519/521/506/483 及 Oracle Java 25 发布公告（2025-09-16），并结合 2026 年 Java 面试趋势整理。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

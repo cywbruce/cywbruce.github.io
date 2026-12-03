@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/typescript" data-discover="true">typescript</a></p><h1>JavaScript 基础八股与手写题（TS 版答案）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>TypeScript 只是编译期的类型层，运行时仍然是 JS。所以大厂 TS 岗位一定会考 JS 基础。手写题统一给出 <strong>TS 实现</strong>。</p>
+<hr>
+<h2 id="sec-1">一、作用域、提升与 TDZ</h2>
+<h3 id="q1">1. var / let / const 与 TDZ（初级）</h3>
+<p><strong>主问：</strong> <code>var</code> / <code>let</code> / <code>const</code> 在作用域、提升、TDZ 上有什么区别？经典 for 循环输出题怎么解释？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>声明</th>
+<th>作用域</th>
+<th>提升</th>
+<th>重复声明</th>
+<th>挂到 <code>window</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>var</code></td>
+<td>函数</td>
+<td>提升并初始化为 <code>undefined</code></td>
+<td>可以</td>
+<td>是（全局作用域时）</td>
+</tr>
+<tr>
+<td><code>let</code></td>
+<td>块</td>
+<td>提升，但处于 TDZ</td>
+<td>不可以</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>const</code></td>
+<td>块</td>
+<td>同 <code>let</code></td>
+<td>不可以</td>
+<td>否</td>
+</tr>
+<tr>
+<td><code>function</code></td>
+<td>函数</td>
+<td>整体提升</td>
+<td>可以</td>
+<td>是</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-js">console.log(a) // undefined
+var a = 1
+console.log(b) // ReferenceError：暂时性死区（TDZ）
+let b = 2
+</code></pre>
+<p><strong>经典题：</strong></p>
+<pre><code class="language-js">for (var i = 0; i &lt; 3; i++) setTimeout(() =&gt; console.log(i)) // 3 3 3
+for (let i = 0; i &lt; 3; i++) setTimeout(() =&gt; console.log(i)) // 0 1 2（let 每轮迭代新建一个绑定）
+</code></pre>
+<hr>
+<h2 id="sec-2">二、this 绑定的四条规则</h2>
+<h3 id="q2">2. this 绑定优先级（初级）</h3>
+<p><strong>主问：</strong> this 的四条绑定规则优先级是什么？箭头函数的 this 有什么特殊？</p>
+<p>优先级：<strong>new &gt; 显式绑定（call/apply/bind）&gt; 隐式绑定（obj.fn()）&gt; 默认绑定</strong></p>
+<pre><code class="language-js">function show() { return this?.name }
+const obj = { name: &#39;o&#39;, show }
+
+show()            // 默认：严格模式下 undefined，非严格模式下是 globalThis
+obj.show()        // 隐式：obj
+const f = obj.show
+f()               // 隐式丢失 → 默认绑定
+show.call({ name: &#39;c&#39; }) // 显式
+new show()        // new：新创建的对象
+</code></pre>
+<p><strong>箭头函数</strong>没有自己的 <code>this</code>，用的是<strong>定义时</strong>外层的 <code>this</code>，<code>call/bind</code> 也改不了它。</p>
+<p><strong>追问：</strong> <code>bind</code> 之后再 <code>new</code> 会怎样？
+<strong>答：</strong> <code>new</code> 的优先级更高，<code>this</code> 指向新对象，但 bind 预设的参数仍然有效。</p>
+<hr>
+<h2 id="sec-3">三、闭包</h2>
+<h3 id="q3">3. 什么是闭包？会不会泄漏？（初级）</h3>
+<p><strong>主问：</strong> 什么是闭包？常见用途和风险是什么？</p>
+<p>函数会保留对<strong>定义时词法环境</strong>的引用。</p>
+<p><strong>用途：</strong> 私有变量、柯里化、防抖节流、模块模式。
+<strong>风险：</strong> 长期存活的闭包引用大对象会导致内存泄漏；React 里还有「过期闭包」问题（effect 读到的是旧的 state）。</p>
+<pre><code class="language-ts">function counter() {
+  let n = 0
+  return { inc: () =&gt; ++n, get: () =&gt; n }
+}
+</code></pre>
+<hr>
+<h2 id="sec-4">四、原型链与继承</h2>
+<h3 id="q4">4. 原型链与手写 new / instanceof（中级）</h3>
+<p><strong>主问：</strong> 说说原型链。手写 <code>new</code> 和 <code>instanceof</code>，并讲清寄生组合继承。</p>
+<pre><code class="language-text">实例.__proto__ === 构造函数.prototype
+构造函数.prototype.__proto__ === Object.prototype
+Object.prototype.__proto__ === null
+Function.__proto__ === Function.prototype   // Function 是自己的实例
+</code></pre>
+<p><strong>手写 new：</strong></p>
+<pre><code class="language-ts">function myNew&lt;T&gt;(Ctor: new (...args: any[]) =&gt; T, ...args: any[]): T {
+  const obj = Object.create(Ctor.prototype)
+  const ret = (Ctor as any).apply(obj, args)
+  return ret !== null &amp;&amp; (typeof ret === &#39;object&#39; || typeof ret === &#39;function&#39;) ? ret : obj
+}
+</code></pre>
+<p><strong>手写 instanceof：</strong></p>
+<pre><code class="language-ts">function myInstanceof(obj: any, Ctor: Function): boolean {
+  if (obj === null || (typeof obj !== &#39;object&#39; &amp;&amp; typeof obj !== &#39;function&#39;)) return false
+  let p = Object.getPrototypeOf(obj)
+  while (p) {
+    if (p === Ctor.prototype) return true
+    p = Object.getPrototypeOf(p)
+  }
+  return false
+}
+</code></pre>
+<p><strong>ES5 继承的最优解：寄生组合继承</strong></p>
+<pre><code class="language-js">function Child(...args) { Parent.call(this, ...args) }
+Child.prototype = Object.create(Parent.prototype)
+Child.prototype.constructor = Child
+</code></pre>
+<p><code>class extends</code> 本质上就是这套机制，另外还会设置 <code>Child.__proto__ = Parent</code>，用来继承静态方法。</p>
+<hr>
+<h2 id="sec-5">五、类型与类型转换</h2>
+<h3 id="q5">5. == 规则与类型判断（初级）</h3>
+<p><strong>主问：</strong> <code>==</code> 的核心规则有哪些？<code>typeof null</code>、<code>Object.is</code> 和 <code>===</code> 有什么差别？</p>
+<ul>
+<li>8 种类型：<code>undefined null boolean number string symbol bigint</code> 加 <code>object</code>。</li>
+<li><code>typeof null === &#39;object&#39;</code> 是历史 bug；<code>typeof function(){} === &#39;function&#39;</code>。</li>
+<li>判断数组用 <code>Array.isArray</code>；通用的精确判断用 <code>Object.prototype.toString.call(x)</code>，结果形如 <code>&#39;[object Date]&#39;</code>。</li>
+</ul>
+<p><strong><code>==</code> 的规则（核心几条）：</strong></p>
+<ol>
+<li><code>null == undefined</code> 为 true，它们和其他任何值都不相等。</li>
+<li>有 <code>NaN</code> 就是 false。</li>
+<li>boolean 先转成 number。</li>
+<li>string 和 number 比较时，string 转成 number。</li>
+<li>对象和原始值比较时，对象先 <code>ToPrimitive</code>（依次尝试 <code>Symbol.toPrimitive</code>、<code>valueOf</code>、<code>toString</code>）。</li>
+</ol>
+<pre><code class="language-js">[] == ![]   // true：![] 是 false → 0；[] → &#39;&#39; → 0
+[] + {}     // &#39;[object Object]&#39;
+0.1 + 0.2 === 0.3 // false：IEEE 754 精度问题，用 Number.EPSILON 比较或转成整数计算
+</code></pre>
+<p><strong><code>Object.is</code></strong> 和 <code>===</code> 的区别只有两处：<code>Object.is(NaN, NaN)</code> 为 true，<code>Object.is(+0, -0)</code> 为 false。</p>
+<hr>
+<h2 id="sec-6">六、深浅拷贝</h2>
+<h3 id="q6">6. 深拷贝怎么写？边界有哪些？（中级）</h3>
+<p><strong>主问：</strong> 浅拷贝和深拷贝怎么选？手写支持循环引用的深拷贝，并说明 <code>structuredClone</code> 的局限。</p>
+<ul>
+<li><strong>浅拷贝：</strong> <code>{...obj}</code>、<code>Object.assign</code>、<code>arr.slice()</code></li>
+<li><strong>深拷贝：</strong> 优先用 <code>structuredClone</code>，它支持循环引用、Date、Map、Set，但<strong>不支持函数、DOM 和原型链</strong>。<code>JSON.parse(JSON.stringify())</code> 会丢失 <code>undefined</code>、函数和 Symbol，Date 会变成字符串，遇到循环引用直接报错。</li>
+</ul>
+<p><strong>手写深拷贝（处理循环引用）：</strong></p>
+<pre><code class="language-ts">function deepClone&lt;T&gt;(v: T, seen = new WeakMap&lt;object, any&gt;()): T {
+  if (v === null || typeof v !== &#39;object&#39;) return v
+  if (seen.has(v as object)) return seen.get(v as object)
+  if (v instanceof Date) return new Date(v) as T
+  if (v instanceof RegExp) return new RegExp(v.source, v.flags) as T
+  if (v instanceof Map) {
+    const m = new Map(); seen.set(v, m)
+    v.forEach((val, k) =&gt; m.set(deepClone(k, seen), deepClone(val, seen)))
+    return m as T
+  }
+  if (v instanceof Set) {
+    const s = new Set(); seen.set(v, s)
+    v.forEach((val) =&gt; s.add(deepClone(val, seen)))
+    return s as T
+  }
+  const out = Array.isArray(v) ? [] : Object.create(Object.getPrototypeOf(v))
+  seen.set(v as object, out)
+  for (const k of Reflect.ownKeys(v as object)) {
+    out[k] = deepClone((v as any)[k], seen)
+  }
+  return out
+}
+</code></pre>
+<p><strong>追问：</strong> 为什么用 <code>WeakMap</code>？
+<strong>答：</strong> 弱引用不会阻止垃圾回收，拷贝完成后不会留下内存泄漏。</p>
+<hr>
+<h2 id="sec-7">七、事件循环</h2>
+<h3 id="q7">7. 浏览器事件循环输出题（中级）</h3>
+<p><strong>主问：</strong> 给一段混合 <code>setTimeout</code>、<code>Promise.then</code>、<code>async/await</code> 的代码，说出输出顺序并讲理由。</p>
+<h4>浏览器</h4>
+<pre><code class="language-text">执行一个宏任务（script / setTimeout / I/O / UI 事件）
+  → 清空所有微任务（Promise.then / queueMicrotask / MutationObserver）
+  → 视情况渲染（rAF → 样式 → 布局 → 绘制）
+  → 下一个宏任务
+</code></pre>
+<pre><code class="language-js">async function a1() { console.log(&#39;a1 start&#39;); await a2(); console.log(&#39;a1 end&#39;) }
+async function a2() { console.log(&#39;a2&#39;) }
+console.log(&#39;script start&#39;)
+setTimeout(() =&gt; console.log(&#39;timeout&#39;), 0)
+a1()
+new Promise(r =&gt; { console.log(&#39;p1&#39;); r() }).then(() =&gt; console.log(&#39;then&#39;))
+console.log(&#39;script end&#39;)
+// script start → a1 start → a2 → p1 → script end → a1 end → then → timeout
+</code></pre>
+<p><strong>要点：</strong> <code>await x</code> 之后的代码相当于放进了 <code>.then</code> 回调；<code>new Promise</code> 的执行器是<strong>同步</strong>执行的。</p>
+<h3 id="q8">8. Node 事件循环与 nextTick（高级）</h3>
+<p><strong>主问：</strong> Node 的事件循环分哪些阶段？<code>process.nextTick</code> 和 <code>Promise.then</code>、<code>setImmediate</code> 谁先？</p>
+<h4>Node.js（libuv 的 6 个阶段）</h4>
+<pre><code class="language-text">timers（setTimeout / setInterval）
+→ pending callbacks
+→ idle / prepare
+→ poll（I/O 回调）
+→ check（setImmediate）
+→ close callbacks
+每个回调执行完之后：先清 process.nextTick 队列，再清 Promise 微任务
+</code></pre>
+<ul>
+<li><code>process.nextTick</code> 的优先级高于 <code>Promise.then</code>。</li>
+<li>在主模块里，<code>setTimeout(0)</code> 和 <code>setImmediate</code> 的先后顺序<strong>不确定</strong>；在 I/O 回调里，<code>setImmediate</code> 一定先执行。</li>
+</ul>
+<hr>
+<h2 id="sec-8">八、Promise 全家桶</h2>
+<h3 id="q9">9. 手写 Promise.all 全家桶（中级）</h3>
+<p><strong>主问：</strong> 手写 <code>Promise.all</code>，并对比 <code>allSettled</code> / <code>race</code> / <code>any</code> 的语义。</p>
+<h4>Promise.all / allSettled / race / any</h4>
+<pre><code class="language-ts">function promiseAll&lt;T&gt;(ps: Iterable&lt;T | PromiseLike&lt;T&gt;&gt;): Promise&lt;Awaited&lt;T&gt;[]&gt; {
+  return new Promise((resolve, reject) =&gt; {
+    const arr = Array.from(ps)
+    const res: Awaited&lt;T&gt;[] = new Array(arr.length)
+    let done = 0
+    if (arr.length === 0) return resolve(res)
+    arr.forEach((p, i) =&gt; {
+      Promise.resolve(p).then((v) =&gt; {
+        res[i] = v as Awaited&lt;T&gt;
+        if (++done === arr.length) resolve(res)
+      }, reject)
+    })
+  })
+}
+
+function promiseAllSettled&lt;T&gt;(ps: (T | PromiseLike&lt;T&gt;)[]) {
+  return Promise.all(
+    ps.map((p) =&gt;
+      Promise.resolve(p).then(
+        (value) =&gt; ({ status: &#39;fulfilled&#39; as const, value }),
+        (reason) =&gt; ({ status: &#39;rejected&#39; as const, reason }),
+      ),
+    ),
+  )
+}
+
+function promiseRace&lt;T&gt;(ps: (T | PromiseLike&lt;T&gt;)[]): Promise&lt;Awaited&lt;T&gt;&gt; {
+  return new Promise((resolve, reject) =&gt; {
+    ps.forEach((p) =&gt; Promise.resolve(p).then(resolve as any, reject))
+  })
+}
+
+function promiseAny&lt;T&gt;(ps: (T | PromiseLike&lt;T&gt;)[]): Promise&lt;Awaited&lt;T&gt;&gt; {
+  return new Promise((resolve, reject) =&gt; {
+    const errs: unknown[] = []
+    let n = 0
+    if (ps.length === 0) return reject(new AggregateError([], &#39;All promises were rejected&#39;))
+    ps.forEach((p, i) =&gt;
+      Promise.resolve(p).then(resolve as any, (e) =&gt; {
+        errs[i] = e
+        if (++n === ps.length) reject(new AggregateError(errs, &#39;All promises were rejected&#39;))
+      }),
+    )
+  })
+}
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>什么时候 resolve</th>
+<th>什么时候 reject</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>all</code></td>
+<td>全部成功</td>
+<td>第一个失败</td>
+</tr>
+<tr>
+<td><code>allSettled</code></td>
+<td>全部结束</td>
+<td>永远不会</td>
+</tr>
+<tr>
+<td><code>race</code></td>
+<td>第一个结束（成功）</td>
+<td>第一个结束（失败）</td>
+</tr>
+<tr>
+<td><code>any</code></td>
+<td>第一个成功</td>
+<td>全部失败（AggregateError）</td>
+</tr>
+</tbody></table></div>
+<h3 id="q10">10. 并发池与超时请求（高级）</h3>
+<p><strong>主问：</strong> 手写限制并发数为 N 的任务池；失败与取消怎么处理？带超时的请求怎么写？</p>
+<h4>并发控制（高频）</h4>
+<pre><code class="language-ts">async function pool&lt;T&gt;(tasks: (() =&gt; Promise&lt;T&gt;)[], limit: number): Promise&lt;T[]&gt; {
+  const res: T[] = new Array(tasks.length)
+  let idx = 0
+  async function worker() {
+    while (idx &lt; tasks.length) {
+      const i = idx++ // 单线程，这里不会有竞态
+      res[i] = await tasks[i]()
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker))
+  return res
+}
+</code></pre>
+<p><strong>追问：</strong> 一个任务失败了怎么办？
+<strong>答：</strong> 上面的写法遇到失败会整体 reject，但其他 worker 还在跑。如果需要「失败也继续」，改用 <code>allSettled</code> 的思路收集结果；如果需要取消，传入 <code>AbortSignal</code>。</p>
+<h4>带超时的请求</h4>
+<pre><code class="language-ts">function withTimeout&lt;T&gt;(p: Promise&lt;T&gt;, ms: number): Promise&lt;T&gt; {
+  let timer: ReturnType&lt;typeof setTimeout&gt;
+  const t = new Promise&lt;never&gt;((_, rej) =&gt; {
+    timer = setTimeout(() =&gt; rej(new Error(&#39;timeout&#39;)), ms)
+  })
+  return Promise.race([p, t]).finally(() =&gt; clearTimeout(timer))
+}
+// 现代写法：fetch(url, { signal: AbortSignal.timeout(3000) })
+</code></pre>
+<hr>
+<h2 id="sec-9">九、防抖与节流</h2>
+<h3 id="q11">11. 防抖与节流（中级）</h3>
+<p><strong>主问：</strong> 手写 debounce / throttle（TS 版），说明适用场景差异。</p>
+<pre><code class="language-ts">function debounce&lt;A extends unknown[]&gt;(fn: (...a: A) =&gt; void, wait: number) {
+  let t: ReturnType&lt;typeof setTimeout&gt; | undefined
+  const d = (...args: A) =&gt; {
+    clearTimeout(t)
+    t = setTimeout(() =&gt; fn(...args), wait)
+  }
+  d.cancel = () =&gt; clearTimeout(t)
+  return d
+}
+
+function throttle&lt;A extends unknown[]&gt;(fn: (...a: A) =&gt; void, wait: number) {
+  let last = 0
+  let t: ReturnType&lt;typeof setTimeout&gt; | undefined
+  return (...args: A) =&gt; {
+    const now = Date.now()
+    const remain = wait - (now - last)
+    if (remain &lt;= 0) {
+      clearTimeout(t); t = undefined
+      last = now
+      fn(...args)
+    } else if (!t) {
+      t = setTimeout(() =&gt; { last = Date.now(); t = undefined; fn(...args) }, remain)
+    }
+  }
+}
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>防抖</th>
+<th>节流</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>语义</td>
+<td>停止触发 N ms 后执行一次</td>
+<td>每 N ms 最多执行一次</td>
+</tr>
+<tr>
+<td>场景</td>
+<td>搜索联想、窗口 resize 结束</td>
+<td>滚动、拖拽、埋点</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-10">十、其他手写高频</h2>
+<h3 id="q12">12. 手写 call / apply / bind（中级）</h3>
+<p><strong>主问：</strong> 手写 <code>call</code> / <code>bind</code>，并说明 <code>bind</code> 后再 <code>new</code> 时 this 指向谁。</p>
+<h4>call / apply / bind</h4>
+<pre><code class="language-ts">Function.prototype.myCall = function (ctx: any, ...args: any[]) {
+  ctx = ctx == null ? globalThis : Object(ctx)
+  const key = Symbol()
+  ctx[key] = this
+  const r = ctx[key](...args)
+  delete ctx[key]
+  return r
+}
+
+Function.prototype.myBind = function (ctx: any, ...pre: any[]) {
+  const fn = this
+  function bound(this: any, ...rest: any[]) {
+    // 被 new 调用时，忽略 ctx
+    return fn.apply(this instanceof bound ? this : ctx, [...pre, ...rest])
+  }
+  bound.prototype = Object.create(fn.prototype)
+  return bound
+}
+</code></pre>
+<h3 id="q13">13. 柯里化（中级）</h3>
+<p><strong>主问：</strong> 手写柯里化，使 <code>add(1)(2)(3)</code> 能得到结果。</p>
+<pre><code class="language-ts">function curry(fn: (...a: any[]) =&gt; any) {
+  return function c(...args: any[]): any {
+    return args.length &gt;= fn.length ? fn(...args) : (...more: any[]) =&gt; c(...args, ...more)
+  }
+}
+const add = curry((a: number, b: number, c: number) =&gt; a + b + c)
+add(1)(2)(3) // 6
+</code></pre>
+<h3 id="q14">14. 类型安全的发布订阅（中级～高级）</h3>
+<p><strong>主问：</strong> 实现类型安全的 EventEmitter：<code>on</code> / <code>emit</code> 的事件名和参数要跟着事件表走。</p>
+<pre><code class="language-ts">class Emitter&lt;E extends Record&lt;string, unknown[]&gt;&gt; {
+  private map: { [K in keyof E]?: Set&lt;(...a: E[K]) =&gt; void&gt; } = {}
+  on&lt;K extends keyof E&gt;(k: K, fn: (...a: E[K]) =&gt; void) {
+    (this.map[k] ??= new Set()).add(fn)
+    return () =&gt; this.map[k]!.delete(fn)
+  }
+  emit&lt;K extends keyof E&gt;(k: K, ...a: E[K]) {
+    this.map[k]?.forEach((fn) =&gt; fn(...a))
+  }
+}
+const bus = new Emitter&lt;{ login: [userId: string]; logout: [] }&gt;()
+bus.on(&#39;login&#39;, (id) =&gt; id.toUpperCase())
+</code></pre>
+<h3 id="q15">15. 数组拍平与去重（初级～中级）</h3>
+<p><strong>主问：</strong> 手写数组拍平（可控深度）和去重。</p>
+<pre><code class="language-ts">const flat = (arr: unknown[], d = Infinity): unknown[] =&gt;
+  d &gt; 0 ? arr.reduce&lt;unknown[]&gt;((a, x) =&gt; a.concat(Array.isArray(x) ? flat(x, d - 1) : x), []) : arr.slice()
+const uniq = &lt;T,&gt;(a: T[]) =&gt; [...new Set(a)]
+</code></pre>
+<hr>
+<h2 id="sec-11">十一、内存与垃圾回收</h2>
+<h3 id="q16">16. 内存泄漏与 V8 GC（高级）</h3>
+<p><strong>主问：</strong> 前端常见内存泄漏有哪些？V8 分代回收大致怎么工作？怎么用堆快照排查？</p>
+<ul>
+<li><strong>V8 分代回收：</strong> 新生代用 Scavenge（复制算法，From/To 两个空间）；对象存活多次后晋升到老生代，用标记清除加标记整理，并通过增量和并发标记减少停顿。</li>
+<li><strong>常见泄漏：</strong> 意外的全局变量、忘记清除的定时器和事件监听、闭包持有大对象、已脱离 DOM 但仍被引用的节点、只增不减的 Map 缓存（可以用 <code>WeakMap</code>、LRU）。</li>
+<li><strong>排查：</strong> DevTools Memory 面板，拍两次堆快照做对比，看 Retainers 引用链。</li>
+</ul>
+<hr>
+<h2 id="面试官速查">面试官速查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>必问</th>
+<th>过线</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>var/let、this、闭包、<code>==</code>、浅拷贝</td>
+<td>概念正确</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>事件循环输出题、原型链、Promise.all、防抖节流、深拷贝</td>
+<td>能手写，并处理边界情况</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>Node 事件循环、并发池与取消、内存泄漏排查、V8 GC</td>
+<td>能结合线上问题讲</td>
+</tr>
+</tbody></table></div>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/typescript/ts-js-deep-water/">TS/JS 深水区</a></li>
+<li><a href="/posts/typescript/typescript-type-system/">TypeScript 类型系统原理</a></li>
+<li><a href="/posts/typescript/sleep-retry/">sleep 与重试</a></li>
+<li><a href="/posts/react/handwritten-interview/">前端手写题题库</a></li>
+<li><a href="/posts/react/market-hot-questions/">市场高频题（含事件循环）</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/system-design" data-discover="true">system-design</a></p><h1>系统设计入门（导读）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>本模块参考开源项目 <a href="https://github.com/donnemartin/system-design-primer/blob/master/README-zh-Hans.md">system-design-primer</a>（作者 Donne Martin，中文译本来自掘金翻译计划），用中文重新组织和改写，并补充了国内常用的技术对照。这是一个<strong>独立模块</strong>，不替代站内已有的手册和题库，两边互相链接。</p>
+<h2 id="模块内容">模块内容</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>文章</th>
+<th>内容</th>
+<th>进题库</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/system-design/fundamentals/">系统设计基础知识</a></td>
+<td>可扩展性、CAP、DNS、CDN、负载均衡、数据库、NoSQL、缓存、异步、通信协议、安全</td>
+<td>否</td>
+</tr>
+<tr>
+<td><a href="/posts/system-design/estimation/">估算与延迟数字</a></td>
+<td>2 的幂、延迟数字、QPS 和存储估算的方法与例题</td>
+<td>否</td>
+</tr>
+<tr>
+<td><a href="/posts/system-design/design-questions/">系统设计题（primer 版）</a></td>
+<td>千万用户架构演进、网页爬虫、社交关系、Top-K 热门、键值存储等</td>
+<td>是</td>
+</tr>
+<tr>
+<td><a href="/posts/system-design/ood-questions/">面向对象设计题</a></td>
+<td>LRU 缓存、哈希表、停车场、呼叫中心、聊天服务、扑克牌</td>
+<td>是</td>
+</tr>
+<tr>
+<td><a href="/posts/system-design/solutions-code/">题解代码精讲</a></td>
+<td>primer 题解代码的 Java 重写版：爬虫（SimHash）、Mint 记账、查询缓存、销售排行、社交 BFS</td>
+<td>否</td>
+</tr>
+<tr>
+<td><a href="/posts/system-design/solutions-walkthrough/">题解完整拆解</a></td>
+<td>推特时间线、Pastebin/短链、查询缓存、销售排行四步法全拆，附原题解 5 处疏漏修正</td>
+<td>否</td>
+</tr>
+<tr>
+<td><a href="/posts/system-design/reading-list/">阅读清单</a></td>
+<td>经典论文和公司架构文章，附中文导读</td>
+<td>否</td>
+</tr>
+</tbody></table></div>
+<h2 id="学习路线">学习路线</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>准备时间</th>
+<th>怎么学</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>短期（1–2 周）</td>
+<td>通读<a href="/posts/system-design/fundamentals/">基础知识</a>，追求广度；熟记<a href="/posts/system-design/estimation/">延迟数字</a>；按答题框架做 2–3 道设计题</td>
+</tr>
+<tr>
+<td>中期（1 个月）</td>
+<td>基础知识每节都能讲出取舍；做完本模块和<a href="/posts/architect/system-design-interview/">站内系统设计题库</a>的大部分题目；手写 LRU 和停车场</td>
+</tr>
+<tr>
+<td>长期（2–3 个月）</td>
+<td>读<a href="/posts/system-design/reading-list/">阅读清单</a>里的论文（Dynamo、GFS、Bigtable、Spanner）；深入<a href="/posts/backend/distributed-systems-handbook/">分布式手册</a>；能按 10 倍规模推演架构</td>
+</tr>
+</tbody></table></div>
+<p><strong>面试会问到多深，取决于：</strong> 你的工作年限、技术背景、应聘的岗位和公司，还有运气。对资深工程师和架构师的期望会高很多。</p>
+<h2 id="答题四步">答题四步（primer 的原始框架）</h2>
+<ol>
+<li><strong>明确场景、约束和假设：</strong> 谁在用、怎么用、用户量、读写比、数据量、延迟和可用性要求</li>
+<li><strong>画出高层设计：</strong> 主要组件和它们之间的连接</li>
+<li><strong>设计核心组件：</strong> 逐个展开，包括 API、数据模型、关键算法</li>
+<li><strong>扩展设计：</strong> 找出瓶颈，逐步加入负载均衡、水平扩展、缓存、分片，并讨论每一步的取舍</li>
+</ol>
+<p>站内的<a href="/posts/architect/system-design-interview/">七步答题框架</a>是这四步的细化版，两者可以配合使用。</p>
+<h2 id="和站内其他内容的关系">和站内其他内容的关系</h2>
+<ul>
+<li>系统设计场景题（限流、红包、优惠券等）：<a href="/posts/architect/system-design-interview/">系统设计题库</a></li>
+<li>架构师面试怎么组卷、怎么定级：<a href="/posts/architect/architect-interview-map/">架构师面试官地图</a></li>
+<li>分布式原理深入：<a href="/posts/backend/distributed-systems-handbook/">分布式系统手册</a></li>
+<li>缓存、MQ、数据库深入：<a href="/posts/redis/redis-handbook/">缓存手册</a> · <a href="/posts/mq/mq-handbook/">MQ 手册</a> · <a href="/posts/mysql/mysql-handbook/">数据库手册</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

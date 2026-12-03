@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/design-patterns" data-discover="true">design-patterns</a></p><h1>设计模式面试官地图：怎么出题、怎么定级</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。设计模式题最差问法是「请背出 XX 模式」；更好：<strong>给场景 → 让他选 → 追问代价</strong>。</p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>画像</th>
+<th>信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>能认出单例、工厂、策略在项目中的用法</td>
+<td>说得出意图，代码能写简版</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>能在业务里合理选型，知滥用坏处</td>
+<td>能对比相近模式</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>能用原则（SOLID）指导重构</td>
+<td>谈演进、过度设计边界</td>
+</tr>
+</tbody></table></div>
+<h2 id="组卷">组卷</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>单例坑 + 策略 vs if-else</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>工厂/建造者、模板方法、代理（联 Spring）、观察者</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>责任链、装饰 vs 继承、结合开闭原则重构题</td>
+</tr>
+<tr>
+<td>补充</td>
+<td>状态模式（订单状态机，中级高频）、组合、外观、命令、场景速测</td>
+</tr>
+</tbody></table></div>
+<p>详情见 <a href="/posts/design-patterns/patterns-interview/">设计模式核心面试题</a>。</p>
+<h2 id="追问链">追问链</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主问（题库）</th>
+<th>初级期望</th>
+<th>中级追问</th>
+<th>高级追问</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q1">单例</a></td>
+<td>双重检查锁</td>
+<td>volatile 为什么必须加</td>
+<td>枚举单例、反射和序列化攻击</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q6">策略 vs if-else</a></td>
+<td>能写出策略接口</td>
+<td>结合 Spring 注入 Map</td>
+<td>什么时候 if-else 反而更好</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q3">代理</a></td>
+<td>静态代理</td>
+<td>JDK 代理和 CGLIB</td>
+<td>Spring AOP 的自调用问题</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q8">观察者</a></td>
+<td>发布订阅</td>
+<td>Spring 事件、异步监听</td>
+<td>事务提交后才发事件</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q9">责任链</a></td>
+<td>—</td>
+<td>Filter / Interceptor</td>
+<td>动态编排与短路</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q10">SOLID 与过度设计</a></td>
+<td>—</td>
+<td>开闭原则案例</td>
+<td>过度设计的复盘</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q12">状态模式 / 订单状态机</a></td>
+<td>知道状态会变化</td>
+<td>写出状态转移表</td>
+<td>并发下的状态转移、领域事件</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q13">组合 / 外观 / 命令</a></td>
+<td>树形结构、统一入口</td>
+<td>撤销和重做</td>
+<td>外观类膨胀治理、命令排队重放</td>
+</tr>
+<tr>
+<td><a href="/posts/design-patterns/patterns-interview/#q11">场景速测</a></td>
+<td>场景对应模式</td>
+<td>先问哪里会变</td>
+<td>什么时候不该用模式</td>
+</tr>
+</tbody></table></div>
+<h2 id="学习材料">学习材料</h2>
+<ul>
+<li>题目与答案：<a href="/posts/design-patterns/patterns-interview/">设计模式核心面试题</a></li>
+<li>深度手册：<a href="/posts/architect/design-architecture-handbook/">设计与架构手册 · 设计模式章节</a>，结合 Spring 和 JDK 源码</li>
+<li>上级地图：<a href="/posts/architect/architect-interview-map/">架构师面试官地图</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

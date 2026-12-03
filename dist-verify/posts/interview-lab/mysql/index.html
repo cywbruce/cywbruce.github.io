@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>MySQL 数据库面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>MySQL（InnoDB 存储引擎）索引、事务、锁与日志体系</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>MySQL 的每一道题，最终都会落到&quot;索引（查得快）+ 事务与锁（并发正确）+ redo/undo/binlog（持久与复制）&quot;三根支柱，以及 InnoDB 的 B+树与 MVCC 两块基石</strong>。只会写 CRUD 却讲不清一条 SQL 为什么慢、一个事务为什么幻读的人，基本停留在 API 记忆层。
+配套：本题库是 Java 后端技术栈面试体系的数据库分册，可独立使用，也可与 Java 并发/集合题库组合成一场完整技术面。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（索引与事务基石）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（题眼，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：MySQL 8.x 演进</a></li>
+<li><a href="#part-6">Part 6：能否用 MySQL 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 MySQL（InnoDB）的整体理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>MySQL 采用<strong>分层架构</strong>：连接层 → Server 层（解析器、优化器、执行器）→ 插件式<strong>存储引擎层</strong>，默认引擎是 InnoDB。</p>
+<p>它的<strong>索引基石是 B+树</strong>：聚簇索引把整行数据存在主键叶子节点，二级索引叶子只存主键值，由此引出回表与覆盖索引。</p>
+<p>它的<strong>并发正确性是&quot;MVCC + 锁&quot;共同保证的</strong>：用 undo log 版本链 + ReadView 实现一致性非锁定读，用行锁/间隙锁/next-key lock 解决写冲突与幻读。</p>
+<p>它的<strong>可靠性靠三大日志</strong>：redo log（WAL 保证持久性）、undo log（回滚 + MVCC）、binlog（复制 + 恢复），用<strong>两阶段提交</strong>保证二者一致。</p>
+<p>因此<strong>性能核心</strong>就是：设计好索引、看懂 explain、避免回表与索引失效，再配合事务拆分与分库分表。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 分层架构 / B+树与聚簇 / MVCC+锁 / 三大日志与 2PC / 索引与优化 这几个点，对应入门到高级。能说出&quot;MVCC + 锁&quot;和&quot;三大日志&quot;的，直接往 Part 3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-一条-sql-在-mysql-里是怎么执行的">Q1. 一条 SQL 在 MySQL 里是怎么执行的？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>连接层</strong>：TCP 连接，连接器负责认证、权限、维持连接。</li>
+<li><strong>Server 层</strong>：<strong>解析器</strong>（词法/语法分析，生成解析树）→ <strong>优化器</strong>（选索引、定 join 顺序，基于成本生成执行计划）→ <strong>执行器</strong>（调用引擎接口逐行返回）。查询缓存 8.0 已移除。</li>
+<li><strong>存储引擎层</strong>：InnoDB 按页从 Buffer Pool 或磁盘加载数据。</li>
+<li>更新语句还会走 undo/redo/binlog 流程（见 Part 2 / Part 5）。</li>
+</ul>
+<p><strong>追问 1：为什么 MySQL 8.0 移除了查询缓存？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 粒度太粗——表上任意更新会让该表所有缓存失效，命中率极低；维护缓存还有锁竞争和内存开销。高并发写下得不偿失，故 8.0 移除，改用 Redis 等外部缓存。</p>
+</blockquote>
+<p><strong>追问 2：优化器选错索引怎么办？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用 <code>FORCE INDEX</code>/<code>USE INDEX</code> 强制，或 <code>ANALYZE TABLE</code> 更新统计信息、建直方图（8.0）让优化器更准；根因常是统计信息过期或数据倾斜。</p>
+</blockquote>
+<hr>
+<h3 id="q2-innodb-和-myisam-有什么区别">Q2. InnoDB 和 MyISAM 有什么区别？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>特性</th>
+<th>InnoDB</th>
+<th>MyISAM</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>事务</td>
+<td>支持 ACID</td>
+<td>不支持</td>
+</tr>
+<tr>
+<td>锁粒度</td>
+<td><strong>行锁 + 表锁</strong></td>
+<td>只有表锁</td>
+</tr>
+<tr>
+<td>索引结构</td>
+<td><strong>聚簇</strong>（数据与索引一体）</td>
+<td>非聚簇（分离）</td>
+</tr>
+<tr>
+<td>外键 / 崩溃恢复</td>
+<td>支持 / crash-safe</td>
+<td>不支持</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>MySQL 5.5.5 起 InnoDB 成为默认引擎，因为支持事务和行锁，适合高并发写。</li>
+</ul>
+<p><strong>追问 1：为什么 MyISAM 的 count(*) 快，InnoDB 却慢？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> MyISAM 把总行数持久化在元数据直接返回；InnoDB 因 MVCC 下各事务可见行数不同，无法存固定值，必须实际扫描（选最小二级索引）。大表 count 要另想办法（见 Q10）。</p>
+</blockquote>
+<p><strong>追问 2：什么时候还会用 MyISAM？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 基本不会了。仅只读、无事务、极高 count 场景历史上用过，如今浏览器/缓存方案更成熟，新项目一律 InnoDB。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（索引与事务基石）</h2>
+<blockquote>
+<p>这是&quot;会写 SQL&quot;和&quot;懂存储引擎&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-innodb-为什么用-b-树做索引-为什么不用-b-树-红黑树或哈希">Q3. InnoDB 为什么用 B+树做索引？为什么不用 B 树、红黑树或哈希？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>索引本质是<strong>排好序的数据结构</strong>，以空间换时间。B+树是多叉平衡树：① <strong>非叶子节点只存键不存数据</strong>，16KB 页能放更多键，树&quot;矮胖&quot;（3 层约存 2000 万行），磁盘 IO 少；② <strong>数据都在叶子节点</strong>，叶子间用<strong>双向链表</strong>相连，天然支持范围/顺序扫描；③ 每次查询都走到叶子，<strong>耗时稳定</strong>。</li>
+<li><strong>不用 B 树</strong>：每节点都存数据，非叶节点键变少、树更高、IO 更多；范围查询要中序遍历，不如叶子链表高效。</li>
+<li><strong>不用红黑树</strong>：二叉树数据量大时树很高（log₂n ≫ logₘn），IO 次数太多——数据库瓶颈是 IO。</li>
+<li><strong>不用哈希</strong>：哈希只支持<strong>等值查询</strong>，不支持范围、排序、最左前缀。</li>
+</ul>
+<p><strong>追问 1：为什么 3 层 B+树能存约两千万行？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 非叶节点只存键+指针（约 16 字节），一页 16KB 约存 1170 个键；3 层树：根 1170 指针 → 第二层 1170×1170 ≈ 137 万指针 → 叶子每页约 16 行 → 约 2000 万行。这就是&quot;矮胖&quot;的威力。</p>
+</blockquote>
+<p><strong>追问 2：B+树和 LSM 树（如 RocksDB）如何取舍？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> B+树读放大低、点查范围查稳定，适合读多写少；LSM 把随机写转顺序写、吞吐高，但读要查多层并 compaction，存在读/空间放大。InnoDB/MongoDB 用 B+树；RocksDB/HBase 用 LSM。</p>
+</blockquote>
+<hr>
+<h3 id="q4-聚簇索引-二级索引-回表-覆盖索引分别是什么">Q4. 聚簇索引、二级索引、回表、覆盖索引分别是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>聚簇索引</strong>：以主键构建的 B+树，<strong>叶子存整行数据</strong>，表数据本身就是它。无主键则选唯一非空索引，再无则生成隐藏 row_id。</li>
+<li><strong>二级索引</strong>：叶子<strong>只存索引列 + 主键值</strong>。</li>
+<li><strong>回表</strong>：二级索引定位到主键后，还要<strong>再查一次聚簇索引</strong>取完整行——多一次 B+树查找。</li>
+<li><strong>覆盖索引</strong>：查询所需列<strong>恰好都在索引里</strong>，无需回表，explain 的 Extra 显示 <code>Using index</code>。</li>
+</ul>
+<p><strong>追问 1：为什么二级索引不直接存整行，非要回表？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 每个索引都存整行会极度浪费空间，且更新一行要同步改所有索引，维护成本爆炸。存主键是&quot;用一次额外查找换空间和维护成本&quot;的经典权衡。</p>
+</blockquote>
+<p><strong>追问 2：如何用联合索引实现覆盖索引？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 把 SELECT 和 WHERE 的列都纳入索引。如 <code>SELECT age FROM user WHERE name=&#39;Tom&#39;</code>，建 <code>INDEX(name, age)</code>，索引已含 age，直接返回免回表。</p>
+</blockquote>
+<hr>
+<h3 id="q5-acid-是什么-有哪些并发问题和隔离级别">Q5. ACID 是什么？有哪些并发问题和隔离级别？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>ACID</strong>：<strong>A 原子性</strong>（undo log，全成功或全回滚）、<strong>C 一致性</strong>（约束 + 前三者保证数据合法）、<strong>I 隔离性</strong>（锁 + MVCC，事务互不干扰）、<strong>D 持久性</strong>（redo log，提交后永久保存）。</li>
+<li><strong>三种并发问题</strong>：<strong>脏读</strong>（读到未提交数据）、<strong>不可重复读</strong>（同事务两次读同行值不同，侧重写/删）、<strong>幻读</strong>（两次查询行数不同，侧重新增）。</li>
+<li><strong>四种隔离级别</strong>：</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>隔离级别</th>
+<th>脏读</th>
+<th>不可重复读</th>
+<th>幻读</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>读未提交 RU</td>
+<td>✓</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>读已提交 RC</td>
+<td>✗</td>
+<td>✓</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>可重复读 RR（默认）</td>
+<td>✗</td>
+<td>✗</td>
+<td>基本避免（MVCC+next-key lock）</td>
+</tr>
+<tr>
+<td>串行化 Serializable</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：为什么 MySQL 默认 RR 而不是 RC？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 历史原因——早期 binlog 只有 STATEMENT 格式，RC 下&quot;先删后插&quot;在从库执行顺序可能致主从不一致；RR 配合 next-key lock 能保证 binlog 顺序安全，且重复读语义更符合业务预期。</p>
+</blockquote>
+<p><strong>追问 2：串行化隔离级别怎么实现？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 所有读变成<strong>当前读并加共享锁</strong>（类似 <code>LOCK IN SHARE MODE</code>），读写互斥，并发度极低，基本没人用。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（题眼，定级主战场）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清 MVCC、联合索引与 next-key lock，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q6-mvcc-是怎么实现的-rc-和-rr-的快照读有什么差异">Q6. MVCC 是怎么实现的？RC 和 RR 的快照读有什么差异？</h3>
+<p><strong>标准答案：</strong> （能完整讲下来基本是 L3+）</p>
+<ul>
+<li><p><strong>MVCC（多版本并发控制）= undo log 版本链 + ReadView</strong>，让读不加锁也保证一致性。</p>
+</li>
+<li><p><strong>版本链</strong>：每行有隐藏列 <code>trx_id</code>（最后修改的事务 ID）与 <code>roll_pointer</code>（指向 undo log 旧版本），多次修改串成链。</p>
+</li>
+<li><p><strong>ReadView</strong>：含 <code>m_ids</code>（活跃事务集合）、<code>min_trx_id</code>、<code>max_trx_id</code>、<code>creator_trx_id</code>。沿版本链判断可见性：<code>trx_id &lt; min</code> → 可见；<code>trx_id &gt;= max</code> → 不可见；落在 <code>[min,max)</code> 且在 m_ids 中 → 不可见（自己除外）；否则可见。不可见就沿链找上一版本。</p>
+</li>
+<li><p><strong>RC vs RR 关键差异</strong>：</p>
+<ul>
+<li><strong>RC</strong>：<strong>每次快照读都生成新 ReadView</strong> → 能看到别人新提交的修改 → <strong>不可重复读</strong>。</li>
+<li><strong>RR</strong>：<strong>只在第一次快照读生成 ReadView，后续复用</strong> → 整个事务看到一致快照 → <strong>可重复读</strong>。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问 1：快照读和当前读的区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>快照读</strong>是普通 <code>SELECT</code>，走 MVCC 版本链，不加锁；<strong>当前读</strong>是 <code>SELECT ... FOR UPDATE</code>/<code>LOCK IN SHARE MODE</code>/<code>UPDATE</code>/<code>DELETE</code>/<code>INSERT</code>，读<strong>最新</strong>版本并加锁，可能阻塞。</p>
+</blockquote>
+<p><strong>追问 2：RR 下&quot;先快照读、再当前读&quot;会不会幻读？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 会。快照读看不到新插入行，但当前读读最新数据，可能突然&quot;冒出&quot;新行——这就是 RR 下<strong>幻读仍可能存在</strong>的场景，要靠 next-key lock（Q8）锁范围阻止插入。</p>
+</blockquote>
+<hr>
+<h3 id="q7-讲讲联合索引-最左前缀原则和索引下推-icp">Q7. 讲讲联合索引、最左前缀原则和索引下推（ICP）。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>联合索引</strong> <code>(a,b,c)</code> 先按 a 排序，a 相同再按 b、c 排序。</li>
+<li><strong>最左前缀原则</strong>：条件必须<strong>从最左列 a 开始且不跳列</strong>才用得上：<code>WHERE a=1</code> ✓、<code>a=1 AND b=2</code> ✓、<code>b=2</code> ✗、<code>a=1 AND c=3</code> 只用 a（跳过 b）；<strong>范围右侧失效</strong>：<code>a&gt;1 AND b=2</code> 中 b 用不到定位。</li>
+<li><strong>索引下推 ICP（5.6+）</strong>：对索引包含的列在<strong>索引遍历阶段就先过滤</strong>，减少回表。如 <code>INDEX(a,b)</code>，<code>WHERE a=1 AND b LIKE &#39;%x&#39;</code>，b 无法定位但 ICP 可在索引层判断 b 条件直接丢弃，Extra 显示 <code>Using index condition</code>。</li>
+</ul>
+<p><strong>追问 1：为什么 <code>a&gt;1 AND b=2</code> 中 b 失效，而 <code>a=1 AND b=2</code> 可以？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> a=1 是等值，a 相同时 b 有序能继续用；a&gt;1 是范围，范围内 b 整体<strong>不再有序</strong>（跨多个 a），无法二分定位，只能回表后逐行过滤（ICP 可部分缓解）。</p>
+</blockquote>
+<p><strong>追问 2：联合索引字段顺序怎么设计？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 高频等值列放左边、范围排序列放右边（范围右侧失效）；区分度高的靠前；兼顾覆盖索引纳入常查列。核心是让更多查询命中较长前缀。</p>
+</blockquote>
+<hr>
+<h3 id="q8-innodb-的锁有哪些-next-key-lock-如何解决幻读">Q8. InnoDB 的锁有哪些？next-key lock 如何解决幻读？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>按粒度</strong>：表锁、行锁。InnoDB 行锁是<strong>索引锁</strong>（锁索引记录，无索引会退化为表锁）。</li>
+<li><strong>按类型</strong>：<strong>共享锁 S</strong>（<code>LOCK IN SHARE MODE</code>，可共存）、<strong>排他锁 X</strong>（<code>FOR UPDATE</code>/UPDATE/DELETE，互斥）；<strong>意向锁 IS/IX</strong> 是表级锁，表示打算对行加 S/X 锁，用于让表锁快速判断冲突，<strong>避免逐行扫描</strong>，意向锁间互不冲突。</li>
+<li><strong>行锁算法</strong>：<strong>Record Lock</strong> 锁单条记录；<strong>Gap Lock（间隙锁）</strong> 锁记录间间隙（开区间）、阻止插入、只在 RR 当前读生效；<strong>Next-Key Lock（临键锁）</strong> = Record + Gap，左开右闭，是 InnoDB 默认加锁单位。</li>
+<li><strong>解决幻读</strong>：RR 下 <code>SELECT ... FOR UPDATE WHERE id BETWEEN 10 AND 20</code> 用 next-key lock 锁住相关范围，其他事务<strong>无法在范围内插入</strong>，从而避免当前读的幻读。</li>
+</ul>
+<p><strong>追问 1：Gap Lock 何时退化/失效？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 隔离级别降为 RC，间隙锁基本禁用；② 唯一索引<strong>等值查询</strong>命中唯一记录时，next-key lock 退化为 Record Lock（无需锁间隙）。这是有意的优化。</p>
+</blockquote>
+<p><strong>追问 2：什么情况下行锁升级成表锁？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 查询<strong>没用到索引</strong>时，InnoDB 只能全表扫描并对所有行加锁，等效表锁。所以 UPDATE/DELETE 必须带索引条件，否则容易锁表、大量阻塞。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q9-explain-主要看哪些字段-索引失效有哪些场景">Q9. explain 主要看哪些字段？索引失效有哪些场景？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+<th>关注点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>id</code> / <code>select_type</code></td>
+<td>序号 / 查询类型</td>
+<td>是否用了子查询、派生表</td>
+</tr>
+<tr>
+<td><code>type</code></td>
+<td>访问类型</td>
+<td><strong>system&gt;const&gt;eq_ref&gt;ref&gt;range&gt;index&gt;ALL</strong>（越右越差）</td>
+</tr>
+<tr>
+<td><code>key</code> / <code>key_len</code></td>
+<td>实际索引 / 长度</td>
+<td>NULL 表示没用索引；判断联合索引用几列</td>
+</tr>
+<tr>
+<td><code>rows</code></td>
+<td>预估扫描行数</td>
+<td>越小越好</td>
+</tr>
+<tr>
+<td><code>Extra</code></td>
+<td>附加信息</td>
+<td><code>Using index</code>(覆盖)/<code>Using filesort</code>/<code>Using temporary</code> 要警惕</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>索引失效场景</strong>：① 违反最左前缀；② 索引列上做<strong>函数/运算/隐式类型转换</strong>；③ <code>LIKE &#39;%xxx&#39;</code> 开头；④ <code>OR</code> 连接有非索引列；⑤ <code>!=</code>/<code>NOT IN</code>/<code>IS NOT NULL</code> 有时放弃；⑥ 优化器判断全表更快（小表/返回大部分行）。</li>
+</ul>
+<p><strong>追问 1：<code>Using filesort</code>/<code>Using temporary</code> 一定用磁盘吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不一定。<code>filesort</code> 只是&quot;额外排序&quot;统称，数据少时在 sort_buffer 内存完成，超尺寸才落盘；<code>temporary</code> 可能用内存临时表。但都意味<strong>性能隐患</strong>，应通过索引消除排序。</p>
+</blockquote>
+<p><strong>追问 2：慢 SQL 优化的完整套路？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① explain 定位（type/rows/Extra）；② 检查索引命中与失效，补/改联合索引；③ 覆盖索引免回表；④ 改写 SQL（拆复杂查询、避子查询）；⑤ 分页/统计特殊优化（Q10）；⑥ 量大到一定程度分库分表。</p>
+</blockquote>
+<hr>
+<h3 id="q10-深分页和-count-怎么优化">Q10. 深分页和 count(*) 怎么优化？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>深分页问题</strong>：<code>LIMIT 1000000,10</code> 要先扫描丢弃前 100 万行。<ul>
+<li><strong>游标续查</strong>：<code>WHERE id &gt; lastMaxId ORDER BY id LIMIT 10</code>，利用索引直接定位。</li>
+<li><strong>延迟关联</strong>：<code>SELECT * FROM t JOIN (SELECT id FROM t ORDER BY id LIMIT 1000000,10) a USING(id)</code>，先在索引取主键再回表，缩小回表范围。</li>
+</ul>
+</li>
+<li><strong>count 优化</strong>：<code>count(*)</code>/<code>count(1)</code> 会被优化（选最小索引扫描）差别不大，<code>count(列)</code> 排除 NULL；大表精确 count 可建<strong>计数表</strong>或用 <strong>Redis</strong>，<code>TABLE_ROWS</code> 是估算值。</li>
+</ul>
+<p><strong>追问 1：为什么 InnoDB 的 COUNT(*) 不直接返回总行数？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> MVCC 下各事务可见行数不同，无法维护一个对所有事务都正确的总数。MyISAM 能直返是因它不支持事务、无 MVCC。</p>
+</blockquote>
+<p><strong>追问 2：延迟关联为什么能提速？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 子查询只在二级索引上扫描取 id（不回表、体积小），再用这 10 个 id 回表 10 次；避免直接 LIMIT 时对 100 万行逐行回表的开销。</p>
+</blockquote>
+<hr>
+<h3 id="q11-线上锁等待-死锁-大事务-主从延迟怎么排查与处理">Q11. 线上锁等待/死锁、大事务、主从延迟怎么排查与处理？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>死锁排查</strong>：<code>SHOW PROCESSLIST</code> 找 <code>Waiting for lock</code>；<code>SHOW ENGINE INNODB STATUS\G</code> 看最近死锁日志；8.0 查 <code>performance_schema.data_locks / data_lock_waits</code>（8.0 前查 <code>information_schema.INNODB_TRX/LOCKS/LOCK_WAITS</code>）。InnoDB 自动回滚代价小的事务，应用要<strong>捕获死锁异常并重试</strong>。预防：固定访问顺序、大事务拆小、带索引避免锁升级。</li>
+<li><strong>大事务</strong>：长持锁、undo 膨胀、回滚慢、拖慢主从 → 分批提交、事务内不做远程调用。</li>
+<li><strong>分库分表</strong>：垂直拆列（冷热分离）、水平拆行（hash/范围分片）；代价是跨片 join/排序、分布式事务、全局主键（雪花算法）、扩容。</li>
+<li><strong>主从延迟</strong>：IO 线程拉 binlog 到 relay log → SQL 线程重放；延迟因单线程重放、大事务、性能差。解决：并行复制 MTS、拆大事务、提升从库、半同步、写后读走主库。</li>
+</ul>
+<p><strong>追问 1：主从延迟会导致什么业务问题？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> &quot;写后读&quot;不一致——刚写完主库，立刻从从库读不到。应对：该场景强制读主库、写时带时间戳做版本判断或用缓存过渡。</p>
+</blockquote>
+<p><strong>追问 2：三种 binlog 格式有什么区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <strong>STATEMENT</strong> 记 SQL（小，但 <code>now()</code>/<code>random()</code> 等不确定函数易致主从不一致）；<strong>ROW</strong> 记行变更（安全、日志大）；<strong>MIXED</strong> 混合。MySQL 默认 ROW。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-mysql-8-x-演进">Part 5：2026 新趋势：MySQL 8.x 演进</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野与对新版本的真实使用经验。</p>
+</blockquote>
+<h3 id="q12-mysql-8-0-相比-5-7-有哪些值得关注的演进">Q12. MySQL 8.0 相比 5.7 有哪些值得关注的演进？</h3>
+<p><strong>标准答案：</strong> （考察是否跟进版本，而非死守旧八股）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>特性</th>
+<th>版本</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>窗口函数 / CTE</td>
+<td>8.0</td>
+<td>分析查询、<code>WITH</code> 子句，告别复杂自连接</td>
+</tr>
+<tr>
+<td>直方图 Histogram</td>
+<td>8.0</td>
+<td><code>ANALYZE TABLE ... UPDATE HISTOGRAM</code> 统计列分布，帮优化器选索引</td>
+</tr>
+<tr>
+<td>不可见索引 Invisible Index</td>
+<td>8.0</td>
+<td>对优化器隐身但仍维护，安全下线/试索引，无需 DROP</td>
+</tr>
+<tr>
+<td>降序索引 Descending Index</td>
+<td>8.0</td>
+<td>真支持 <code>(a DESC, b ASC)</code>，5.7 忽略 DESC</td>
+</tr>
+<tr>
+<td>函数索引 Functional Index</td>
+<td>8.0.13</td>
+<td>基于表达式索引，如 <code>((lower(name)))</code></td>
+</tr>
+<tr>
+<td>多值索引 Multi-Valued Index</td>
+<td>8.0.17</td>
+<td>为 JSON 数组建索引（基于辅助表）</td>
+</tr>
+<tr>
+<td>即时加列 Instant DDL</td>
+<td>8.0.12</td>
+<td><code>ALGORITHM=INSTANT</code> 只改元数据，秒级加列</td>
+</tr>
+<tr>
+<td>并行查询</td>
+<td>8.0.14+</td>
+<td>有限场景（COUNT(*)、IN 子查询并行扫描），<code>innodb_parallel_read_threads</code> 控制</td>
+</tr>
+<tr>
+<td>资源组 Resource Group</td>
+<td>8.0</td>
+<td>线程绑 CPU、设优先级，做资源隔离</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>另有原子 DDL、ROLE 角色、<code>SET PERSIST</code> 动态参数持久化、默认 <code>utf8mb4</code> 等。</li>
+</ul>
+<p><strong>追问 1：不可见索引的实战价值？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 想评估删索引的影响，先设为 invisible 观察性能与慢日志，确认无碍再 DROP；期间索引仍在维护，随时可恢复可见，比直接删安全。</p>
+</blockquote>
+<p><strong>追问 2：Instant DDL 是不是所有 ALTER 都能秒级完成？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。目前主要支持加列/改默认值/删列等有限操作，且受版本和表结构限制；改列类型、加索引仍需 INPLACE/COPY 重建表。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-mysql-定级-如何定级">Part 6：能否用 MySQL 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，MySQL 是后端面试里区分度极高的探针</strong>——天然分层：会写 SQL → 知道 B+树/事务 → 懂回表/MVCC/锁 → 能讲清 explain/索引优化/死锁排查 → 懂版本演进与架构选型。但要<strong>区分&quot;背八股&quot;和&quot;真用过&quot;</strong>：很多人能背 B+树，却讲不清自己项目里一条慢 SQL 怎么优化下来的。招初中级问到 Part 1/2 即可，强问源码只会考察背诵。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会写 CRUD，知道索引加快查询，说不清 B+树/事务隔离</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂 B+树、聚簇/二级索引、回表、ACID 与四隔离级别</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能讲清最左前缀+ICP、MVCC+ReadView、next-key lock 与幻读</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>会用 explain 优化慢 SQL、深分页/count、排查死锁、懂分库分表与主从</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 8.x 演进，能结合业务做索引/事务/分布式架构选型与权衡</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;索引 + 事务锁 + 日志&quot;三根支柱 → 至少 L2；只知道&quot;索引加快查询&quot; → 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：</p>
+<ul>
+<li>为什么 B+树非叶子节点不存数据？（更少 IO + 叶子链表范围查）</li>
+<li>为什么 RC 会不可重复读而 RR 不会？（ReadView 生成时机）</li>
+<li>为什么 <code>a&gt;1 AND b=2</code> 后 b 失效？（范围后 b 不有序）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能讲出<strong>具体慢 SQL 优化案例、线上死锁排查细节</strong>（&quot;explain 发现 type=ALL，补 <code>(a,b)</code> 联合索引从 3s 降到 20ms&quot;）。</li>
+<li><strong>抽象能力</strong>：能把索引/B+树/回表/覆盖串成主线，理解&quot;空间换时间、一次查找换维护成本&quot;的权衡。</li>
+<li><strong>权衡能力</strong>：能说清&quot;什么场景不该建索引、什么时候拆事务、什么时候读写分离&quot;。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到 next-key lock 细节</strong>——很多优秀中级没背加锁规则但理解思想，区分&quot;理解设计&quot;和&quot;背过规则&quot;，前者更有价值。</li>
+<li><strong>把&quot;能现场优化一条慢 SQL&quot;作为 L4 分水岭</strong>：能结合 explain 讲出优化过程和效果的人，一定是真用过。</li>
+<li><strong>结合岗位</strong>：业务开发问到 Part 3 足够；DBA/基础架构/中间件团队才需要 Part 4 排障与 Part 5 演进。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>一条 SQL 怎么执行？→（连接→解析→优化→执行→引擎；8.0 无查询缓存）</li>
+<li>InnoDB vs MyISAM？→（事务/行锁/聚簇索引/crash-safe）</li>
+<li>为什么用 B+树？→（矮胖少 IO、叶子链表范围查；对比 B树/红黑树/哈希）</li>
+<li>聚簇/二级索引、回表、覆盖？→（叶子存整行 vs 存主键；覆盖免回表）</li>
+<li>ACID 与四隔离级别？→（undo/redo/锁+MVCC；RC 不可重复读）</li>
+<li>MVCC 怎么实现？→（undo 版本链 + ReadView；RC 每次生成、RR 首次生成）</li>
+<li>快照读 vs 当前读？→（SELECT vs FOR UPDATE；RR 当前读仍可能幻读）</li>
+<li>联合索引/最左前缀/ICP？→（从左有序不跳列；索引层先过滤减回表）</li>
+<li>锁与 next-key lock？→（S/X、意向锁、Gap+Record；锁范围防幻读）</li>
+<li>explain 看什么？索引失效场景？→（type/key/rows/Extra；函数/隐式转换/%前缀）</li>
+<li>深分页与 count 优化？→（游标续查/延迟关联；计数表/Redis）</li>
+<li>死锁排查/大事务/主从延迟？→（innodb status/data_locks；固定顺序、拆大事务、并行复制）</li>
+<li>MySQL 8.x 新特性？→（直方图、不可见索引、函数索引、Instant DDL）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–12 问 + 有实战案例 → L4</li>
+<li>答到第 13 问 + 体系化选型权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;索引越多越好&quot;、&quot;MySQL 索引用 B 树/红黑树实现&quot;、&quot;MVCC 不需要 undo log&quot;、&quot;redo log 和 binlog 是同一个东西&quot;、讲不清聚簇索引与回表的关系 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 MySQL 8.0 官方文档（InnoDB 存储引擎、事务隔离、EXPLAIN、并行查询与 Instant DDL 等章节）、《高性能 MySQL》《MySQL 技术内幕：InnoDB 存储引擎》及 2026 年后端面试趋势资料。题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

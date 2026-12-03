@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>Kafka 面试题库：原理 + 集群搭建 + 场景设计 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。版本以 Kafka 3.x（KRaft 模式）为准。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、基础与原理</h2>
+<h3 id="q1">1. Kafka 的基本架构？</h3>
+<p><strong>主问：</strong> Kafka 的基本架构？
+<strong>答</strong>：</p>
+<ul>
+<li><strong>Producer</strong> 发消息到 <strong>Topic</strong>；Topic 分成多个 <strong>Partition</strong>（分区内有序，是并行的最小单位）。</li>
+<li>每个分区有多个副本（<strong>Replica</strong>），其中一个是 <strong>Leader</strong>（负责读写），其他是 <strong>Follower</strong>（从 Leader 拉取同步）。</li>
+<li><strong>Broker</strong> 是服务器节点；<strong>Consumer Group</strong> 内每个分区只能被一个消费者消费，不同组互不影响（广播）。</li>
+<li><strong>Controller</strong> 管理元数据和分区 Leader 选举：老版本依赖 ZooKeeper，3.x 起用 KRaft（Raft 协议内置元数据管理），4.0 完全移除 ZooKeeper。</li>
+<li><strong>追问：为什么去掉 ZooKeeper？</strong> 运维两套系统成本高；分区元数据全量同步到 ZK 有瓶颈，Controller 故障切换要从 ZK 重新加载全部元数据，分区数到几十万时切换要几分钟；KRaft 元数据作为日志复制，切换秒级，支持百万分区。</li>
+</ul>
+<h3 id="q2">2. Kafka 为什么吞吐量高？</h3>
+<p><strong>主问：</strong> Kafka 为什么吞吐量高？</p>
+<ol>
+<li><strong>顺序写磁盘</strong>：消息追加写到分区日志文件末尾，顺序写速度接近内存。</li>
+<li><strong>Page Cache</strong>：写入只写到操作系统页缓存，由 OS 异步刷盘；消费者读最新数据通常直接命中缓存。</li>
+<li><strong>零拷贝</strong>：消费时用 <code>sendfile</code>，数据从页缓存直接到网卡，不经过用户态（减少 2 次拷贝和上下文切换）。</li>
+<li><strong>批量 + 压缩</strong>：Producer 按批次发送（<code>batch.size</code>、<code>linger.ms</code>），整批压缩（lz4、zstd），Broker 不解压直接存。</li>
+<li><strong>分区并行</strong>：多个分区分布在多个 Broker 上并行读写。</li>
+</ol>
+<ul>
+<li><strong>追问：零拷贝具体是什么？</strong> 传统方式：磁盘 → 内核缓冲区 → 用户缓冲区 → Socket 缓冲区 → 网卡，4 次拷贝、4 次上下文切换。<code>sendfile</code>：磁盘 → 内核页缓存 → 网卡（DMA gather），CPU 不参与拷贝。注意开启 SSL 后零拷贝失效（需要在用户态加密）。</li>
+<li><strong>追问：写入不刷盘，宕机会不会丢数据？</strong> 单机可能丢，Kafka 靠多副本保证可靠性，而不是靠刷盘。</li>
+</ul>
+<h3 id="q3">3. 存储结构？</h3>
+<p><strong>主问：</strong> 存储结构？
+<strong>答</strong>：每个分区是一个目录，里面按大小（默认 1GB）切分成多个 <strong>Segment</strong>：<code>.log</code>（消息数据）、<code>.index</code>（offset → 物理位置的稀疏索引）、<code>.timeindex</code>（时间戳 → offset）。</p>
+<ul>
+<li><strong>追问：怎么根据 offset 找消息？</strong> 先二分查找文件名（文件名是该段起始 offset）定位 Segment；再在 <code>.index</code> 里二分找不大于目标的最近索引项（稀疏索引，每 4KB 一条）；然后从该物理位置顺序扫描。</li>
+<li><strong>追问：消息怎么删除？</strong> 按时间（<code>retention.ms</code>，默认 7 天）或大小清理整个旧 Segment；或者 <code>cleanup.policy=compact</code> 日志压缩：同一个 key 只保留最新值（<code>__consumer_offsets</code> 就是这样）。</li>
+</ul>
+<h3 id="q4">4. 副本同步机制？ISR、HW、LEO？</h3>
+<p><strong>主问：</strong> 副本同步机制？ISR、HW、LEO？
+<strong>答</strong>：</p>
+<ul>
+<li><strong>ISR</strong>（In-Sync Replicas）：跟 Leader 保持同步的副本集合；Follower 超过 <code>replica.lag.time.max.ms</code>（默认 30 秒）没追上就被踢出 ISR。</li>
+<li><strong>LEO</strong>（Log End Offset）：每个副本下一条要写入的位置。</li>
+<li><strong>HW</strong>（High Watermark）：ISR 中所有副本 LEO 的最小值，消费者只能读到 HW 之前的消息（已被所有 ISR 副本确认的）。</li>
+<li><strong>追问：HW 机制有什么问题？Leader Epoch 解决什么？</strong> 旧版靠 HW 截断日志，Leader 切换时 Follower 的 HW 更新有延迟，可能导致数据丢失或副本不一致。0.11 引入 Leader Epoch（<code>&lt;epoch, 起始 offset&gt;</code>），Follower 恢复时向新 Leader 请求该 epoch 的结束位置再截断，不再依赖 HW。</li>
+<li><strong>追问：Leader 挂了怎么选新 Leader？</strong> Controller 从 ISR 里选第一个存活副本。<code>unclean.leader.election.enable=false</code>（默认）时 ISR 为空就不选，分区不可用；设为 true 会选非 ISR 副本，可用但会丢数据。</li>
+</ul>
+<h3 id="q5">5. 怎么保证消息不丢失？（必问）</h3>
+<p><strong>主问：</strong> 怎么保证消息不丢失？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>风险</th>
+<th>配置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>生产者</td>
+<td>发送失败、只写到 Leader 就挂</td>
+<td><code>acks=all</code>、<code>retries</code> 足够大、用带回调的 <code>send</code>，回调里处理失败</td>
+</tr>
+<tr>
+<td>Broker</td>
+<td>Leader 挂了没同步的副本被选上</td>
+<td><code>replication.factor&gt;=3</code>、<code>min.insync.replicas=2</code>、<code>unclean.leader.election.enable=false</code></td>
+</tr>
+<tr>
+<td>消费者</td>
+<td>自动提交 offset 后处理失败</td>
+<td><code>enable.auto.commit=false</code>，处理成功后手动提交</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：acks 三种值？</strong> 0 不等确认（最快，可能丢）；1 Leader 写入就确认（Leader 挂了可能丢）；all/-1 ISR 全部写入才确认。</li>
+<li><strong>追问：<code>acks=all</code> 但 ISR 只剩 Leader 一个呢？</strong> 就退化成 acks=1，所以要配 <code>min.insync.replicas=2</code>，ISR 不足时写入报 <code>NotEnoughReplicas</code>，宁可不可用也不丢。</li>
+</ul>
+<h3 id="q6">6. 怎么保证消息不重复？幂等和事务？</h3>
+<p><strong>主问：</strong> 怎么保证消息不重复？幂等和事务？
+<strong>答</strong>：Kafka 默认是 at-least-once（至少一次），重复消费不可避免，关键是<strong>消费端幂等</strong>。</p>
+<ul>
+<li><strong>生产者幂等</strong>（<code>enable.idempotence=true</code>，3.0 起默认开启）：每个 Producer 有 PID，每个分区的消息带递增序列号，Broker 发现重复序列号直接丢弃。只能保证单分区、单会话内不重复（Producer 重启 PID 会变）。</li>
+<li><strong>事务</strong>（<code>transactional.id</code>）：跨分区原子写入，配合 <code>sendOffsetsToTransaction</code> 实现&quot;消费-处理-生产&quot;的 exactly-once（Kafka Streams 常用）；消费者要设 <code>isolation.level=read_committed</code>。</li>
+<li><strong>消费端幂等</strong>：数据库唯一索引、Redis <code>SET NX</code> 记录消息 ID、状态机（<code>UPDATE ... WHERE status=?</code>）、乐观锁版本号。</li>
+<li><strong>追问：事务能保证&quot;写数据库 + 发消息&quot;的原子性吗？</strong> 不能，Kafka 事务只管 Kafka 内部。业务和消息一致要用本地消息表 / Outbox 模式 + CDC（Debezium）。</li>
+</ul>
+<h3 id="q7">7. 怎么保证消息顺序？</h3>
+<p><strong>主问：</strong> 怎么保证消息顺序？
+<strong>答</strong>：Kafka 只保证分区内有序。需要有序的消息用相同的 key（比如订单号），会被哈希到同一分区。</p>
+<ul>
+<li><strong>追问：生产者重试会打乱顺序吗？</strong> <code>max.in.flight.requests.per.connection&gt;1</code> 时，批次 1 失败重试、批次 2 已成功会乱序。开启幂等后（要求 in-flight ≤ 5）Broker 按序列号保证顺序；不开幂等就要设为 1。</li>
+<li><strong>追问：消费端多线程处理会乱序吗？</strong> 会。解决：按 key 哈希到固定线程的内存队列，每个线程串行处理同一 key。</li>
+<li><strong>追问：扩容分区会影响顺序吗？</strong> 会。分区数变了，同一个 key 哈希到的分区可能变化，扩容瞬间新旧分区的消息顺序无法保证。需要严格有序时，扩容前停写或做好业务容错。</li>
+</ul>
+<h3 id="q8">8. 消费者组和 Rebalance？</h3>
+<p><strong>主问：</strong> 消费者组和 Rebalance？
+<strong>答</strong>：组内消费者和分区的分配关系发生变化时触发 Rebalance：消费者加入或退出、心跳超时、订阅的 Topic 分区数变化。</p>
+<ul>
+<li><strong>追问：Rebalance 有什么问题？</strong> 老的 Eager 协议期间整个组停止消费（Stop The World）；可能导致重复消费（offset 没提交就被分走）。</li>
+<li><strong>追问：怎么避免不必要的 Rebalance？</strong><ul>
+<li><code>session.timeout.ms</code>（如 45s）和 <code>heartbeat.interval.ms</code>（约 1/3）合理设置，避免网络抖动被踢。</li>
+<li><code>max.poll.interval.ms</code>（默认 5 分钟）要大于一批消息的处理时间，或减小 <code>max.poll.records</code>；超过就被认为卡死而踢出（最常见的原因）。</li>
+<li>用 <strong>CooperativeStickyAssignor</strong>（增量协作式 Rebalance，只迁移需要变动的分区）。</li>
+<li><strong>静态成员</strong>（<code>group.instance.id</code>）：重启不触发 Rebalance。</li>
+<li>Kafka 3.7+ 新的消费者组协议（KIP-848）把分配逻辑放到 Broker，进一步减少停顿。</li>
+</ul>
+</li>
+<li><strong>追问：分区分配策略？</strong> Range（按 Topic 连续分配，可能不均）、RoundRobin、Sticky（尽量保持原分配）、CooperativeSticky（推荐）。</li>
+<li><strong>追问：消费者数量大于分区数？</strong> 多出来的消费者空闲。所以分区数决定了消费并行度上限。</li>
+</ul>
+<h3 id="q9">9. offset 怎么管理？</h3>
+<p><strong>主问：</strong> offset 怎么管理？</p>
+<ul>
+<li>提交到内部 Topic <code>__consumer_offsets</code>（compact 策略），key 是 <code>group + topic + partition</code>。</li>
+<li>自动提交：每 5 秒提交上次 poll 的位置，可能丢消息（处理失败但已提交）或重复。</li>
+<li>手动提交：<code>commitSync</code>（阻塞重试）、<code>commitAsync</code>（不重试，用回调记录失败）。常见组合：平时异步提交，关闭消费者前同步提交一次。</li>
+<li><strong>追问：<code>auto.offset.reset</code>？</strong> 没有已提交 offset（新组或 offset 过期）时：<code>earliest</code> 从头消费，<code>latest</code> 从最新消费，<code>none</code> 抛异常。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、集群与运维</h2>
+<h3 id="q10">10. 分区数怎么定？越多越好吗？</h3>
+<p><strong>主问：</strong> 分区数怎么定？越多越好吗？</p>
+<ul>
+<li>估算：<code>分区数 = max(目标吞吐/单分区生产吞吐, 目标吞吐/单分区消费吞吐)</code>；单分区一般 10~50MB/s。</li>
+<li>不是越多越好：每个分区占用文件句柄和内存（批次缓冲）、Leader 选举和元数据开销变大、端到端延迟（复制）增加。</li>
+<li>分区只能增加不能减少。</li>
+</ul>
+<h3 id="q11">11. 消息积压怎么处理？（必问）</h3>
+<p><strong>主问：</strong> 消息积压怎么处理？（必问）</p>
+<ol>
+<li><strong>先定位原因</strong>：消费者报错卡住（毒消息反复重试）？下游数据库慢？流量突增？</li>
+<li><strong>扩消费者</strong>：消费者数 &lt; 分区数时直接加实例。</li>
+<li><strong>分区已用满</strong>：临时建一个分区更多的新 Topic（比如 10 倍），写一个转发程序把积压消息不处理直接转发过去，再用 10 倍的消费者消费新 Topic。</li>
+<li><strong>消费端提速</strong>：批量拉取批量写库、单分区内多线程（按 key 分线程保证顺序）、异步化。</li>
+<li><strong>降级</strong>：非核心消息直接跳过（记录 offset 范围事后补偿）。</li>
+</ol>
+<ul>
+<li><strong>追问：消息过期被删除了？</strong> 超过 retention 会丢失，需要从源头（数据库、日志）补数据。所以监控 Consumer Lag 告警很重要（Burrow、Kafka Exporter + Prometheus）。</li>
+</ul>
+<h3 id="q12">12. Kafka 和 RocketMQ、RabbitMQ 对比？</h3>
+<p><strong>主问：</strong> Kafka 和 RocketMQ、RabbitMQ 对比？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Kafka</th>
+<th>RocketMQ</th>
+<th>RabbitMQ</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>吞吐</td>
+<td>极高（百万级）</td>
+<td>高（十万级）</td>
+<td>万级</td>
+</tr>
+<tr>
+<td>延迟</td>
+<td>毫秒级</td>
+<td>毫秒级</td>
+<td>微秒级</td>
+</tr>
+<tr>
+<td>延迟消息</td>
+<td>不支持（需自己实现）</td>
+<td>支持任意时间（5.x）</td>
+<td>插件 / 死信</td>
+</tr>
+<tr>
+<td>事务消息</td>
+<td>Kafka 内事务</td>
+<td>半消息 + 回查（业务和消息一致）</td>
+<td>有但性能差</td>
+</tr>
+<tr>
+<td>消息重试 / 死信</td>
+<td>需自己实现</td>
+<td>内置</td>
+<td>内置</td>
+</tr>
+<tr>
+<td>消息过滤</td>
+<td>不支持</td>
+<td>Tag / SQL92</td>
+<td>Routing Key</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>日志、大数据、流处理</td>
+<td>电商业务、交易</td>
+<td>中小规模业务、复杂路由</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-3">三、docker-compose 搭建 3 节点 KRaft 集群 + Kafka UI</h2>
+<pre><code class="language-yaml"># docker-compose.yml
+x-kafka: &amp;kafka
+  image: bitnami/kafka:3.7
+  networks: [kfk]
+
+x-env: &amp;env
+  KAFKA_CFG_PROCESS_ROLES: controller,broker          # 每个节点既是 controller 又是 broker
+  KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka1:9093,2@kafka2:9093,3@kafka3:9093
+  KAFKA_KRAFT_CLUSTER_ID: abcdefghijklmnopqrstuv      # 三个节点必须一致（22 位 base64）
+  KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_CFG_INTER_BROKER_LISTENER_NAME: INTERNAL
+  KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+  KAFKA_CFG_DEFAULT_REPLICATION_FACTOR: 3
+  KAFKA_CFG_MIN_INSYNC_REPLICAS: 2
+  KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: 2
+  KAFKA_CFG_NUM_PARTITIONS: 6
+  KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: &quot;false&quot;
+
+services:
+  kafka1:
+    &lt;&lt;: *kafka
+    ports: [&quot;19092:19092&quot;]
+    environment:
+      &lt;&lt;: *env
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_LISTENERS: INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka1:9092,EXTERNAL://localhost:19092
+    volumes: [&quot;./data/k1:/bitnami/kafka&quot;]
+  kafka2:
+    &lt;&lt;: *kafka
+    ports: [&quot;29092:29092&quot;]
+    environment:
+      &lt;&lt;: *env
+      KAFKA_CFG_NODE_ID: 2
+      KAFKA_CFG_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka2:9092,EXTERNAL://localhost:29092
+    volumes: [&quot;./data/k2:/bitnami/kafka&quot;]
+  kafka3:
+    &lt;&lt;: *kafka
+    ports: [&quot;39092:39092&quot;]
+    environment:
+      &lt;&lt;: *env
+      KAFKA_CFG_NODE_ID: 3
+      KAFKA_CFG_LISTENERS: INTERNAL://:9092,EXTERNAL://:39092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka3:9092,EXTERNAL://localhost:39092
+    volumes: [&quot;./data/k3:/bitnami/kafka&quot;]
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    ports: [&quot;8088:8080&quot;]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:9092,kafka2:9092,kafka3:9092
+    depends_on: [kafka1, kafka2, kafka3]
+    networks: [kfk]
+
+networks:
+  kfk: {}
+</code></pre>
+<pre><code class="language-bash">mkdir -p data/k{1,2,3} &amp;&amp; chmod 777 data/*
+docker compose up -d
+
+# 建 Topic：6 分区 3 副本
+docker exec -it $(docker ps -qf name=kafka1) kafka-topics.sh --bootstrap-server kafka1:9092 \
+  --create --topic order-events --partitions 6 --replication-factor 3
+
+docker exec -it $(docker ps -qf name=kafka1) kafka-topics.sh --bootstrap-server kafka1:9092 \
+  --describe --topic order-events      # 查看每个分区的 Leader、Replicas、Isr
+
+# 消费积压
+docker exec -it $(docker ps -qf name=kafka1) kafka-consumer-groups.sh --bootstrap-server kafka1:9092 \
+  --describe --group order-cg          # LAG 列
+</code></pre>
+<blockquote>
+<p>关键点：<strong>双 listener</strong>。容器之间用 <code>INTERNAL://kafkaN:9092</code> 通信，宿主机上的 Java 程序用 <code>EXTERNAL://localhost:x9092</code> 连接。只配一个 listener 时最常见的错误是客户端能连上 bootstrap，但拿到的元数据地址是容器名，解析不了。</p>
+</blockquote>
+<ul>
+<li><strong>追问：演示 Leader 切换？</strong> <code>docker stop kafka1</code>，再 describe，原来 Leader 是 1 的分区换成 ISR 里的其他副本；生产者 <code>acks=all</code> + <code>min.insync.replicas=2</code> 时仍可写入，再停一个就报 <code>NotEnoughReplicas</code>。</li>
+<li><strong>追问：分区重分配？</strong> 新增 Broker 后用 <code>kafka-reassign-partitions.sh</code> 生成并执行迁移计划，可以用 <code>--throttle</code> 限速。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、场景设计题</h2>
+<h3 id="场景1-订单系统的异步解耦">场景1：订单系统的异步解耦（下单后发券、加积分、通知、更新搜索）</h3>
+<p><strong>1）设计</strong></p>
+<pre><code>订单服务 ─(本地事务：写订单 + 写 outbox 表)─&gt; Debezium / 定时任务扫 outbox ─&gt; Kafka order-events
+                                                                    ├─ 积分服务（cg-points）
+                                                                    ├─ 优惠券服务（cg-coupon）
+                                                                    ├─ 通知服务（cg-notify）
+                                                                    └─ ES 同步（cg-search）
+</code></pre>
+<ul>
+<li>key = 订单号，保证同一订单的&quot;创建 → 支付 → 发货&quot;有序。</li>
+<li>每个下游一个消费者组，互不影响。</li>
+</ul>
+<p><strong>2）追问</strong></p>
+<ul>
+<li><strong>Q：为什么要 Outbox，不直接在代码里发 Kafka？</strong> 写库成功、发消息失败（或反过来）就不一致；Outbox 把消息和业务放进同一个本地事务，再由 CDC 或轮询可靠投递，at-least-once。</li>
+<li><strong>Q：下游重复消费？</strong> 积分服务以 <code>订单号 + 事件类型</code> 建唯一索引；重复插入直接忽略。</li>
+<li><strong>Q：某个下游一直失败（毒消息）？</strong> 有限次重试后发到 <code>order-events.DLT</code> 死信 Topic，告警并人工或定时重放，不能阻塞后面的消息。</li>
+<li><strong>Q：需要&quot;支付后 30 分钟没发货就提醒&quot;这种延迟？</strong> Kafka 不支持延迟消息，可以用 Redis ZSet / 时间轮 / 分级延迟 Topic（<code>delay-1m</code>、<code>delay-5m</code>...），或在这个场景用 RocketMQ。</li>
+</ul>
+<h3 id="场景2-日志-埋点数据收集">场景2：日志 / 埋点数据收集（每天百亿条）</h3>
+<pre><code>App / 服务 ─&gt; Filebeat / SDK ─&gt; Kafka（按业务分 Topic，几十到上百分区）─&gt; Flink 实时计算 ─&gt; ClickHouse / ES / HDFS
+</code></pre>
+<ul>
+<li><strong>生产者调优</strong>：<code>linger.ms=20</code>、<code>batch.size=256KB</code>、<code>compression.type=zstd</code>、<code>acks=1</code>（日志允许极少量丢失，换吞吐）。</li>
+<li><strong>追问：埋点数据不需要有序，key 怎么设？</strong> 不设 key，3.x 默认 Sticky 分区（同一批次发同一分区，满了再换），批次更大、吞吐更高。</li>
+<li><strong>追问：同一用户的行为要按顺序计算（会话分析）？</strong> key = userId；注意大 V 或机器人导致数据倾斜，可以在 key 加随机后缀先局部聚合。</li>
+<li><strong>追问：怎么做到 exactly-once 写入 ClickHouse？</strong> Flink checkpoint + Kafka 事务 source，sink 端用幂等写（ReplacingMergeTree）或两阶段提交。</li>
+</ul>
+<h3 id="场景3-秒杀-大促削峰">场景3：秒杀 / 大促削峰</h3>
+<ul>
+<li>秒杀请求在 Redis 扣库存成功后，把下单消息写 Kafka，订单服务按数据库能承受的速度消费（比如每秒 2000 单）。</li>
+<li><strong>追问：消息积压用户一直等？</strong> 前端显示&quot;排队中&quot;并轮询订单状态；设置消费超时，超过一定时间未处理则回补库存、通知失败。</li>
+<li><strong>追问：怎么限制消费速度？</strong> 控制消费者实例数和 <code>max.poll.records</code>；或者消费者内用令牌桶限流。</li>
+</ul>
+<h3 id="场景4-数据库变更同步">场景4：数据库变更同步（CDC）</h3>
+<pre><code>MySQL binlog ─&gt; Debezium / Canal ─&gt; Kafka（一张表一个 Topic，key = 主键）─&gt; 消费者 ─&gt; ES / Redis / 数仓
+</code></pre>
+<ul>
+<li><strong>追问：为什么 key 要用主键？</strong> 同一行的变更进同一分区，保证有序，否则 UPDATE 可能比 INSERT 先到。</li>
+<li><strong>追问：表的全量初始化？</strong> Debezium 先做 snapshot 再接增量 binlog；或者全量导入 + 从记录的 binlog 位点开始增量。</li>
+<li><strong>追问：配合 compact Topic？</strong> 用 <code>cleanup.policy=compact</code>，Topic 中每个主键只保留最新一条，新消费者从头读就能得到全量最新数据（类似物化表）。</li>
+</ul>
+<h3 id="场景5-消息积压-1000-万条-怎么快速恢复">场景5：消息积压 1000 万条，怎么快速恢复？</h3>
+<ol>
+<li>看 Lag 和消费者日志，确认是不是某条消息一直失败重试（先修复或跳过）。</li>
+<li>下游是瓶颈（数据库慢）就先解决下游；消费者是瓶颈就扩容。</li>
+<li>分区数不够：建临时 Topic（比如原来 6 分区 → 60 分区），转发程序只转发不处理，60 个消费者并行消费。</li>
+<li>消费端改为批量处理：一次 poll 500 条，批量 insert / 批量 Redis pipeline。</li>
+<li>恢复后复盘：加 Lag 告警、压测确定消费能力、预留分区。</li>
+</ol>
+<h3 id="场景6-多机房-跨集群数据同步">场景6：多机房 / 跨集群数据同步</h3>
+<ul>
+<li>MirrorMaker 2（基于 Kafka Connect）把 A 机房 Topic 复制到 B 机房，Topic 带前缀（<code>A.order-events</code>），同时同步消费者 offset 映射。</li>
+<li><strong>追问：切换机房后 offset 对不上？</strong> MM2 的 checkpoint 会把源集群 offset 转换为目标集群 offset，消费者用 <code>RemoteClusterUtils.translateOffsets</code> 获取，避免大量重复或丢失。</li>
+</ul>
+<h3 id="场景7-用-kafka-做延迟重试">场景7：用 Kafka 做延迟重试</h3>
+<ul>
+<li>主 Topic 消费失败 → 发到 <code>retry-5s</code> → 再失败 → <code>retry-1m</code> → <code>retry-10m</code> → 还失败 → <code>DLT</code>。</li>
+<li>每个重试 Topic 的消费者判断消息时间戳，没到时间就 <code>pause</code> 分区，<code>sleep</code> 后 <code>resume</code>（不能直接 sleep 过长，会超过 <code>max.poll.interval.ms</code>）。</li>
+<li>Spring Kafka 的 <code>@RetryableTopic</code> 已经实现了这一套。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、Java 实现（Spring Boot 3 + Spring Kafka）</h2>
+<h3 id="s5-1">5.1 依赖与配置</h3>
+<pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.springframework.kafka&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-kafka&lt;/artifactId&gt;
+&lt;/dependency&gt;
+</code></pre>
+<pre><code class="language-yaml">spring:
+  kafka:
+    bootstrap-servers: localhost:19092,localhost:29092,localhost:39092
+    producer:
+      acks: all
+      retries: 2147483647
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      compression-type: lz4
+      batch-size: 65536
+      properties:
+        enable.idempotence: true
+        linger.ms: 10
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: 120000
+    consumer:
+      group-id: order-cg
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      max-poll-records: 200
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: &quot;com.demo.*&quot;
+        max.poll.interval.ms: 300000
+        session.timeout.ms: 45000
+        partition.assignment.strategy: org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+        isolation.level: read_committed
+    listener:
+      ack-mode: manual_immediate
+      concurrency: 3            # 每个实例 3 个消费线程，总线程数不超过分区数
+</code></pre>
+<blockquote>
+<p><code>ErrorHandlingDeserializer</code> 很重要：一条格式错误的消息反序列化失败时，不会导致消费者无限循环报错（毒消息），而是交给错误处理器进死信。</p>
+</blockquote>
+<h3 id="s5-2">5.2 Topic 声明</h3>
+<pre><code class="language-java">@Configuration
+public class TopicConfig {
+    @Bean public NewTopic orderEvents() {
+        return TopicBuilder.name(&quot;order-events&quot;).partitions(6).replicas(3)
+                .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, &quot;2&quot;).build();
+    }
+    @Bean public NewTopic orderEventsDlt() {
+        return TopicBuilder.name(&quot;order-events.DLT&quot;).partitions(6).replicas(3).build();
+    }
+}
+</code></pre>
+<h3 id="s5-3">5.3 生产者：带回调、按订单号分区</h3>
+<pre><code class="language-java">public record OrderEvent(String eventId, String orderNo, String type, long amount, long ts) {}
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class OrderEventProducer {
+
+    private final KafkaTemplate&lt;String, OrderEvent&gt; kafka;
+
+    public CompletableFuture&lt;SendResult&lt;String, OrderEvent&gt;&gt; send(OrderEvent e) {
+        // key=订单号：同一订单的事件进同一分区，保证有序
+        return kafka.send(&quot;order-events&quot;, e.orderNo(), e)
+                .whenComplete((r, ex) -&gt; {
+                    if (ex != null) {
+                        // 重试耗尽仍失败（delivery.timeout.ms 到期）：记录下来，由补偿任务重发
+                        log.error(&quot;send fail eventId={}&quot;, e.eventId(), ex);
+                    } else {
+                        var m = r.getRecordMetadata();
+                        log.debug(&quot;sent {} -&gt; p{}@{}&quot;, e.eventId(), m.partition(), m.offset());
+                    }
+                });
+    }
+}
+</code></pre>
+<h3 id="s5-4">5.4 Outbox：业务和消息的可靠一致</h3>
+<pre><code class="language-java">// 表：outbox(id PK, topic, msg_key, payload JSON, status TINYINT, retry INT, created_at)
+@Service
+@RequiredArgsConstructor
+public class OrderService {
+    private final OrderMapper orderMapper;
+    private final OutboxMapper outboxMapper;
+    private final ObjectMapper json;
+
+    @Transactional
+    public void createOrder(Order o) throws JsonProcessingException {
+        orderMapper.insert(o);
+        var evt = new OrderEvent(UUID.randomUUID().toString(), o.orderNo(), &quot;CREATED&quot;, o.amount(), System.currentTimeMillis());
+        outboxMapper.insert(new Outbox(evt.eventId(), &quot;order-events&quot;, o.orderNo(), json.writeValueAsString(evt)));
+        // 同一个本地事务：订单和消息要么都在，要么都不在
+    }
+}
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class OutboxRelay {
+    private final OutboxMapper outboxMapper;
+    private final KafkaTemplate&lt;String, String&gt; kafka;   // 直接发 JSON 字符串
+
+    @Scheduled(fixedDelay = 1000)
+    public void relay() {
+        // SELECT ... WHERE status=0 ORDER BY id LIMIT 200 FOR UPDATE SKIP LOCKED（多实例不重复）
+        for (Outbox m : outboxMapper.lockPending(200)) {
+            try {
+                kafka.send(m.topic(), m.msgKey(), m.payload()).get(5, TimeUnit.SECONDS);
+                outboxMapper.markSent(m.id());
+            } catch (Exception e) {
+                outboxMapper.incRetry(m.id());
+                log.warn(&quot;relay fail {}&quot;, m.id(), e);
+            }
+        }
+    }
+}
+</code></pre>
+<blockquote>
+<p>发送成功但 <code>markSent</code> 前宕机会重发一次，所以消费端必须幂等。生产上更推荐 Debezium 监听 outbox 表 binlog，延迟更低，不用轮询。</p>
+</blockquote>
+<h3 id="s5-5">5.5 消费者：手动提交 + 幂等 + 重试 + 死信</h3>
+<pre><code class="language-java">@Component
+@RequiredArgsConstructor
+@Slf4j
+public class PointsConsumer {
+
+    private final StringRedisTemplate redis;
+    private final PointsMapper pointsMapper;
+
+    @KafkaListener(topics = &quot;order-events&quot;, groupId = &quot;cg-points&quot;)
+    public void onEvent(ConsumerRecord&lt;String, OrderEvent&gt; rec, Acknowledgment ack) {
+        OrderEvent e = rec.value();
+        if (!&quot;PAID&quot;.equals(e.type())) { ack.acknowledge(); return; }
+
+        // 第一层幂等：Redis 快速判重（7 天）
+        Boolean first = redis.opsForValue().setIfAbsent(&quot;mq:done:points:&quot; + e.eventId(), &quot;1&quot;, Duration.ofDays(7));
+        if (Boolean.FALSE.equals(first)) { ack.acknowledge(); return; }
+
+        try {
+            // 第二层幂等：points_log 表 (event_id) 唯一索引
+            pointsMapper.addPoints(e.eventId(), e.orderNo(), e.amount() / 100);
+            ack.acknowledge();
+        } catch (DuplicateKeyException dup) {
+            ack.acknowledge();
+        } catch (Exception ex) {
+            redis.delete(&quot;mq:done:points:&quot; + e.eventId());   // 处理失败，释放判重标记以便重试
+            throw ex;                                         // 交给错误处理器重试 / 进死信
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-java">@Configuration
+public class KafkaErrorConfig {
+    /** 重试 3 次（间隔 1s、2s、4s），仍失败发到 &lt;topic&gt;.DLT，同一分区号 */
+    @Bean
+    public DefaultErrorHandler errorHandler(KafkaTemplate&lt;Object, Object&gt; template) {
+        var recoverer = new DeadLetterPublishingRecoverer(template,
+                (rec, ex) -&gt; new TopicPartition(rec.topic() + &quot;.DLT&quot;, rec.partition()));
+        var backoff = new ExponentialBackOffWithMaxRetries(3);
+        backoff.setInitialInterval(1000);
+        backoff.setMultiplier(2);
+        var handler = new DefaultErrorHandler(recoverer, backoff);
+        // 这类异常重试也没用，直接进死信
+        handler.addNotRetryableExceptions(IllegalArgumentException.class,
+                org.springframework.messaging.converter.MessageConversionException.class);
+        return handler;
+    }
+}
+</code></pre>
+<blockquote>
+<p>Spring Boot 会自动把容器中唯一的 <code>CommonErrorHandler</code> Bean 设置到默认监听容器工厂上。注意阻塞式重试期间该分区后面的消息会暂停；不想阻塞就用 5.7 的非阻塞重试。</p>
+</blockquote>
+<h3 id="s5-6">5.6 批量消费 + 按 key 分线程（保序提速）</h3>
+<pre><code class="language-java">@Component
+@Slf4j
+public class BatchOrderConsumer {
+
+    private static final int WORKERS = 8;
+    private final ExecutorService[] lanes = IntStream.range(0, WORKERS)
+            .mapToObj(i -&gt; Executors.newSingleThreadExecutor()).toArray(ExecutorService[]::new);
+
+    @KafkaListener(topics = &quot;order-events&quot;, groupId = &quot;cg-search&quot;, batch = &quot;true&quot;,
+                   properties = &quot;max.poll.records=500&quot;)
+    public void onBatch(List&lt;ConsumerRecord&lt;String, OrderEvent&gt;&gt; records, Acknowledgment ack) throws Exception {
+        List&lt;Future&lt;?&gt;&gt; fs = new ArrayList&lt;&gt;();
+        // 同一订单号进同一条单线程&quot;车道&quot;，保证顺序；不同订单并行
+        Map&lt;Integer, List&lt;ConsumerRecord&lt;String, OrderEvent&gt;&gt;&gt; byLane = records.stream()
+                .collect(Collectors.groupingBy(r -&gt; Math.floorMod(r.key().hashCode(), WORKERS)));
+        byLane.forEach((lane, list) -&gt; fs.add(lanes[lane].submit(() -&gt; list.forEach(this::handle))));
+        for (Future&lt;?&gt; f : fs) f.get(60, TimeUnit.SECONDS);   // 整批处理完再提交
+        ack.acknowledge();
+    }
+
+    private void handle(ConsumerRecord&lt;String, OrderEvent&gt; r) {
+        // 写 ES / 数据库，必须幂等
+    }
+}
+</code></pre>
+<blockquote>
+<p>必须等整批完成再提交 offset，否则会出现&quot;后面的提交了、前面的还没处理完就宕机&quot;导致丢消息。整批处理时间要小于 <code>max.poll.interval.ms</code>。</p>
+</blockquote>
+<h3 id="s5-7">5.7 非阻塞重试（@RetryableTopic）</h3>
+<pre><code class="language-java">@Component
+@Slf4j
+public class NotifyConsumer {
+
+    @RetryableTopic(attempts = &quot;4&quot;,
+            backoff = @Backoff(delay = 5000, multiplier = 6.0),   // 5s → 30s → 3min
+            dltTopicSuffix = &quot;.DLT&quot;,
+            exclude = { IllegalArgumentException.class })
+    @KafkaListener(topics = &quot;order-events&quot;, groupId = &quot;cg-notify&quot;)
+    public void onEvent(OrderEvent e) {
+        sendSms(e);   // 失败抛异常，消息转到 order-events-retry-5000 等重试 Topic，主 Topic 继续往下消费
+    }
+
+    @DltHandler
+    public void dlt(OrderEvent e, @Header(KafkaHeaders.ORIGINAL_TOPIC) String topic) {
+        log.error(&quot;notify finally failed {} from {}&quot;, e.eventId(), topic);   // 告警、落库等人工处理
+    }
+
+    private void sendSms(OrderEvent e) { /* ... */ }
+}
+</code></pre>
+<blockquote>
+<p>非阻塞重试会打乱顺序（失败的消息去了重试 Topic，后面的消息先处理了），所以只适合不要求顺序的场景，比如通知。</p>
+</blockquote>
+<h3 id="s5-8">5.8 事务：消费-处理-生产 exactly-once</h3>
+<pre><code class="language-java">// 生产者配置 spring.kafka.producer.transaction-id-prefix: tx-order-
+@Component
+@RequiredArgsConstructor
+public class OrderAggregator {
+
+    private final KafkaTemplate&lt;String, OrderEvent&gt; kafka;
+
+    // Spring Kafka 容器检测到事务型 KafkaTemplate 后，会在事务中提交消费 offset（sendOffsetsToTransaction）
+    @KafkaListener(topics = &quot;order-events&quot;, groupId = &quot;cg-agg&quot;)
+    @Transactional(&quot;kafkaTransactionManager&quot;)
+    public void onEvent(OrderEvent e) {
+        if (&quot;PAID&quot;.equals(e.type())) {
+            kafka.send(&quot;order-paid-stats&quot;, e.orderNo(), e);
+        }
+        // 输出消息和输入 offset 在同一个 Kafka 事务里提交：要么都成功，要么都回滚
+    }
+}
+</code></pre>
+<blockquote>
+<p>下游消费 <code>order-paid-stats</code> 要设 <code>isolation.level=read_committed</code>，否则会读到回滚的消息。</p>
+</blockquote>
+<h3 id="s5-9">5.9 积压时手动重置 offset / 跳过</h3>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class OffsetAdmin {
+    private final KafkaAdmin kafkaAdmin;
+
+    /** 把消费者组某个分区的 offset 重置到指定时间点（组必须先停掉） */
+    public void resetToTime(String group, String topic, long timestamp) throws Exception {
+        try (AdminClient admin = AdminClient.create(kafkaAdmin.getConfigurationProperties())) {
+            var parts = admin.describeTopics(List.of(topic)).allTopicNames().get().get(topic).partitions();
+            Map&lt;TopicPartition, OffsetSpec&gt; spec = new HashMap&lt;&gt;();
+            parts.forEach(p -&gt; spec.put(new TopicPartition(topic, p.partition()), OffsetSpec.forTimestamp(timestamp)));
+            var offsets = admin.listOffsets(spec).all().get();
+            Map&lt;TopicPartition, OffsetAndMetadata&gt; commit = new HashMap&lt;&gt;();
+            offsets.forEach((tp, info) -&gt; { if (info.offset() &gt;= 0) commit.put(tp, new OffsetAndMetadata(info.offset())); });
+            admin.alterConsumerGroupOffsets(group, commit).all().get();
+        }
+    }
+}
+</code></pre>
+<blockquote>
+<p>命令行等价：<code>kafka-consumer-groups.sh --group cg-points --topic order-events --reset-offsets --to-datetime 2026-11-28T00:00:00.000 --execute</code>。</p>
+</blockquote>
+<h3 id="s5-10">5.10 代码亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>代码点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>acks=all</code> + 幂等 + <code>min.insync.replicas=2</code></td>
+<td>生产端和 Broker 端不丢</td>
+</tr>
+<tr>
+<td>key = 订单号</td>
+<td>分区内有序</td>
+</tr>
+<tr>
+<td>Outbox + 中继 / CDC</td>
+<td>业务和消息一致，at-least-once</td>
+</tr>
+<tr>
+<td>Redis 判重 + 唯一索引</td>
+<td>两层消费幂等，失败释放标记</td>
+</tr>
+<tr>
+<td><code>ErrorHandlingDeserializer</code> + DLT</td>
+<td>毒消息不卡死消费</td>
+</tr>
+<tr>
+<td>按 key 分车道 + 整批提交</td>
+<td>提速又保序，不丢消息</td>
+</tr>
+<tr>
+<td><code>@RetryableTopic</code></td>
+<td>非阻塞重试，但会乱序</td>
+</tr>
+<tr>
+<td>事务 + read_committed</td>
+<td>消费-生产 exactly-once</td>
+</tr>
+<tr>
+<td>CooperativeSticky + 静态成员</td>
+<td>减少 Rebalance 影响</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-6">六、答题模板</h2>
+<ol>
+<li><strong>架构</strong>：Topic / Partition / Replica / Consumer Group / KRaft。</li>
+<li><strong>高性能</strong>：顺序写、Page Cache、零拷贝、批量压缩。</li>
+<li><strong>可靠性三板斧</strong>：生产端 acks、Broker 端副本、消费端手动提交。</li>
+<li><strong>重复和顺序</strong>：幂等生产者 + 消费端幂等；同 key 同分区。</li>
+<li><strong>运维</strong>：积压处理、Rebalance、分区规划、监控 Lag。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

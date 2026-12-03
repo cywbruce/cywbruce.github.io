@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/ai" data-discover="true">ai</a></p><h1>小模型微调后能干什么？0.5B / 3B 场景清单</h1><time dateTime="2026-11-08">2026-11-08</time><div class="post-body"><h2 id="核心逻辑">核心逻辑</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>大模型</th>
+<th>小模型微调</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>角色</td>
+<td>通才</td>
+<td>专才</td>
+</tr>
+<tr>
+<td>代价</td>
+<td>贵、相对慢、偏云端</td>
+<td>便宜、快、可边缘/内网</td>
+</tr>
+<tr>
+<td>本质</td>
+<td>通用能力</td>
+<td><strong>用极窄任务换效率与成本</strong></td>
+</tr>
+</tbody></table></div>
+<p>任务边界清晰、模式相对固定时，小模型常能以远低成本逼近大模型在该任务上的效果。黄金法则：<strong>任务越窄，模型可越小，往往更稳、更便宜。</strong></p>
+<hr>
+<h2 id="sec-1">一、0.5B 级（如 Qwen2.5-0.5B、TinyLlama 等）</h2>
+<p><strong>画像：</strong> 高级模式匹配器；复杂推理弱，固定输入输出上很强。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>为何够用</th>
+<th>部署直觉</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>电商商品属性抽取 → JSON</td>
+<td>字段有限，信息搬运</td>
+<td>后台高 QPS，成本极低</td>
+</tr>
+<tr>
+<td>IT 工单分类</td>
+<td>类别封闭、标注便宜</td>
+<td>内网即可</td>
+</tr>
+<tr>
+<td>敏感信息脱敏（NER）</td>
+<td>实体类型有限、模式规律</td>
+<td>管道内实时、低延迟</td>
+</tr>
+<tr>
+<td>智能家居指令解析</td>
+<td>设备/动作集合有限</td>
+<td>端侧芯片、可离线</td>
+</tr>
+<tr>
+<td>日志异常分类</td>
+<td>结构化强、模式可枚举</td>
+<td>替代部分正则规则</td>
+</tr>
+</tbody></table></div>
+<p>不要让 0.5B 当通才；让它当「分类 / 抽取 / 格式转换专家」。</p>
+<hr>
+<h2 id="sec-2">二、1B～3B 级（如 Qwen2.5-1.5B/3B、Phi-3-mini、Gemma-2-2B 等）</h2>
+<p><strong>画像：</strong> 初步理解与简单推理，能支撑短多轮、阅读组织类任务。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>为何够用</th>
+<th>注意</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>企业知识库问答（RAG）</td>
+<td>知识在检索结果里，模型做阅读组织</td>
+<td>单卡消费级可内网部署</td>
+</tr>
+<tr>
+<td>垂直代码补全（固定技术栈）</td>
+<td>用司内代码微调对齐规范</td>
+<td>规范性可胜过泛用大模型「随便写」</td>
+</tr>
+<tr>
+<td>病历 / 文书结构化</td>
+<td>术语与格式相对标准</td>
+<td>合规：数据不出域</td>
+</tr>
+<tr>
+<td>垂直客服多轮（退换货等）</td>
+<td>话术模式收敛</td>
+<td>人工兜底剩余比例</td>
+</tr>
+<tr>
+<td>游戏 NPC 短对话</td>
+<td>风格可控、无需世界知识</td>
+<td>可端侧</td>
+</tr>
+<tr>
+<td>合同初审辅助</td>
+<td>特定合同类型 + 标注风险点</td>
+<td><strong>仅初审</strong>，必须人审</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-3">三、对比与选型</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>0.5B 微调</th>
+<th>3B 级微调</th>
+<th>70B+ 通用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>速度</td>
+<td>极快</td>
+<td>很快</td>
+<td>相对慢</td>
+</tr>
+<tr>
+<td>成本</td>
+<td>CPU/边缘也可</td>
+<td>单卡消费级常见</td>
+<td>多卡/云端</td>
+</tr>
+<tr>
+<td>复杂度</td>
+<td>分类/NER/转换</td>
+<td>RAG/简单推理/多轮</td>
+<td>复杂推理与创作</td>
+</tr>
+<tr>
+<td>隐私</td>
+<td>易本地</td>
+<td>易本地</td>
+<td>常上云</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-text">任务规则能否一句话说清？
+  ├─ 能 → 先试 0.5B
+  └─ 不能 → 需要理解但领域窄？ → 3B
+            需要广知识/强推理 → 7B+ 或大模型 API
+</code></pre>
+<hr>
+<h2 id="相关">相关</h2>
+<p>本页由杂乱草稿整理而来，只保留场景与选型结论。微调链路（数据、LlamaFactory、vLLM 等）可另开专题。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>操作系统 面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>操作系统核心原理与 Linux 生产实战</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>操作系统的每一道题，最终都会落到&quot;资源管理与抽象&quot;这条主线</strong>——进程是 CPU 的抽象、虚拟内存是内存的抽象、文件系统是磁盘的抽象、I/O 是外设的抽象。只会背八股（&quot;进程是资源分配的基本单位&quot;）却讲不清内核怎么做、线上怎么查的人，基本停留在记忆层。
+配套：本题库属&quot;计算机基础&quot;补充套，与 Java 并发 / JVM / 死锁排查等套组合，可考察候选人的底层系统性。死锁题从 <strong>OS 原理角度</strong>（银行家算法、资源分配图）切入，不与 <code>Java-死锁排查-面试题库.md</code> 的 jstack 实战重复。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题（进程·线程·调度）</a></li>
+<li><a href="#part-2">Part 2：底层原理题（内存·死锁·态与中断）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（IPC·缓存·I/O）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（Linux 排障·文件系统）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势（io_uring·eBPF·EEVDF）</a></li>
+<li><a href="#part-6">Part 6：能否用操作系统题定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对操作系统的理解，以及它和 Java 后端开发的关系。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>操作系统本质是一个<strong>资源管理器 + 抽象层</strong>：向下管理 CPU、内存、磁盘、网卡等硬件，向上给应用提供<strong>进程、虚拟内存、文件、Socket</strong> 这些干净的抽象。</p>
+<p>在 CPU 维度，它用<strong>进程/线程</strong>做调度单位，通过<strong>上下文切换</strong>在多个任务间分时复用，靠<strong>调度算法</strong>决定谁先跑。</p>
+<p>在内存维度，它用<strong>虚拟内存 + 分页</strong>给每个进程&quot;独立且连续&quot;的地址空间幻觉，通过 <strong>MMU/TLB</strong> 做地址转换，缺页时从磁盘换入。</p>
+<p>当多个进程竞争资源可能<strong>死锁</strong>时，它提供预防/避免（银行家算法）/检测恢复的手段。</p>
+<p>在 I/O 维度，它用<strong>系统调用</strong>连接用户态与内核态，用 <strong>I/O 多路复用（epoll）和零拷贝</strong> 支撑高并发网络——这正是 Netty、Kafka 高性能的底层根基。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 资源管理与抽象 / 进程调度与上下文切换 / 虚拟内存分页 / 死锁处理 / 系统调用与 I/O 多路复用 五个点，对应入门到高级。能说出&quot;抽象&quot;和&quot;epoll/零拷贝落地到 Java&quot;的，直接往 Part 3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题（进程·线程·调度）</h2>
+<h3 id="q1-进程-线程-协程的区别是什么-pcb-是什么">Q1. 进程、线程、协程的区别是什么？PCB 是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>进程</strong>：<strong>资源分配的基本单位</strong>，拥有独立的地址空间、文件描述符、堆等资源。切换代价大（要换页表）。</li>
+<li><strong>线程</strong>：<strong>CPU 调度的基本单位</strong>，属于某个进程，共享进程的地址空间和大部分资源，但有自己的<strong>栈、寄存器、程序计数器（PC）</strong>。切换只需保存/恢复少量上下文。</li>
+<li><strong>协程</strong>：<strong>用户态的轻量级线程</strong>，由<strong>用户程序自己调度</strong>（而非内核），切换不涉及内核态/用户态转换，开销极小。Java 的虚拟线程（Loom）本质就是语言/运行时层面对协程的支撑。</li>
+<li><strong>PCB（进程控制块）</strong>：内核描述一个进程的<strong>唯一数据结构</strong>，存有 PID、进程状态、PC、寄存器现场、内存映射、打开文件表等。PCB 是进程存在的标志，进程切换本质就是切换 PCB。</li>
+</ul>
+<p><strong>追问 1：为什么有了线程还要协程？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 线程由内核调度，数量一多，上下文切换和内核态陷入的开销就很大，且一个线程阻塞会占住内核线程。协程把调度放到用户态，<strong>创建成本低（KB 级栈）、切换无需陷入内核、可大量创建</strong>，特别适合 IO 密集型高并发。代价是：一旦协程执行<strong>阻塞式系统调用</strong>，会阻塞整个底层线程，需要运行时配合（如 Loom 的的多米诺调度）解决。</p>
+</blockquote>
+<hr>
+<h3 id="q2-进程有哪些状态-僵尸进程和孤儿进程有什么区别-上下文切换做了什么">Q2. 进程有哪些状态？僵尸进程和孤儿进程有什么区别？上下文切换做了什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>五态模型</strong>：创建 → <strong>就绪</strong>（等 CPU）→ <strong>运行</strong>（占用 CPU）→ <strong>阻塞/等待</strong>（等 I/O 等事件）→ 终止。<ul>
+<li>就绪↔运行：被调度 / 时间片用完或被抢占；运行→阻塞：主动等待事件；阻塞→就绪：等待的事件发生。</li>
+<li>引入<strong>挂起态</strong>后为七态（就绪挂起、阻塞挂起），用于内存不足时把进程换出到磁盘。</li>
+</ul>
+</li>
+<li><strong>僵尸进程（Zombie）</strong>：子进程已退出，但<strong>父进程没调用 wait/waitpid 回收</strong>，其 PCB 仍残留在进程表中，状态为 <code>Z</code>。它不占内存和 CPU，但<strong>占用 PID</strong>，多了会导致无法创建新进程。</li>
+<li><strong>孤儿进程</strong>：<strong>父进程先于子进程退出</strong>，子进程被 <strong>init（PID 1）进程收养</strong>，由 init 负责回收，一般无害。</li>
+<li><strong>上下文切换</strong>：CPU 从一个进程/线程切到另一个，需<strong>保存当前任务的寄存器、PC、栈指针等到 PCB/TCB，再恢复下一个任务的现场</strong>。开销包括：寄存器保存恢复、<strong>切换页表导致 TLB 失效</strong>、内核/用户态切换。</li>
+</ul>
+<p><strong>追问：什么场景会触发上下文切换？如何减少它？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 触发场景：时间片到期、被更高优先级抢占、阻塞式系统调用、I/O 等待、中断处理。减少手段：<strong>减少线程数</strong>（避免过多 Runnable 线程抢 CPU）、用<strong>无锁/ CAS</strong> 减少阻塞、用<strong>协程</strong>把切换留在用户态、避免频繁系统调用（批量处理 + 零拷贝）。</p>
+</blockquote>
+<hr>
+<h3 id="q3-常见进程调度算法有哪些-各自优劣">Q3. 常见进程调度算法有哪些？各自优劣？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>算法</th>
+<th>核心思想</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>FCFS</strong> 先来先服务</td>
+<td>按到达顺序</td>
+<td>简单公平</td>
+<td>长作业在前时短作业等待久（<strong>护航效应</strong>）</td>
+</tr>
+<tr>
+<td><strong>SJF</strong> 短作业优先</td>
+<td>优先执行短的</td>
+<td>平均等待时间最优</td>
+<td>长作业<strong>饥饿</strong>；需预知执行时间</td>
+</tr>
+<tr>
+<td><strong>优先级调度</strong></td>
+<td>按优先级高低</td>
+<td>灵活，可区分任务</td>
+<td>低优先级饥饿（用<strong>老化 aging</strong> 提升长期等待者优先级缓解）</td>
+</tr>
+<tr>
+<td><strong>时间片轮转 RR</strong></td>
+<td>每个进程轮流跑一个时间片</td>
+<td>响应快，适合交互</td>
+<td>时间片太大退化成 FCFS，太小切换开销大</td>
+</tr>
+<tr>
+<td><strong>多级反馈队列 MFQ</strong></td>
+<td>多个优先级队列 + 时间片，进程可在队列间迁移</td>
+<td>兼顾长短作业与交互性，综合最优</td>
+<td>实现复杂，参数需调</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：为什么现代通用操作系统（Linux）不用纯 SJF，而用类似 MFQ/CFS 的调度？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为 SJF 需要<strong>预知作业运行时间</strong>，这对交互式通用系统不现实；且纯 SJF 会让长作业<strong>饥饿</strong>。MFQ 通过&quot;刚创建的交互任务放高优先级短时间片、CPU 密集任务逐步降级&quot;的自适应方式，无需预知运行时间就能兼顾响应速度与吞吐。Linux 的 CFS 则用**虚拟运行时间（vruntime）**保证各任务公平分享 CPU。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（内存·死锁·态与中断）</h2>
+<h3 id="q4-用户态和内核态怎么区分-系统调用-中断-异常有何不同">Q4. 用户态和内核态怎么区分？系统调用、中断、异常有何不同？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>用户态（Ring 3）</strong> 权限受限，不能直接访问硬件和内核内存；<strong>内核态（Ring 0）</strong> 拥有最高权限。区分的目的是<strong>保护系统</strong>——应用不能直接操作硬件。</li>
+<li><strong>系统调用</strong>：用户程序<strong>主动</strong>请求内核服务（如 read/fork），通过 <strong><code>syscall</code>/<code>int 0x80</code> 软中断指令</strong>陷入内核，是&quot;受控的入口&quot;。</li>
+<li><strong>中断</strong>：<strong>硬件异步</strong>产生的事件（如网卡收包、时钟中断），与当前指令无关，CPU 在指令间隙响应。</li>
+<li><strong>异常</strong>：CPU <strong>执行指令时同步</strong>产生的事件（如缺页、除零、非法指令），因当前指令触发。</li>
+<li>三者都会让 CPU 从用户态陷入内核态，走统一的<strong>中断/异常向量表</strong>处理。</li>
+</ul>
+<p><strong>追问：一次 read() 系统调用，数据从磁盘到用户缓冲区经历了什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 应用调用 read（用户态）→ 触发系统调用陷入内核态 → 内核发起磁盘 I/O（可能阻塞当前进程，进程被挂起让出 CPU）→ DMA 把数据从磁盘搬到<strong>内核缓冲区</strong> → 内核再把数据<strong>从内核缓冲区拷到用户缓冲区</strong> → 系统调用返回，进程回到用户态。这里存在&quot;磁盘→内核缓冲→用户缓冲&quot;的两次拷贝，正是<strong>零拷贝</strong>要优化的对象（见 Q11）。</p>
+</blockquote>
+<hr>
+<h3 id="q5-逻辑地址-物理地址如何转换-分页-分段-段页式有何区别-页表和-tlb-的作用">Q5. 逻辑地址、物理地址如何转换？分页、分段、段页式有何区别？页表和 TLB 的作用？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>逻辑地址</strong>：程序生成地址（进程视角）；<strong>物理地址</strong>：内存条上的真实地址。由 <strong>MMU（内存管理单元）</strong> 负责转换。</li>
+<li><strong>分页</strong>：把地址空间切成<strong>固定大小的页（通常 4KB）</strong>，内存切成同样大小的页框。优点是<strong>无外部碎片</strong>；缺点是最后一页可能有<strong>内部碎片</strong>。</li>
+<li><strong>分段</strong>：按<strong>逻辑意义</strong>划分（代码段、数据段、栈段），段长不固定。便于<strong>保护和共享</strong>，但会产生<strong>外部碎片</strong>。</li>
+<li><strong>段页式</strong>：先分段、段内再分页，兼顾二者的保护性与无外部碎片。</li>
+<li><strong>页表</strong>：记录&quot;逻辑页号 → 物理页框号&quot;的映射。为省内存用<strong>多级页表</strong>（不存在的映射不分配）。</li>
+<li><strong>TLB（快表）</strong>：缓存最近使用的页表项，命中则<strong>无需访存查页表</strong>，大幅加速地址转换——这也是上下文切换换页表后 TLB 失效、代价高的原因。</li>
+</ul>
+<p><strong>追问：为什么多级页表能省内存？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 单级页表要为整个地址空间建立全部映射项，即便大部分地址没用也要占空间。多级页表只在某级目录项被用到时才创建下一级页表，<strong>未使用的地址区间完全不占页表内存</strong>，用&quot;多一次访存（或 TLB 命中避免）&quot;换&quot;大幅节省空间&quot;。</p>
+</blockquote>
+<hr>
+<h3 id="q6-什么是虚拟内存与请求分页-页面置换算法有哪些-缺页中断-抖动-内存碎片怎么回事">Q6. 什么是虚拟内存与请求分页？页面置换算法有哪些？缺页中断、抖动、内存碎片怎么回事？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>虚拟内存</strong>：让每个进程以为自己拥有<strong>独立、连续、很大的地址空间</strong>，实际只把当前需要的部分装入物理内存，其余在磁盘（换出/换入）。</li>
+<li><strong>请求分页</strong>：进程运行时<strong>只调入必要的页</strong>；访问到不在内存的页时触发<strong>缺页中断</strong>，OS 从磁盘调入。</li>
+<li><strong>页面置换算法</strong>（内存满时决定淘汰谁）：<ul>
+<li>** FIFO**：淘汰最早调入的页，简单但可能有 <strong>Belady 异常</strong>（分配页框增多反而缺页更多）。</li>
+<li><strong>LRU</strong>：淘汰最近最久未使用的页，性能接近最优，但需硬件/软件记录访问历史，开销大。</li>
+<li><strong>Clock（时钟）</strong>：用访问位近似 LRU，性价比高，工程常用。</li>
+<li><strong>OPT（最佳）</strong>：淘汰未来最长时间不用的页，理论最优但<strong>不可实现</strong>（无法预知未来），用作衡量基准。</li>
+</ul>
+</li>
+<li><strong>抖动（Thrashing）</strong>：分配给进程的页框太少，导致<strong>频繁换入换出</strong>，CPU 大部分时间耗在页面置换上而非有效计算。解决：增加物理内存或减少并发进程数（<strong>工作集模型</strong>）。</li>
+<li><strong>内存碎片</strong>：<strong>内部碎片</strong>——分配给进程的空间比需要的大，多出的部分浪费（分页产生）；<strong>外部碎片</strong>——空闲空间总量够但不连续，无法分配大块（分段产生）。</li>
+</ul>
+<p><strong>追问 1：为什么 FIFO 会有 Belady 异常，LRU 不会？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> FIFO 不考虑页的<strong>访问局部性</strong>，淘汰的可能马上又被访问，因此可能出现&quot;页框越多、命中反而越差&quot;的反直觉现象。LRU 符合<strong>栈式算法</strong>特性（分配页框增多时，进程在任意时刻的页集合是旧集合的超集），因此不会出现 Belady 异常。</p>
+</blockquote>
+<hr>
+<h3 id="q7-死锁的四个必要条件是什么-os-层面如何预防-避免-检测与恢复">Q7. 死锁的四个必要条件是什么？OS 层面如何预防、避免、检测与恢复？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>四个必要条件</strong>（缺一不可）：<strong>互斥</strong>、<strong>请求和保持（占有且等待）</strong>、<strong>不可剥夺</strong>、<strong>循环等待</strong>。</li>
+<li><strong>预防</strong>（破坏其一）：如<strong>资源有序分配法</strong>（给资源编号，只能按序申请）破坏循环等待；一次性分配所有资源破坏请求和保持。代价是资源利用率低。</li>
+<li><strong>避免</strong>——<strong>银行家算法</strong>：分配资源前先<strong>模拟分配并检查系统是否仍处于&quot;安全状态&quot;</strong>（存在一个安全序列能让所有进程最终完成），不安全则拒绝分配。</li>
+<li><strong>检测</strong>：用<strong>资源分配图</strong>，化简后若不可完全化简则存在死锁；或定期检测。</li>
+<li><strong>恢复</strong>：<strong>剥夺资源</strong>、<strong>终止/回滚</strong>部分进程，打破死锁。</li>
+</ul>
+<blockquote>
+<p>本套只讲 OS 原理；Java 线上如何用 jstack 定位死锁见 <code>Java-死锁排查-面试题库.md</code>。</p>
+</blockquote>
+<p><strong>追问 1：银行家算法的&quot;安全序列&quot;是什么意思？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 指存在一个进程执行顺序 <code>&lt;P1,P2,...Pn&gt;</code>，使得每个进程 Pi 在其可获得的剩余资源需求被满足后能完成，并释放其占有的资源，从而让后续进程也能依次完成。若存在这样的序列，系统处于<strong>安全状态</strong>，从该状态出发一定不会死锁；反之则<strong>可能</strong>死锁（不安全状态不等于已死锁，只是有风险）。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（IPC·缓存·I/O）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清 IPC 选型、缓存一致性、epoll 与零拷贝，直接区分 L2 与 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q8-进程间通信-ipc-有哪些方式-各自适用场景">Q8. 进程间通信（IPC）有哪些方式？各自适用场景？</h3>
+<p><strong>标准答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>原理</th>
+<th>特点 / 场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>管道 pipe</strong></td>
+<td>内核缓冲区，半双工</td>
+<td>仅限<strong>父子/兄弟</strong>进程，如 <code>ps | grep</code></td>
+</tr>
+<tr>
+<td><strong>命名管道 FIFO</strong></td>
+<td>有路径名的管道</td>
+<td>无亲缘关系进程也能用</td>
+</tr>
+<tr>
+<td><strong>消息队列</strong></td>
+<td>内核中的消息链表</td>
+<td>按消息类型接收，<strong>异步</strong>，解耦生产消费</td>
+</tr>
+<tr>
+<td><strong>共享内存</strong></td>
+<td>映射同一块物理内存</td>
+<td><strong>最快</strong>（无需内核拷贝），但需<strong>信号量等同步</strong>配合</td>
+</tr>
+<tr>
+<td><strong>信号量</strong></td>
+<td>PV 操作计数器</td>
+<td>用于<strong>同步/互斥</strong>，不传数据</td>
+</tr>
+<tr>
+<td><strong>信号 signal</strong></td>
+<td>软件中断</td>
+<td><strong>异步通知</strong>，如 SIGKILL、SIGTERM</td>
+</tr>
+<tr>
+<td><strong>Socket</strong></td>
+<td>基于网络协议</td>
+<td>可<strong>跨主机</strong>，最通用</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：为什么共享内存最快？它有什么坑？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 普通 IPC 数据要在&quot;用户缓冲区 ↔ 内核缓冲区&quot;之间来回拷贝；共享内存把<strong>同一块物理内存映射到多个进程地址空间</strong>，进程直接读写，无需拷贝、无需陷入内核，所以最快。坑是<strong>没有同步机制</strong>——多个进程同时写会竞态，必须额外配合信号量/锁。</p>
+</blockquote>
+<hr>
+<h3 id="q9-cpu-缓存一致性-mesi-是什么-缓存行与伪共享怎么理解-内存屏障有什么用">Q9. CPU 缓存一致性（MESI）是什么？缓存行与伪共享怎么理解？内存屏障有什么用？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>MESI</strong> 是多核 CPU 保证<strong>缓存一致性</strong>的协议，每个缓存行有四种状态：<ul>
+<li><strong>M（Modified）</strong>：已被修改、与主存不一致，仅本核持有（脏）。</li>
+<li><strong>E（Exclusive）</strong>：独占、与主存一致，仅本核持有（干净）。</li>
+<li><strong>S（Shared）</strong>：多个核都持有、与主存一致（干净）。</li>
+<li><strong>I（Invalid）</strong>：无效，需从主存/其他核重新读取。</li>
+<li>某核写 S 状态的缓存行时，需通过<strong>总线嗅探/RFO</strong>让其他核的副本置为 I，保证一致性。</li>
+</ul>
+</li>
+<li><strong>缓存行（Cache Line）</strong>：CPU 缓存的最小单位，通常 <strong>64 字节</strong>。CPU 以行为单位加载，<strong>相邻变量可能落在同一行</strong>。</li>
+<li><strong>伪共享（False Sharing）</strong>：多个核频繁修改<strong>同一缓存行里的不同变量</strong>，导致该行在各核间反复失效、来回同步，性能骤降（变量本身并无逻辑共享）。</li>
+<li><strong>内存屏障</strong>：一类特殊指令，<strong>禁止指令重排序 + 保证内存可见性</strong>。Java 中 <code>volatile</code> 读写、<code>Unsafe</code>/<code>VarHandle</code> 的内存序，底层都靠插入内存屏障实现。</li>
+</ul>
+<p><strong>追问 1：Java 怎么避免伪共享？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 用 <strong><code>@sun.misc.Contended</code></strong> 注解（需 JVM 参数 <code>-XX:-RestrictContended</code>），它会在字段前后<strong>填充空白字节</strong>，让该字段独占一个缓存行。典型如 JDK 的 <code>LongAdder.Cell</code>、<code>Thread</code> 中的部分字段就用了它。手写也可用&quot;填充无用 long 字段&quot;的方式，但 <code>@Contended</code> 更规范。</p>
+</blockquote>
+<hr>
+<h3 id="q10-阻塞-非阻塞-同步-异步有什么区别-select-poll-epoll-有何不同-lt-与-et-是什么-零拷贝有哪些实现">Q10. 阻塞/非阻塞、同步/异步有什么区别？select、poll、epoll 有何不同？LT 与 ET 是什么？零拷贝有哪些实现？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>阻塞 vs 非阻塞</strong>：看<strong>调用者等待结果时线程是否挂起</strong>。阻塞会挂起线程让出 CPU；非阻塞立即返回（可能数据未就绪），需轮询。</li>
+<li><strong>同步 vs 异步</strong>：看<strong>数据就绪后由谁完成&quot;读取&quot;</strong>。同步 I/O 需要<strong>调用者自己读</strong>（即便非阻塞，也要应用反复 read）；异步 I/O 由<strong>内核完成后通知</strong>应用（如信号/回调），应用无需自己读。<ul>
+<li>注意：<strong>select/poll/epoll 都是同步 I/O</strong>（只是&quot;同步非阻塞&quot;的多路复用），真正的异步 I/O 是 <strong>io_uring / Windows IOCP</strong>。</li>
+</ul>
+</li>
+<li><strong>select / poll / epoll</strong>：</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>select</th>
+<th>poll</th>
+<th>epoll</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>fd 传递</td>
+<td>每次把 fd_set <strong>拷贝进内核</strong></td>
+<td>拷贝 pollfd 数组</td>
+<td><strong>内核维护</strong>，无需重复传</td>
+</tr>
+<tr>
+<td>就绪获取</td>
+<td>需<strong>遍历</strong>全部 fd，O(n)</td>
+<td>遍历，O(n)</td>
+<td>内核返回<strong>就绪列表</strong>，O(1) 感知</td>
+</tr>
+<tr>
+<td>fd 上限</td>
+<td>通常 <strong>1024</strong></td>
+<td>无硬限制</td>
+<td>无硬限制</td>
+</tr>
+<tr>
+<td>触发方式</td>
+<td>水平触发</td>
+<td>水平触发</td>
+<td>支持 <strong>LT / ET</strong></td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>LT（水平触发，默认）</strong>：只要 fd 就绪就<strong>持续通知</strong>，不处理会反复通知，较安全。</li>
+<li><strong>ET（边缘触发）</strong>：仅在状态<strong>变化</strong>时通知一次，必须配合<strong>非阻塞 I/O 一次性读完</strong>数据，否则可能再无通知，性能高但易踩坑。</li>
+<li><strong>零拷贝</strong>：</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>技术</th>
+<th>原理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>mmap</strong></td>
+<td>把文件映射到用户空间，减少一次内核→用户的拷贝</td>
+</tr>
+<tr>
+<td><strong>sendfile</strong></td>
+<td>数据在内核态直接&quot;文件 fd → socket fd&quot;，不出内核</td>
+</tr>
+<tr>
+<td><strong>DMA</strong></td>
+<td>磁盘/网卡<strong>直接访问内存</strong>，不经过 CPU 搬运</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：Netty 为什么用 epoll？Java NIO 的 Selector 在 Linux 上底层是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Netty 在高并发长连接下需要高效管理海量 fd，epoll 的&quot;无需重复传 fd + O(1) 感知就绪 + 无 1024 限制&quot;正合适。Java NIO 的 <code>Selector</code> 在 Linux 上底层就是 <strong>epoll</strong>（通过 JNI），Netty 还可直接用 <strong>EpollEventLoopGroup</strong> 走 native epoll 并开启 ET 模式以进一步提性能。</p>
+</blockquote>
+<p><strong>追问 2：epoll 的 ET 模式为什么必须配非阻塞 I/O，且要读到 EAGAIN？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ET 只在状态变化时通知一次。若用阻塞 I/O 且没读完，线程会卡在 read 上；若读到一半就返回，剩余数据不会再次触发通知，造成&quot;数据饥饿&quot;。所以必须<strong>循环读到返回 EAGAIN（表示暂时无数据）</strong> 才算本次数据处理完，而这要求 fd 是非阻塞的（否则阻塞 read 会卡住线程）。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（Linux 排障·文件系统）</h2>
+<h3 id="q11-线上-cpu-100-怎么排查-load-average-高意味着什么-常用性能命令有哪些">Q11. 线上 CPU 100% 怎么排查？load average 高意味着什么？常用性能命令有哪些？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>CPU 100% 排查思路（OS 通用）</strong>：<ol>
+<li><code>top</code> 找到高 CPU 的进程 PID；</li>
+<li><code>top -H -p &lt;pid&gt;</code> 或 <code>ps -L</code> 找到该进程里高 CPU 的<strong>线程</strong>；</li>
+<li>把线程 ID 转成<strong>十六进制</strong>（<code>printf %x &lt;tid&gt;</code>）；</li>
+<li>若是 Java 进程，用 <code>jstack &lt;pid&gt; | grep -A 20 &lt;十六进制tid&gt;</code> 定位线程栈（Java 实战细节见死锁/JVM 题库）。本质思路是&quot;<strong>进程→线程→线程栈</strong>&quot;逐层定位。</li>
+</ol>
+</li>
+<li><strong>load average</strong>：<code>top/uptime</code> 显示的 1/5/15 分钟<strong>平均负载</strong>，指<strong>正在运行 + 不可中断睡眠（D 状态，通常是等 I/O）的进程总数</strong>。它是 <strong>CPU + 磁盘 + 网络等综合压力</strong>，不只看 CPU：<ul>
+<li>单核 CPU：load≈1.0 表示满载；4 核：load≈4.0 满载。</li>
+<li><strong>load 高但 CPU 不高</strong> → 多半是 <strong>I/O 等待</strong>（D 状态进程多）或锁竞争；<strong>load 高且 CPU 高</strong> → CPU 密集型打满。</li>
+</ul>
+</li>
+<li><strong>常用命令</strong>：</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>命令</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>top</code> / <code>htop</code></td>
+<td>进程级 CPU、内存、负载总览</td>
+</tr>
+<tr>
+<td><code>vmstat</code></td>
+<td>内存、swap、上下文切换、CPU、I/O 概览（看 si/so 判断换页）</td>
+</tr>
+<tr>
+<td><code>iostat</code></td>
+<td>磁盘 I/O（看 %util、await 判断磁盘瓶颈）</td>
+</tr>
+<tr>
+<td><code>ss</code> / <code>netstat</code></td>
+<td>连接、端口、Socket 状态（<code>ss</code> 更快，推荐）</td>
+</tr>
+<tr>
+<td><code>strace</code></td>
+<td>跟踪进程的<strong>系统调用</strong>，定位卡在哪一步</td>
+</tr>
+<tr>
+<td><code>pstack</code></td>
+<td>打印运行中进程的<strong>线程栈</strong></td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：系统很卡但 top 显示 CPU 不高，往哪个方向查？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 优先查 <strong>I/O 和内存</strong>：用 <code>vmstat 1</code> 看 si/so（换页）、wa（I/O 等待）；用 <code>iostat -x 1</code> 看磁盘 <code>%util</code> 是否接近 100%；用 <code>top</code> 看是否有大量 <strong>D 状态（不可中断睡眠）</strong> 进程——这些都会推高 load 但不一定高 CPU。还可能是<strong>锁竞争/死锁</strong>导致线程阻塞（此时 <code>pstack</code>/<code>jstack</code> 看栈）。</p>
+</blockquote>
+<hr>
+<h3 id="q12-内存泄漏与-oom-killer-是什么-inode-软链接和硬链接有什么区别">Q12. 内存泄漏与 OOM Killer 是什么？inode、软链接和硬链接有什么区别？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>内存泄漏</strong>：程序申请内存后<strong>不再使用却不释放</strong>，可用内存逐渐减少。Java 中表现为对象被无意持有（如静态集合、未关闭的资源、ThreadLocal 未清理）导致 <strong>GC 无法回收</strong>。</li>
+<li><strong>OOM Killer</strong>：Linux 在<strong>物理内存极度不足</strong>时，内核挑一个进程<strong>杀掉</strong>以保住系统（依据 <code>oom_score</code>，倾向杀占用内存大的进程）。Java 进程若堆设置过大、超过容器内存限额，就可能被 OOM Killer 直接杀死（日志见 <code>dmesg</code>）。注意区分：Java 自己的 <code>OutOfMemoryError</code> 是 <strong>JVM 堆内</strong>抛的；被 OOM Killer 杀是 <strong>OS 层</strong>行为，进程直接消失。</li>
+<li><strong>inode</strong>：存放文件的<strong>元数据</strong>（权限、大小、时间戳、数据块位置等），<strong>文件名存在目录项（dentry）中</strong>，inode 才是文件的实体标识。</li>
+<li><strong>硬链接</strong>：多个文件名<strong>指向同一个 inode</strong>（同一文件）。删除其中一个名字，文件仍可通过其他名字访问。特点：<strong>不能跨文件系统、不能链接目录</strong>。</li>
+<li><strong>软链接（符号链接）</strong>：一个<strong>独立文件</strong>，内容存的是<strong>目标路径</strong>。特点：<strong>可跨文件系统、可链接目录</strong>，但删除目标后软链接<strong>失效</strong>（悬空链接）。</li>
+</ul>
+<p><strong>追问 1： df 显示磁盘还有空间，但创建文件报&quot;No space left on device&quot;，为什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 两种常见原因：① <strong>inode 用尽</strong>——大量小文件耗尽了 inode（<code>df -i</code> 查看），即使数据块还有空间也无法新建文件；② 空间被<strong>已删除但仍被进程占用</strong>的文件占着（文件被 rm 但句柄未释放，<code>lsof | grep deleted</code> 查看），需重启进程释放。</p>
+</blockquote>
+<p><strong>追问 2：Java 容器里如何避免被 OOM Killer 杀掉？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 关键是让 <strong>JVM 堆 + 元空间 + 线程栈 + 直接内存</strong> 的总和<strong>小于容器内存 limit</strong>，预留余量。例如容器 limit=2G，Xmx 设 1.2~1.5G 左右，并注意 <code>-XX:MaxRAMPercentage</code>（JDK 10+ 可按容器内存比例设堆）。同时监控容器内存和 <code>dmesg</code>，区分是 Java OOM 还是被内核 OOM Killer 杀死。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（io_uring·eBPF·EEVDF）</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野。以下演进以官方发布为准，细节保守表述。</p>
+</blockquote>
+<h3 id="q13-说说你了解的操作系统-i-o-近几年的演进方向">Q13. 说说你了解的操作系统/I/O 近几年的演进方向。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>io_uring</strong>：Linux 引入的高性能<strong>异步 I/O 框架</strong>（约 5.1 起），通过 <strong>SQ（提交队列）/ CQ（完成队列）两个环形缓冲区</strong> 与内核共享内存，显著减少系统调用次数和拷贝。它既支持网络也支持文件 I/O，被视为 <strong>epoll + 异步 I/O 的统一替代方向</strong>。需注意：它在容器/安全沙箱中的可用性受 seccomp 策略影响，生产落地要结合具体内核与环境评估。</li>
+<li><strong>eBPF</strong>：可在<strong>内核中安全运行沙箱程序</strong>的技术，无需改内核源码或加载内核模块，广泛用于<strong>可观测性（网络、性能、追踪）、安全和网络</strong>（如 Cilium）。它让&quot;零侵入地采集内核级指标&quot;成为可能，是云原生可观测性的重要基石。</li>
+<li><strong>cgroup v2</strong>：Linux 资源控制（CPU/内存/I/O 等）的<strong>统一层级</strong>新版本，相比 v1 的多层级、行为不一致，v2 用<strong>单一层级树 + 统一控制器接口</strong>，语义更一致。容器（Docker/K8s）的资源隔离正逐步迁移到 v2。</li>
+<li><strong>EEVDF 调度器</strong>：Linux 社区引入的新<strong>进程调度器</strong>（约 6.6 起成为默认），基于&quot;最早合格虚拟截止时间优先&quot;，旨在替代 <strong>CFS</strong>，改善<strong>延迟敏感型任务</strong>的响应，同时保持公平性。</li>
+<li><strong>RISC-V</strong>：<strong>开源、模块化的指令集架构（ISA）</strong>，可按需扩展。生态持续成长，在嵌入式、加速器和部分服务器场景受到关注，是 x86/ARM 之外的重要选项。</li>
+</ul>
+<p><strong>追问 1：io_uring 和 epoll 的本质区别是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> epoll 是<strong>同步</strong> I/O 多路复用——就绪后仍需应用自己调用 read/write 去拷贝数据，且每次 epoll_wait 有系统调用开销。io_uring 是<strong>异步</strong>模型——应用把请求放进 SQ、内核完成后把结果放进 CQ，应用<strong>批量提交/收割</strong>，大幅减少系统调用，且读写由内核异步完成。简单说：epoll 解决&quot;等哪些 fd 就绪&quot;，io_uring 更进一步把&quot;读写本身也异步化并批处理&quot;。</p>
+</blockquote>
+<p><strong>追问 2：作为 Java 后端，这些演进和你有什么关系？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>epoll → io_uring</strong>：Netty 等网络框架已在探索 io_uring 后端，未来高并发网络 I/O 模型可能变化；② <strong>eBPF</strong>：可用它做零侵入的<strong>线上性能诊断与网络观测</strong>（如排查延迟、丢包），比传统 strace/tcpdump 更强；③ <strong>cgroup v2</strong>：直接影响容器里 JVM 的内存/CPU 限额判定与垃圾回收调优；④ 理解这些有助于在<strong>基础架构/性能优化</strong>方向上建立技术判断力，而非只停留在业务 API 层。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用操作系统题定级-如何定级">Part 6：能否用操作系统题定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，操作系统是区分度极高的探针</strong>——它天然分层：会背定义 → 懂机制 → 懂内核原理与权衡 → 有生产排障经验 → 跟进演进。但 OS 知识面很广，<strong>对纯业务开发候选人不必面面俱到</strong>：招初中级问到 Part 1/2 即可，强问内核细节只会考察背诵；招高并发/基础架构岗则应深挖 Part 3/4。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>背得出进程/线程区别、五态、常见调度算法名；说不清页表、epoll、上下文切换细节</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>懂虚拟内存/分页、死锁四条件与银行家算法、用户态内核态；但讲不清 epoll/缓存一致性</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能讲清 IPC 选型、MESI/伪共享、同步异步与 epoll LT/ET、零拷贝，并联系到 Java（Netty/Kafka）</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>有真实排障经验：CPU 100%/load 高/OOM Killer/inode 问题能定位，讲得出具体命令与现象</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 io_uring/eBPF/cgroup v2/EEVDF，能把 OS 原语与系统架构、性能体系化结合并做选型</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;资源管理/抽象 + 虚拟内存 + epoll/零拷贝落地&quot;→ 至少 L3；只会背&quot;进程是资源分配基本单位&quot;→ 从 Part 1 逐级问。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;和&quot;落地&quot;：</p>
+<ul>
+<li>为什么上下文切换开销大？（TLB 失效 + 态切换 + 保存恢复）</li>
+<li>为什么 epoll 比 select 快？ET 为什么必须配非阻塞？（O(1) 感知、读到 EAGAIN）</li>
+<li>为什么页框多了 FIFO 反而可能更慢？（Belady 异常）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出<strong>真实的线上事故与排查细节</strong>（&quot;load 飙高但 CPU 不高，<code>vmstat</code> 看到 wa 很高，定位到慢盘&quot; / &quot;容器内存超限被 OOM Killer 杀，<code>dmesg</code> 确认&quot;）。能讲细节 &gt; 教科书答案。</li>
+<li><strong>抽象能力</strong>：能否把&quot;进程/虚拟内存/文件/Socket&quot;统一为&quot;<strong>操作系统对硬件资源的抽象</strong>&quot;，把 epoll/零拷贝和 Netty/Kafka 高性能对应起来。</li>
+<li><strong>权衡能力</strong>：能否说清&quot;什么场景不该用&quot;——如 ET 虽快但易踩坑、预防死锁利用率低、银行家算法通用系统难落地。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位调整追问深度，业务岗到 Part 3 足够，基础架构岗需 Part 4/5。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对纯业务开发问到内核源码级</strong>——很多优秀工程师没背内核实现但理解思想，区分&quot;理解机制&quot;和&quot;背过术语&quot;，前者更有价值。</li>
+<li><strong>把 Part 4 排障作为 L4 分水岭</strong>：能讲出具体命令、现象、定位过程的人，通常是真线上打过仗的。</li>
+<li><strong>注意与其他套题的边界</strong>：死锁只问 OS 原理（银行家/资源图），jstack 实战留给死锁排查套；epoll/零拷贝联系 Java 时，点到为止，避免与网络/JVM 套重复。</li>
+<li><strong>结合岗位</strong>：应届/初级重点 Part 1/2；高并发中间件重点 Part 3（epoll/伪共享/零拷贝）；基础架构/SRE 重点 Part 4。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>进程/线程/协程区别？PCB 是什么？→（资源/调度单位；PCB 是进程唯一标识）</li>
+<li>进程五态？僵尸 vs 孤儿？→（Z 占 PID 要 wait 回收；孤儿被 init 收养）</li>
+<li>上下文切换做了什么、为何开销大？→（保存恢复现场 + 换页表致 TLB 失效 + 态切换）</li>
+<li>调度算法有哪些、MFQ/CFS 为何胜出？→（兼顾长短作业与交互，无需预知运行时间）</li>
+<li>用户态/内核态、系统调用 vs 中断 vs 异常？→（syscall 主动陷入；中断异步、异常同步）</li>
+<li>分页/分段/段页式、页表与 TLB？→（页无外部碎片、段便于保护；TLB 加速转换）</li>
+<li>虚拟内存/请求分页/置换算法/抖动/碎片？→（LRU 近似最优；Clock 工程常用；抖动因页框太少）</li>
+<li>死锁四条件与预防/避免/检测恢复？→（破坏条件/银行家安全序列/资源图/剥夺回滚）</li>
+<li>IPC 方式选型？→（共享内存最快但需同步；socket 可跨主机）</li>
+<li>MESI/伪共享/内存屏障？→（四状态；64字节缓存行；<code>@Contended</code> 填充；volatile 靠屏障）</li>
+<li>同步异步/阻塞非阻塞、select/poll/epoll、LT/ET、零拷贝？→（epoll O(1)、ET 配非阻塞读到 EAGAIN；sendfile/mmap/DMA）</li>
+<li>CPU 100% / load high / OOM Killer / inode 怎么查？→（进程→线程→栈；load 含 D 状态；dmesg；df -i）</li>
+<li>2026 演进？→（io_uring 异步批处理、eBPF 可观测、cgroup v2 统一层级、EEVDF 替 CFS、RISC-V）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–5 问 → L2</li>
+<li>答到第 6–11 问 + 能联系 Java → L3</li>
+<li>答到第 12 问 + 真实排障细节 → L4</li>
+<li>答到第 13 问 + 体系化权衡与选型 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;协程由内核调度&quot;、&quot;select 是异步 I/O&quot;、&quot;epoll 默认边缘触发&quot;、&quot;被 OOM Killer 杀是 Java 抛 OutOfMemoryError&quot;、&quot;load 高就一定 CPU 忙&quot; → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 Linux 内核文档与 man-pages（调度/EVFDF、cgroup v2、io_uring、eBPF、syscall）、《深入理解计算机系统（CSAPP）》、《操作系统概念（OS Concepts）》、《Linux 性能优化》及 2026 年后端面试趋势资料。涉及内核版本与特性细节以官方发布为准；本题库从 OS 原理角度编写，死锁实战排查另见 <code>Java-死锁排查-面试题库.md</code>。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

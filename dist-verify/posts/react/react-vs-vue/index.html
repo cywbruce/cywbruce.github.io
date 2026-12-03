@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/react" data-discover="true">react</a></p><h1>React 比 Vue「复杂」在哪里（面试官版）</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>这题适合有双端经验或从 Vue 转 React 的候选人。目标不是站队，而是看对方是否理解：<strong>Vue 的复杂偏框架规则，React 的复杂偏自由带来的工程决策。</strong></p>
+<h2 id="核心差异表">核心差异表</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>React 更复杂的地方</th>
+<th>Vue 相对省心的地方</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>写法</td>
+<td>JSX 把结构与逻辑混在 JS 里</td>
+<td>模板接近 HTML，指令直观</td>
+</tr>
+<tr>
+<td>更新模型</td>
+<td>不可变更新，显式 <code>setState</code></td>
+<td>响应式自动追踪依赖</td>
+</tr>
+<tr>
+<td>副作用</td>
+<td><code>useEffect</code> 手写依赖，易闭包/重复执行</td>
+<td><code>watch</code> / <code>computed</code> 自动收集</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>默认整树按组件重跑，常需手动 memo</td>
+<td>细粒度更新，多数情况少手动优化</td>
+</tr>
+<tr>
+<td>生态</td>
+<td>官方只管视图，路由/状态/请求自选</td>
+<td>官方路径更清晰（Router / Pinia 等）</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>自由度高，团队要定规范</td>
+<td>SFC 结构更统一</td>
+</tr>
+</tbody></table></div>
+<h2 id="面试官可展开的五点">面试官可展开的五点</h2>
+<ol>
+<li><strong>Hooks 心智负担</strong>：React 是「组件重新执行，你声明该缓存/该执行什么」；Vue 更接近「数据变了，依赖自动算」。  </li>
+<li><strong>不可变与函数式</strong>：对象/数组更新、引用相等、<code>useReducer</code>、浅比较。  </li>
+<li><strong>工程选型多</strong>：Router、Redux/Zustand、React Query、样式方案、Next vs Vite CSR。  </li>
+<li><strong>风格易失控</strong>：同一仓库多种状态流、目录、请求方式并存。  </li>
+<li><strong>深入门槛</strong>：并发、SSR/RSC、缓存、复杂 TS 推导。</li>
+</ol>
+<hr>
+<h2 id="面试怎么问">面试怎么问（按级别）</h2>
+<h3 id="初级">初级</h3>
+<p><strong>主问：</strong> 你用过 React 和 Vue 的话，感觉哪里不一样？</p>
+<p><strong>期望：</strong> 能提到模板 vs JSX、双向绑定 / <code>v-model</code> vs 单向数据流、或「Vue 改数据就能更新、React 要 setState」。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>React 里直接 <code>user.name = &#39;x&#39;</code> 为什么界面可能不更新？  </li>
+<li>Vue 的 <code>ref</code> / <code>reactive</code> 和 React 的 <code>useState</code> 直观差别是什么？</li>
+</ol>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>直接改 <code>user.name</code> 为什么不更新：</strong> React 靠 <code>setState</code> 触发渲染，并用 <code>Object.is</code> 比较新旧值。直接修改对象，引用没变，React 不会知道有变化。要创建新对象：<code>setUser({ ...user, name: &#39;x&#39; })</code>。</li>
+<li><strong><code>ref</code>/<code>reactive</code> 和 <code>useState</code>：</strong> Vue 用 Proxy 拦截读写，改值就会自动触发更新；React 的 state 是不可变的快照，必须调用 setter，组件函数会整体重新执行。</li>
+</ul>
+<p><strong>定级信号：</strong> 有使用体感即可；说不清更新机制仍可算初级。</p>
+<h3 id="中级">中级</h3>
+<p><strong>主问：</strong> 为什么很多人口中 React「更难」？难在业务页面还是难在工程？</p>
+<p><strong>期望：</strong> 能区分「写页面」与「选架构 / 管副作用 / 做性能」；提到 Effect 依赖、状态提升、生态选型。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>同样做一个带搜索+分页的列表，你在 React / Vue 里状态会放哪？  </li>
+<li>React 里什么时候才上 <code>useMemo</code> / <code>useCallback</code>？Vue 里对应什么？  </li>
+<li>团队从 Vue 迁 React，你最担心哪三类问题？</li>
+</ol>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>难在哪：</strong> 写普通页面两边差不多；React 难在工程层面，包括 effect 依赖、状态放在哪一层、性能优化，以及路由、状态管理、请求库都要自己选型。</li>
+<li><strong>搜索加分页的列表：</strong> React 里查询条件放进 URL search params 或组件 state，数据交给 React Query，请求参数作为 queryKey，自动缓存并处理竞态；Vue 里条件用 <code>ref</code>，<code>watch</code> 条件变化后发请求，或者用 VueQuery。</li>
+<li><strong><code>useMemo</code>/<code>useCallback</code> 什么时候用：</strong> 只在计算昂贵或者需要稳定引用时用；Vue 对应的是 <code>computed</code>，自动缓存，一般不需要手动优化。</li>
+<li><strong>从 Vue 迁到 React，最担心的三类问题：</strong><ul>
+<li>effect 滥用和过期闭包；</li>
+<li>状态管理没有统一规范；</li>
+<li>直接修改 state 导致界面不更新。
+应对方法是出团队规范、开启 lint、做集中培训。</li>
+</ul>
+</li>
+</ul>
+<p><strong>定级信号：</strong> 能讲清副作用与状态边界 → 中级。</p>
+<h3 id="高级">高级</h3>
+<p><strong>主问：</strong> 若新项目技术选型，在什么约束下你会选 React，什么约束下选 Vue？如何向业务方解释「复杂度」？</p>
+<p><strong>期望：</strong> 结合团队储备、跨端（RN）、生态（RSC/元框架）、招聘市场、长期可维护性；承认 React 上限高但规范成本也高。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>React 19 / 并发特性改变了哪些「相对 Vue 更复杂」的点？  </li>
+<li>微前端或多团队共建时，哪边的约束模型更好落地？  </li>
+<li>如何设计一套 React 规范，把「自由度」收成「可控的一致性」？</li>
+</ol>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>选型：</strong><ul>
+<li>选 React：团队有 React 储备，需要 React Native 做跨端，要用 Next.js 或 RSC 做 SSR/SEO，招聘市场更大，长期是大型复杂应用。</li>
+<li>选 Vue：团队偏传统前端或后端兼写前端，需要快速交付，后台类页面多，希望官方提供一整套方案。</li>
+</ul>
+</li>
+<li><strong>怎么向业务方解释复杂度：</strong> 讲交付速度、招聘成本、长期维护风险，不讲语法细节。</li>
+<li><strong>React 19 和并发特性：</strong><ul>
+<li>Actions、<code>useOptimistic</code>、<code>use</code> 减少了表单和数据加载的样板代码；</li>
+<li>React Compiler 减少了手写 memo；</li>
+<li>RSC 引入了服务端和客户端的边界，新增了一层心智负担。</li>
+</ul>
+</li>
+<li><strong>微前端和多团队共建：</strong> Vue 的约束更强，风格更统一；React 需要靠统一的脚手架、lint 和设计系统来保证一致性。两者都能落地，关键在治理。</li>
+<li><strong>把自由度收成可控的一致性：</strong> 定好分层（UI、Hook、服务、store）、请求统一用 React Query、表单方案统一、开启 strict TS 和 lint、提供模板仓库、通过代码评审清单落实。</li>
+</ul>
+<p><strong>定级信号：</strong> 选型有取舍、能谈治理与组织成本 → 高级。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

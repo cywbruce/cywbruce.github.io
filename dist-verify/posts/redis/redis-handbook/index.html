@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/redis" data-discover="true">redis</a></p><h1>缓存专题深度面试手册</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><blockquote>
+<p><strong>适用对象</strong>：3-5 年+ Java 后端开发，目标大厂（阿里/美团/字节/腾讯）<br><strong>核心原则</strong>：深度优先于广度，每个知识点写透 &quot;为什么&quot;</p>
+</blockquote>
+<hr>
+<h2 id="1-缓存击穿">1. 缓存击穿</h2>
+<h3 id="s1-1">1.1 原理详解</h3>
+<p>缓存击穿（Hotspot Key Expiration）指某个 <strong>热点 Key</strong> 在缓存中恰好过期的瞬间，大量并发请求同时穿透到数据库，导致 DB 瞬时压力飙升甚至宕机。</p>
+<p>关键条件三要素：</p>
+<ol>
+<li><strong>热点 Key</strong>：QPS 极高，比如首页 Banner、秒杀商品详情</li>
+<li><strong>缓存恰好过期</strong>：TTL 到达</li>
+<li><strong>重建缓存耗时较长</strong>：查 DB + 复杂计算，导致并发窗口被放大</li>
+</ol>
+<p>与缓存穿透的本质区别：击穿是&quot;数据存在但缓存失效&quot;，穿透是&quot;数据根本不存在&quot;。</p>
+<h3 id="s1-2">1.2 实现方案对比</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>原理</th>
+<th>一致性</th>
+<th>可用性</th>
+<th>复杂度</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>互斥锁（SETNX）</strong></td>
+<td>只有一个线程能重建缓存，其他线程等待/重试</td>
+<td>✅ 强一致</td>
+<td>⚠️ 等待期间可能超时</td>
+<td>中</td>
+<td>数据一致性要求高</td>
+</tr>
+<tr>
+<td><strong>逻辑过期</strong></td>
+<td>不设置 TTL，在 value 中存逻辑过期时间，发现过期后异步重建</td>
+<td>⚠️ 短暂不一致</td>
+<td>✅ 始终可用</td>
+<td>高</td>
+<td>高可用优先场景</td>
+</tr>
+<tr>
+<td><strong>永不过期 + 主动更新</strong></td>
+<td>Key 不设 TTL，数据变更时主动刷新</td>
+<td>⚠️ 依赖更新时效</td>
+<td>✅ 始终可用</td>
+<td>中</td>
+<td>数据变更频率低</td>
+</tr>
+<tr>
+<td><strong>预热 + 续期</strong></td>
+<td>后台线程监控热点 Key，在快过期时提前续期</td>
+<td>✅ 较好</td>
+<td>✅ 较好</td>
+<td>高</td>
+<td>可预测的热点数据</td>
+</tr>
+</tbody></table></div>
+<h3 id="s1-3">1.3 代码示例</h3>
+<h4>方案一：互斥锁（基于 Redis SETNX）</h4>
+<pre><code class="language-java">public String getWithMutex(String key) {
+    // 1. 查缓存
+    String value = redis.get(key);
+    if (value != null) {
+        return value;
+    }
+    
+    // 2. 缓存未命中，尝试获取互斥锁
+    String lockKey = &quot;lock:&quot; + key;
+    boolean locked = false;
+    try {
+        // SETNX + EX 原子操作，防止死锁
+        locked = redis.set(lockKey, &quot;1&quot;, &quot;NX&quot;, &quot;EX&quot;, 10);
+        if (locked) {
+            // 3. 获取锁成功 -&gt; 查 DB -&gt; 重建缓存
+            value = db.query(key);
+            if (value == null) {
+                // 空值缓存，防穿透，短 TTL
+                redis.setex(key, 60, &quot;&quot;);
+            } else {
+                redis.setex(key, 300, value);
+            }
+            return value;
+        } else {
+            // 4. 获取锁失败 -&gt; 休眠重试
+            Thread.sleep(50);
+            return getWithMutex(key); // 递归重试
+        }
+    } finally {
+        if (locked) {
+            // 5. 释放锁（建议用 Lua 脚本保证原子性）
+            redis.eval(
+                &quot;if redis.call(&#39;get&#39;,KEYS[1])==ARGV[1] then &quot; +
+                &quot;return redis.call(&#39;del&#39;,KEYS[1]) else return 0 end&quot;,
+                Collections.singletonList(lockKey), 
+                Collections.singletonList(&quot;1&quot;)
+            );
+        }
+    }
+}
+</code></pre>
+<h4>方案二：逻辑过期</h4>
+<pre><code class="language-java">@Data
+public class RedisData {
+    private Object data;
+    private LocalDateTime expireTime; // 逻辑过期时间
+}
+
+private static final ExecutorService REBUILD_EXECUTOR = 
+    Executors.newFixedThreadPool(10);
+
+public String getWithLogicalExpire(String key) {
+    // 1. 查缓存（永不会返回 null，因为不设 TTL，提前预热写入）
+    String json = redis.get(key);
+    if (json == null) {
+        return null; // 非热点数据，不存在
+    }
+    
+    // 2. 反序列化，判断逻辑过期时间
+    RedisData redisData = JSON.parseObject(json, RedisData.class);
+    String data = (String) redisData.getData();
+    LocalDateTime expireTime = redisData.getExpireTime();
+    
+    if (expireTime.isAfter(LocalDateTime.now())) {
+        // 3. 未过期，直接返回
+        return data;
+    }
+    
+    // 4. 已逻辑过期，尝试获取锁进行异步重建
+    String lockKey = &quot;lock:&quot; + key;
+    boolean locked = redis.set(lockKey, &quot;1&quot;, &quot;NX&quot;, &quot;EX&quot;, 10);
+    if (locked) {
+        // 5. 获取锁成功，开启异步线程重建
+        REBUILD_EXECUTOR.submit(() -&gt; {
+            try {
+                String newData = db.query(key);
+                RedisData rd = new RedisData();
+                rd.setData(newData);
+                rd.setExpireTime(LocalDateTime.now().plusSeconds(300));
+                redis.set(key, JSON.toJSONString(rd));
+            } finally {
+                redis.del(lockKey);
+            }
+        });
+    }
+    
+    // 6. 无论是否获取锁，都先返回旧数据（牺牲一致性换可用性）
+    return data;
+}
+</code></pre>
+<h3 id="s1-4">1.4 生产踩坑经验</h3>
+<ol>
+<li><strong>递归重试导致栈溢出</strong>：互斥锁方案中递归调用 <code>getWithMutex</code> 需要设置最大重试次数（建议 3-5 次），否则极端情况下栈溢出。</li>
+<li><strong>锁超时比重建时间短</strong>：如果 DB 查询 + 计算需要 15 秒，但锁 TTL 只有 10 秒，会导致多个线程同时重建。<strong>解决</strong>：锁的 TTL 要大于重建时间，或使用 Redisson 的 watchdog 续期机制。</li>
+<li><strong>逻辑过期方案的冷启动问题</strong>：系统启动时缓存为空，需要做数据预热（<code>@PostConstruct</code> 或启动脚本提前写入）。</li>
+<li><strong>释放了别人的锁</strong>：线程 A 加锁后执行慢，锁超时释放，线程 B 获取锁，A 执行完却 <code>DEL</code> 了 B 的锁。<strong>解决</strong>：value 中存线程标识（UUID），删锁时先比较再删除，且必须用 Lua 脚本保证原子性。</li>
+</ol>
+<h3 id="s1-5">1.5 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：互斥锁方案中，获取锁失败的线程是 sleep 重试好，还是直接返回空好？</strong><br>A：取决于业务。对于核心链路（如订单详情），必须 sleep + 重试，保证最终拿到数据；对于非核心链路（如推荐列表），可以直接返回降级数据或空，减少线程阻塞。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：逻辑过期方案为什么不设 TTL？</strong><br>A：设 TTL 就回到了击穿的原点——Key 过期后就是 null，并发请求全部打到 DB。不设 TTL 保证 Key 永远在缓存中，通过逻辑时间戳软过期，过期后返回旧数据的同时异步重建。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q3：两个方案能不能组合使用？</strong><br>A：可以。对一致性要求高的核心数据（如库存）用互斥锁；对一致性要求低但可用性要求高的数据（如商品描述）用逻辑过期。实际项目中往往按数据类型分层使用。</p>
+</blockquote>
+<hr>
+<h2 id="2-缓存穿透">2. 缓存穿透</h2>
+<h3 id="s2-1">2.1 原理详解</h3>
+<p>缓存穿透（Cache Penetration）指请求查询的数据在<strong>缓存和数据库中都不存在</strong>，导致每次请求都绕过缓存直接查 DB。如果被恶意攻击（如遍历不存在的 ID），会持续冲击 DB。</p>
+<p>本质问题：缓存是基于 &quot;数据存在&quot; 的假设建立的，对于不存在的数据没有缓存层保护。</p>
+<h3 id="s2-2">2.2 布隆过滤器原理</h3>
+<p>布隆过滤器（Bloom Filter）是一个位数组 + 多个哈希函数的概率型数据结构：</p>
+<p><strong>工作原理</strong>：</p>
+<ol>
+<li><strong>初始化</strong>：创建长度为 m 的位数组，全部置 0</li>
+<li><strong>添加元素</strong>：对元素用 k 个不同的哈希函数计算出 k 个位置，将这些位置置 1</li>
+<li><strong>查询元素</strong>：对元素用同样 k 个哈希函数计算位置，如果所有位置都为 1 则&quot;可能存在&quot;；如果有任一位置为 0 则&quot;一定不存在&quot;</li>
+</ol>
+<p><strong>误判率公式</strong>：<code>P = (1 - e^(-kn/m))^k</code></p>
+<p>其中 n = 已插入元素数，m = 位数组大小，k = 哈希函数个数。</p>
+<p><strong>关键特性</strong>：</p>
+<ul>
+<li><strong>不存在 → 一定不存在</strong>（无漏判）</li>
+<li><strong>存在 → 可能存在</strong>（有误判）</li>
+<li><strong>不支持删除</strong>（一个位可能被多个元素共用），如需删除需使用 Counting Bloom Filter</li>
+</ul>
+<h3 id="s2-3">2.3 实现方案对比</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>原理</th>
+<th>优点</th>
+<th>缺点</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>布隆过滤器</strong></td>
+<td>位图 + 多重哈希快速判断不存在</td>
+<td>内存极小（1亿数据约120MB），O(k)查询</td>
+<td>有误判率；不支持删除；需预热</td>
+<td>数据量大、请求 Key 空间可枚举</td>
+</tr>
+<tr>
+<td><strong>空值缓存</strong></td>
+<td>查 DB 为空时缓存一个 <code>&quot;&quot;</code> 或特殊标记</td>
+<td>实现简单</td>
+<td>可能缓存大量空 Key，浪费内存</td>
+<td>穿透 Key 有限且可预期</td>
+</tr>
+<tr>
+<td><strong>接口层校验</strong></td>
+<td>在 Controller/Gateway 层做参数合法性校验</td>
+<td>拦截在最前端</td>
+<td>只能拦截明显非法参数</td>
+<td>ID 格式固定、有规律</td>
+</tr>
+</tbody></table></div>
+<h3 id="s2-4">2.4 代码示例</h3>
+<h4>布隆过滤器 + 空值缓存组合</h4>
+<pre><code class="language-java">// 使用 Redisson 的布隆过滤器
+@Component
+public class CacheWithBloomFilter {
+    
+    @Autowired
+    private RedissonClient redisson;
+    @Autowired
+    private RedisTemplate&lt;String, String&gt; redis;
+    
+    private RBloomFilter&lt;String&gt; bloomFilter;
+    
+    @PostConstruct
+    public void init() {
+        // 初始化布隆过滤器：预期插入 100 万元素，误判率 1%
+        bloomFilter = redisson.getBloomFilter(&quot;product:bloom&quot;);
+        bloomFilter.tryInit(1_000_000L, 0.01);
+        
+        // 预热：将 DB 中所有存在的 Key 写入布隆过滤器
+        List&lt;String&gt; allProductIds = productDao.selectAllIds();
+        allProductIds.forEach(id -&gt; bloomFilter.add(id));
+    }
+    
+    public Product getProduct(String productId) {
+        // 第一层：布隆过滤器快速判断
+        if (!bloomFilter.contains(productId)) {
+            // 布隆过滤器说不存在 → 一定不存在，直接返回
+            return null;
+        }
+        
+        // 第二层：查缓存
+        String cacheKey = &quot;product:&quot; + productId;
+        String cached = redis.opsForValue().get(cacheKey);
+        if (cached != null) {
+            if (&quot;NULL&quot;.equals(cached)) {
+                return null; // 空值标记
+            }
+            return JSON.parseObject(cached, Product.class);
+        }
+        
+        // 第三层：查 DB
+        Product product = productDao.selectById(productId);
+        if (product == null) {
+            // 空值缓存，短 TTL（防止占用太多内存）
+            redis.opsForValue().set(cacheKey, &quot;NULL&quot;, 2, TimeUnit.MINUTES);
+            return null;
+        }
+        
+        redis.opsForValue().set(cacheKey, JSON.toJSONString(product), 
+                                30, TimeUnit.MINUTES);
+        return product;
+    }
+    
+    // 新增商品时，同步写入布隆过滤器
+    public void addProduct(Product product) {
+        productDao.insert(product);
+        bloomFilter.add(product.getId());
+    }
+}
+</code></pre>
+<h3 id="s2-5">2.5 生产踩坑经验</h3>
+<ol>
+<li><strong>布隆过滤器预热遗漏</strong>：系统上线时忘记预热布隆过滤器，导致所有请求都被判定为&quot;不存在&quot;。<strong>解决</strong>：启动时强制预热 + 健康检查（检查布隆过滤器元素数量是否合理）。</li>
+<li><strong>数据新增但布隆过滤器未同步</strong>：新增了商品但没把 ID 写入布隆过滤器，导致新商品查不到。<strong>解决</strong>：在数据写入 DB 后同步写入布隆过滤器，用消息队列保证最终一致性。</li>
+<li><strong>空值缓存的内存膨胀</strong>：恶意攻击用随机 UUID 请求，每个 UUID 都缓存了空值，导致 Redis 内存暴涨。<strong>解决</strong>：空值缓存用极短 TTL（30s-2min）+ 限制空值缓存总数。</li>
+<li><strong>布隆过滤器不支持删除</strong>：商品下架后无法从布隆过滤器中移除，导致误判率逐渐升高。<strong>解决</strong>：定期重建布隆过滤器；或使用 Counting Bloom Filter/Cuckoo Filter。</li>
+</ol>
+<h3 id="s2-6">2.6 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：布隆过滤器的 Hash 函数选几个？位数组多大？</strong><br>A：Google Guava 的实现中，给定预期元素数 n 和误判率 p，会自动计算最优值：<code>m = -n * ln(p) / (ln2)^2</code>，<code>k = (m/n) * ln2</code>。以 100 万数据、1% 误判率为例：m ≈ 958 万 bit ≈ 1.14MB，k ≈ 7 个哈希函数。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：布隆过滤器和 Cuckoo Filter 的区别？</strong><br>A：Cuckoo Filter 支持删除操作，空间效率在低误判率时更优（&lt; 3%），查询性能相近。Redis 的 <code>RedisBloom</code> 模块同时提供了两者。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q3：如果布隆过滤器中数据量超过预期怎么办？</strong><br>A：误判率会显著上升。方案：(1) 初始化时预留 2-3 倍余量；(2) 监控误判率，超阈值时重建；(3) 使用可扩展布隆过滤器（Scalable Bloom Filter）。</p>
+</blockquote>
+<hr>
+<h2 id="3-缓存雪崩">3. 缓存雪崩</h2>
+<h3 id="s3-1">3.1 原理详解</h3>
+<p>缓存雪崩（Cache Avalanche）指<strong>大量缓存 Key 在同一时间段集中过期</strong>，或者 <strong>Redis 服务整体不可用</strong>，导致所有请求瞬间全部涌向数据库，造成 DB 崩溃。</p>
+<p>与击穿的区别：击穿是&quot;一个热点 Key&quot;，雪崩是&quot;大批量 Key&quot;。</p>
+<p>两种触发场景：</p>
+<ol>
+<li><strong>Key 集中过期</strong>：批量导入数据时设置了相同的 TTL</li>
+<li><strong>Redis 宕机</strong>：单点故障或集群大面积故障</li>
+</ol>
+<h3 id="s3-2">3.2 实现方案对比</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>解决的问题</th>
+<th>原理</th>
+<th>复杂度</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>随机过期时间</strong></td>
+<td>Key 集中过期</td>
+<td>TTL = baseTime + random(0, 300s)</td>
+<td>低</td>
+</tr>
+<tr>
+<td><strong>多级缓存</strong></td>
+<td>单层缓存失效</td>
+<td>L1(Caffeine) → L2(Redis) → DB</td>
+<td>高</td>
+</tr>
+<tr>
+<td><strong>熔断降级</strong></td>
+<td>DB 保护</td>
+<td>Sentinel/Hystrix 限流，返回兜底数据</td>
+<td>中</td>
+</tr>
+<tr>
+<td><strong>Redis 高可用</strong></td>
+<td>Redis 宕机</td>
+<td>主从 + 哨兵 / Cluster</td>
+<td>高</td>
+</tr>
+<tr>
+<td><strong>预热分散</strong></td>
+<td>Key 集中过期</td>
+<td>上线前预热，TTL 错峰</td>
+<td>低</td>
+</tr>
+</tbody></table></div>
+<h3 id="s3-3">3.3 代码示例</h3>
+<h4>随机过期时间</h4>
+<pre><code class="language-java">public void batchSetCache(Map&lt;String, String&gt; dataMap) {
+    int baseTtl = 3600; // 基础过期时间 1 小时
+    Random random = new Random();
+    
+    dataMap.forEach((key, value) -&gt; {
+        // 在基础 TTL 上加一个 0~300s 的随机值
+        int ttl = baseTtl + random.nextInt(300);
+        redis.setex(key, ttl, value);
+    });
+}
+</code></pre>
+<h4>熔断降级兜底（基于 Sentinel）</h4>
+<pre><code class="language-java">@SentinelResource(value = &quot;getProduct&quot;, 
+                   blockHandler = &quot;getProductFallback&quot;,
+                   fallback = &quot;getProductFallback&quot;)
+public Product getProduct(String id) {
+    String cache = redis.get(&quot;product:&quot; + id);
+    if (cache != null) {
+        return JSON.parseObject(cache, Product.class);
+    }
+    // 查 DB
+    Product product = productDao.selectById(id);
+    redis.setex(&quot;product:&quot; + id, 3600 + new Random().nextInt(300),
+                JSON.toJSONString(product));
+    return product;
+}
+
+// 兜底方法：返回默认/缓存的旧数据
+public Product getProductFallback(String id, Throwable ex) {
+    log.warn(&quot;触发降级，key={}&quot;, id, ex);
+    // 可以从本地缓存返回旧数据
+    return localCache.getIfPresent(id);
+}
+</code></pre>
+<h3 id="s3-4">3.4 生产踩坑经验</h3>
+<ol>
+<li><strong>批量导入设置统一 TTL</strong>：运营批量上传商品，全部设置 <code>TTL=3600</code>，正好 1 小时后全部过期。<strong>解决</strong>：所有 TTL 加随机偏移，这应该写进开发规范。</li>
+<li><strong>Redis 哨兵切换期间的请求雪崩</strong>：主节点宕机到哨兵选举完成通常需要 10-30 秒，这段时间所有写操作失败。<strong>解决</strong>：客户端配置重试 + 本地缓存兜底，应用层做好降级。</li>
+<li><strong>雪崩和击穿叠加</strong>：大量 Key 过期的同时，其中还包含热点 Key。<strong>解决</strong>：热点 Key 用逻辑过期或永不过期方案单独处理。</li>
+</ol>
+<h3 id="s3-5">3.5 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：随机过期时间的随机范围设多大合适？</strong><br>A：经验值是基础 TTL 的 5%-15%。如果基础 TTL 是 1 小时，随机范围可设 3-5 分钟。核心是让 Key 过期时间分散到一个窗口内，而不是同一秒。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：Redis 完全不可用时怎么保证系统基本可用？</strong><br>A：(1) 多级缓存，本地缓存 L1 兜底；(2) 熔断器限流，DB 层只放行部分请求；(3) 静态化降级页面；(4) 提前演练 Redis 故障场景。</p>
+</blockquote>
+<hr>
+<h2 id="4-缓存一致性">4. 缓存一致性</h2>
+<h3 id="s4-1">4.1 原理详解</h3>
+<p>缓存一致性是缓存领域最核心也是最难的问题。本质是<strong>分布式系统中，同一份数据有两个存储（Cache + DB），在更新时如何保证两者数据一致</strong>。</p>
+<p>根据 CAP 理论，在分布式环境下无法同时保证强一致性和高可用性，实际方案都是在<strong>最终一致性</strong>上做文章。</p>
+<h3 id="s4-2">4.2 经典模式对比</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>读</th>
+<th>写</th>
+<th>一致性</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Cache Aside</strong></td>
+<td>先读缓存，miss 则读 DB 回填</td>
+<td>先更新 DB，再删缓存</td>
+<td>最终一致（有极小窗口不一致）</td>
+<td>最常用，适合大多数场景</td>
+</tr>
+<tr>
+<td><strong>Read Through</strong></td>
+<td>应用只读缓存，缓存层自动加载</td>
+<td>同 Cache Aside</td>
+<td>最终一致</td>
+<td>缓存中间件支持（如 Guava LoadingCache）</td>
+</tr>
+<tr>
+<td><strong>Write Through</strong></td>
+<td>同上</td>
+<td>应用写缓存，缓存层同步写 DB</td>
+<td>强一致</td>
+<td>缓存中间件支持同步写 DB</td>
+</tr>
+<tr>
+<td><strong>Write Behind (Back)</strong></td>
+<td>同上</td>
+<td>应用写缓存，缓存层异步批量写 DB</td>
+<td>弱一致</td>
+<td>高写入吞吐场景（如计数器）</td>
+</tr>
+</tbody></table></div>
+<h3 id="s4-3">4.3 Cache Aside 深度分析</h3>
+<h4>为什么是&quot;先更新 DB，再删缓存&quot;而不是&quot;先删缓存，再更新 DB&quot;？</h4>
+<p><strong>先删缓存再更新 DB 的问题</strong>：</p>
+<pre><code>时间线:
+T1: 线程A 删除缓存 ✓
+T2: 线程B 读缓存 miss → 读 DB（旧值）→ 写入缓存（旧值）
+T3: 线程A 更新 DB（新值）
+结果: 缓存=旧值, DB=新值 → 不一致！且在 TTL 内一直不一致
+</code></pre>
+<p><strong>先更新 DB 再删缓存的问题</strong>（概率极低）：</p>
+<pre><code>时间线（需要极端条件：缓存恰好过期 + 读比写快）:
+T1: 线程A 读缓存 miss → 读 DB（旧值）
+T2: 线程B 更新 DB（新值）
+T3: 线程B 删除缓存 ✓
+T4: 线程A 将旧值写入缓存
+结果: 缓存=旧值, DB=新值 → 不一致！
+</code></pre>
+<p>但这种情况概率极低，因为它要求：缓存恰好在读的时候过期 + DB 写操作比 DB 读操作还快（通常写比读慢得多）。</p>
+<h4>为什么是&quot;删缓存&quot;而不是&quot;更新缓存&quot;？</h4>
+<ol>
+<li><strong>避免并发写覆盖</strong>：线程 A 和 B 同时更新，A 先写 DB 但后写缓存，导致缓存里是 A 的值而 DB 是 B 的值</li>
+<li><strong>Lazy 计算</strong>：有些缓存值是复杂计算的结果，更新可能浪费资源（可能更新了但没人读）</li>
+<li><strong>删除是幂等的</strong>：多次删除不会有问题，多次更新可能互相覆盖</li>
+</ol>
+<h3 id="s4-4">4.4 延迟双删</h3>
+<pre><code class="language-java">public void updateWithDoubleDelete(String key, Object newValue) {
+    // 第一次删除缓存
+    redis.del(key);
+    
+    // 更新数据库
+    db.update(newValue);
+    
+    // 延迟第二次删除（覆盖在&quot;第一次删除到DB更新完成&quot;之间其他线程回填的旧值）
+    ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
+    scheduler.schedule(() -&gt; {
+        redis.del(key);
+        log.info(&quot;延迟双删完成, key={}&quot;, key);
+    }, 500, TimeUnit.MILLISECONDS); // 延迟 500ms ~ 1s
+}
+</code></pre>
+<p><strong>延迟时间怎么定？</strong> 需要大于&quot;一次 DB 读取 + 缓存回写&quot;的时间。通常设置 500ms ~ 1s。可以通过监控业务读请求的 P99 延迟来确定。</p>
+<h3 id="s4-5">4.5 Canal 监听 Binlog 方案</h3>
+<p>这是目前大厂最推荐的方案，实现了<strong>彻底的解耦</strong>：</p>
+<pre><code>应用 → 更新 DB → MySQL Binlog → Canal → MQ → 缓存更新服务 → 删除/更新 Redis
+</code></pre>
+<pre><code class="language-java">// Canal 客户端监听 Binlog 变更
+@Component
+public class CanalBinlogListener {
+    
+    @Autowired
+    private RedisTemplate&lt;String, String&gt; redis;
+    
+    @KafkaListener(topics = &quot;canal_product_topic&quot;)
+    public void onMessage(String message) {
+        CanalMessage msg = JSON.parseObject(message, CanalMessage.class);
+        
+        if (&quot;UPDATE&quot;.equals(msg.getType()) || &quot;DELETE&quot;.equals(msg.getType())) {
+            List&lt;Map&lt;String, String&gt;&gt; data = msg.getData();
+            for (Map&lt;String, String&gt; row : data) {
+                String productId = row.get(&quot;id&quot;);
+                String cacheKey = &quot;product:&quot; + productId;
+                
+                // 删除缓存（下次读时自动回填）
+                redis.delete(cacheKey);
+                log.info(&quot;Binlog触发缓存删除: key={}&quot;, cacheKey);
+            }
+        }
+    }
+}
+</code></pre>
+<p><strong>优势</strong>：应用代码无侵入，只管写 DB，缓存一致性由基础设施保证。<br><strong>缺点</strong>：引入 Canal 和 MQ 增加运维复杂度；有秒级延迟。</p>
+<h3 id="s4-6">4.6 生产踩坑经验</h3>
+<ol>
+<li><strong>删缓存失败导致长期不一致</strong>：网络抖动导致 <code>redis.del()</code> 失败。<strong>解决</strong>：删除失败后发 MQ 重试（保证最终一致性），或用 Canal 方案兜底。</li>
+<li><strong>延迟双删的延迟时间不合理</strong>：设太短（100ms）没效果，设太长（5s）不一致窗口太大。<strong>解决</strong>：基于监控的 P99 延迟动态调整。</li>
+<li><strong>Canal 消息积压</strong>：大促期间 DB 写入量暴增，Canal 消费不过来，导致缓存删除延迟很大。<strong>解决</strong>：MQ 消费端水平扩展；设置告警；对超时消息做补偿。</li>
+</ol>
+<h3 id="s4-7">4.7 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：Cache Aside 的极端不一致场景能完全避免吗？</strong><br>A：不能 100% 避免，只能降低概率。通过 TTL 兜底（最终一致）+ 延迟双删（缩短窗口）+ Canal 监听（双保险）多层保障。在分布式系统中追求的是&quot;最终一致性&quot;。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：Write Behind 模式有什么风险？</strong><br>A：最大风险是数据丢失——数据只在缓存中还没来得及写 DB 时缓存宕机。适用于可容忍少量丢失的场景（如页面浏览量计数）。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q3：为什么大厂倾向于用 Canal 方案？</strong><br>A：(1) 代码零侵入，业务开发不用关心缓存一致性；(2) 可以订阅多种下游（缓存/ES/数仓）；(3) Binlog 是 DB 的 WAL，可靠性有保障。</p>
+</blockquote>
+<hr>
+<h2 id="5-redis-数据结构与底层编码">5. Redis 数据结构与底层编码</h2>
+<h3 id="s5-1">5.1 核心数据结构底层实现</h3>
+<p>Redis 对外暴露 5 种基本数据类型，但底层使用了多种编码方式，根据数据量自动切换以优化内存和性能。</p>
+<h4>5.1.1 String → SDS（Simple Dynamic String）</h4>
+<p>Redis 没有使用 C 语言原生字符串，而是自己实现了 SDS：</p>
+<pre><code class="language-c">struct sdshdr {
+    int len;      // 已使用长度
+    int free;     // 剩余空间
+    char buf[];   // 实际数据
+};
+</code></pre>
+<p><strong>SDS vs C 字符串</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>特性</th>
+<th>C 字符串</th>
+<th>SDS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>获取长度</td>
+<td>O(n) 遍历</td>
+<td>O(1) 直接读 len</td>
+</tr>
+<tr>
+<td>缓冲区溢出</td>
+<td>可能溢出</td>
+<td>自动扩容</td>
+</tr>
+<tr>
+<td>修改内存重分配</td>
+<td>每次都要</td>
+<td>空间预分配 + 惰性释放</td>
+</tr>
+<tr>
+<td>二进制安全</td>
+<td>不安全（\0 截断）</td>
+<td>安全（用 len 判断结束）</td>
+</tr>
+</tbody></table></div>
+<p><strong>空间预分配策略</strong>：</p>
+<ul>
+<li>修改后 len &lt; 1MB：分配 2*len + 1 byte</li>
+<li>修改后 len &gt;= 1MB：分配 len + 1MB + 1 byte</li>
+</ul>
+<p>String 编码有三种：<code>int</code>（纯整数）、<code>embstr</code>（≤44 字节的短字符串，SDS 与 redisObject 在一块连续内存中）、<code>raw</code>（&gt;44 字节）。</p>
+<h4>5.1.2 Hash → ziplist / hashtable</h4>
+<ul>
+<li><strong>ziplist（压缩列表）</strong>：元素数 ≤ <code>hash-max-ziplist-entries</code>（默认 128）且所有值大小 ≤ <code>hash-max-ziplist-value</code>（默认 64 字节）时使用。连续内存，遍历查找 O(n)，但数据量小时内存效率极高。</li>
+<li><strong>hashtable</strong>：超过阈值后转换。渐进式 rehash：同时维护 ht[0] 和 ht[1] 两张表，在每次 CRUD 操作时迁移一部分数据，避免一次性 rehash 阻塞。</li>
+</ul>
+<blockquote>
+<p>注意：Redis 7.0 开始，ziplist 被 <strong>listpack</strong> 替代，解决了 ziplist 的级联更新问题。</p>
+</blockquote>
+<h4>5.1.3 List → quicklist（ziplist 的双向链表）</h4>
+<p>Redis 3.2 之后，List 底层统一使用 quicklist：</p>
+<pre><code>quicklistNode ↔ quicklistNode ↔ quicklistNode
+    ↓               ↓               ↓
+ ziplist          ziplist          ziplist
+</code></pre>
+<p>每个 quicklistNode 内部是一个 ziplist，节点之间用双向链表连接。<code>list-max-ziplist-size</code> 控制每个 ziplist 的大小。这样既利用了 ziplist 的内存紧凑，又避免了单个 ziplist 太大导致的性能问题。</p>
+<h4>5.1.4 Set → intset / hashtable</h4>
+<ul>
+<li><strong>intset</strong>：所有元素都是整数且数量 ≤ <code>set-max-intset-entries</code>（默认 512）时使用。有序整数数组，支持二分查找，内存极省。</li>
+<li><strong>hashtable</strong>：包含非整数或超出阈值时转换。</li>
+</ul>
+<h4>5.1.5 ZSet → ziplist / skiplist + hashtable</h4>
+<ul>
+<li><strong>ziplist</strong>：元素数 ≤ <code>zset-max-ziplist-entries</code>（默认 128）且值大小 ≤ <code>zset-max-ziplist-value</code>（默认 64 字节）。元素和分数交替存储。</li>
+<li><strong>skiplist + hashtable</strong>：超出阈值后同时使用两种结构——skiplist 支持范围查询 O(logN)，hashtable 支持单元素查找 O(1)。两者共享元素的 SDS 指针，不会额外占用内存。</li>
+</ul>
+<p><strong>跳跃表核心特性</strong>：</p>
+<ul>
+<li>最高 32 层，晋升概率 1/4（<code>ZSKIPLIST_P = 0.25</code>）</li>
+<li>查找、插入、删除平均 O(logN)</li>
+<li>比红黑树实现简单，范围查询更高效（直接沿 level[0] 遍历）</li>
+</ul>
+<h3 id="s5-2">5.2 高级数据结构</h3>
+<h4>Stream（Redis 5.0+）</h4>
+<p>基于 Radix Tree 实现的消息队列，支持消费者组：</p>
+<pre><code class="language-java">// 生产者
+redis.xadd(&quot;mystream&quot;, StreamEntryID.NEW_ENTRY, 
+           Map.of(&quot;action&quot;, &quot;buy&quot;, &quot;product&quot;, &quot;iPhone&quot;));
+
+// 创建消费者组
+redis.xgroupCreate(&quot;mystream&quot;, &quot;group1&quot;, StreamEntryID.LAST_ENTRY, true);
+
+// 消费者读取（阻塞）
+List&lt;Map.Entry&lt;String, List&lt;StreamEntry&gt;&gt;&gt; result = 
+    redis.xreadGroup(&quot;group1&quot;, &quot;consumer1&quot;, 
+                     XReadGroupParams.xReadGroupParams().count(10).block(2000),
+                     Map.of(&quot;mystream&quot;, StreamEntryID.UNRECEIVED_ENTRY));
+
+// ACK 确认
+redis.xack(&quot;mystream&quot;, &quot;group1&quot;, entryId);
+</code></pre>
+<h4>Bitmap / HyperLogLog / GEO</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>结构</th>
+<th>底层</th>
+<th>用途</th>
+<th>命令</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Bitmap</strong></td>
+<td>String（位操作）</td>
+<td>签到、在线状态、布隆过滤器</td>
+<td>SETBIT / GETBIT / BITCOUNT</td>
+</tr>
+<tr>
+<td><strong>HyperLogLog</strong></td>
+<td>基于概率的基数估计</td>
+<td>UV 统计（误差 0.81%）</td>
+<td>PFADD / PFCOUNT / PFMERGE</td>
+</tr>
+<tr>
+<td><strong>GEO</strong></td>
+<td>ZSet（GeoHash 编码为 score）</td>
+<td>附近的人/店铺</td>
+<td>GEOADD / GEORADIUS / GEODIST</td>
+</tr>
+</tbody></table></div>
+<h3 id="s5-3">5.3 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：为什么 ZSet 要同时使用 skiplist 和 hashtable？</strong><br>A：skiplist 擅长范围查询（ZRANGE/ZRANGEBYSCORE），hashtable 擅长单点查找（ZSCORE）。两者配合覆盖所有操作的高效性。共享 SDS 指针，内存开销可控。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：ziplist 的级联更新是什么问题？</strong><br>A：ziplist 中每个 entry 的 prevlen 字段记录前一个 entry 的长度，用 1 或 5 字节表示。如果一个 entry 变大导致 prevlen 从 1 字节变为 5 字节，可能引发后续所有 entry 的连锁更新。Redis 7.0 引入 listpack 解决了这个问题——listpack 不记录前一个 entry 的长度，而是记录自身长度，从根本上避免了级联更新。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q3：Redis 为什么用跳跃表而不是红黑树？</strong><br>A：Redis 作者 antirez 的解释：(1) 跳跃表实现更简单，易于调试和维护；(2) 范围操作时，跳跃表直接沿底层链表遍历，比红黑树做中序遍历更高效；(3) 通过调整晋升概率可以灵活平衡时间和空间；(4) 并发场景下跳跃表比红黑树更容易实现无锁。</p>
+</blockquote>
+<hr>
+<h2 id="6-redis-持久化">6. Redis 持久化</h2>
+<h3 id="s6-1">6.1 RDB（Redis Database）</h3>
+<h4>6.1.1 fork + COW 原理</h4>
+<p>RDB 持久化的核心机制是 <strong>fork 子进程 + Copy-On-Write</strong>：</p>
+<ol>
+<li><strong>fork()</strong>：Redis 主进程调用 <code>fork()</code> 创建子进程。fork 使用操作系统的 COW 机制，子进程与父进程共享内存页</li>
+<li><strong>子进程遍历内存</strong>，将数据写入临时 RDB 文件</li>
+<li><strong>写时复制</strong>：fork 后如果主进程修改了某个内存页，OS 会复制该页（只复制被修改的页），子进程仍然读取原始数据</li>
+<li>子进程完成后用临时文件<strong>原子替换</strong>旧的 RDB 文件</li>
+</ol>
+<p><strong>触发时机</strong>：</p>
+<ul>
+<li><code>save m n</code>：m 秒内有 n 次修改（如 <code>save 900 1</code>）</li>
+<li><code>BGSAVE</code> 命令手动触发</li>
+<li>主从全量同步时自动触发</li>
+<li><code>SHUTDOWN</code> 关闭服务时</li>
+</ul>
+<h4>6.1.2 RDB 优缺点</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>紧凑的二进制文件，恢复速度快</td>
+<td>两次快照间的数据可能丢失</td>
+</tr>
+<tr>
+<td>适合做备份/容灾</td>
+<td>fork 大内存实例时可能阻塞（copy 页表）</td>
+</tr>
+<tr>
+<td>对主进程性能影响小（子进程完成工作）</td>
+<td>COW 在写入密集时内存可能翻倍</td>
+</tr>
+</tbody></table></div>
+<h3 id="s6-2">6.2 AOF（Append Only File）</h3>
+<p>AOF 记录每一条写命令，追加到文件末尾。</p>
+<h4>写入策略</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>行为</th>
+<th>数据安全</th>
+<th>性能</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>always</code></td>
+<td>每条命令都 fsync</td>
+<td>最多丢 1 条命令</td>
+<td>最差</td>
+</tr>
+<tr>
+<td><code>everysec</code></td>
+<td>每秒 fsync 一次</td>
+<td>最多丢 1 秒数据</td>
+<td>推荐</td>
+</tr>
+<tr>
+<td><code>no</code></td>
+<td>由 OS 决定何时 flush</td>
+<td>可能丢较多数据</td>
+<td>最好</td>
+</tr>
+</tbody></table></div>
+<h4>AOF 重写（BGREWRITEAOF）</h4>
+<p>AOF 文件会越来越大，重写机制将多条命令合并为等效的最小命令集：</p>
+<pre><code>原始 AOF:
+SET name &quot;Alice&quot;
+SET name &quot;Bob&quot;      → 重写后: SET name &quot;Charlie&quot;
+SET name &quot;Charlie&quot;
+
+LPUSH list a
+LPUSH list b        → 重写后: RPUSH list a b c
+LPUSH list c
+</code></pre>
+<p>重写同样使用 fork 子进程。重写期间新的写命令同时追加到 <strong>AOF 缓冲区</strong>和 <strong>AOF 重写缓冲区</strong>，重写完成后将重写缓冲区的内容追加到新 AOF 文件，再原子替换。</p>
+<h3 id="s6-3">6.3 混合持久化（Redis 4.0+）</h3>
+<pre><code>aof-use-rdb-preamble yes  # 开启混合持久化
+</code></pre>
+<p>AOF 重写时，先将当前数据以 RDB 格式写入 AOF 文件头部，然后将重写期间的增量命令以 AOF 格式追加到文件尾部。</p>
+<p><strong>AOF 文件结构</strong>：</p>
+<pre><code>[RDB 格式的全量快照 | AOF 格式的增量命令]
+</code></pre>
+<p><strong>优势</strong>：兼顾 RDB 的快速恢复和 AOF 的数据完整性。恢复时先加载 RDB 部分（快），再重放 AOF 增量部分（少量命令）。</p>
+<h3 id="s6-4">6.4 生产踩坑经验</h3>
+<ol>
+<li><strong>fork 阻塞主线程</strong>：20GB 内存实例做 BGSAVE，fork 可能耗时数百毫秒，期间 Redis 完全阻塞。<strong>解决</strong>：(1) 控制单实例内存 ≤ 10GB；(2) 使用物理机而非虚拟机（VM fork 更慢）；(3) 关闭 THP（Transparent Huge Pages）。</li>
+<li><strong>AOF 文件过大导致恢复慢</strong>：AOF 文件几十 GB，Redis 重启加载半小时。<strong>解决</strong>：开启混合持久化 + 定期 BGREWRITEAOF。</li>
+<li><strong>COW 导致内存翻倍</strong>：高写入场景下，fork 后大量内存页被复制，内存可能翻倍。<strong>解决</strong>：预留足够内存（物理内存 ≥ 2 × Redis 数据量）；在低峰期做 RDB。</li>
+</ol>
+<h3 id="s6-5">6.5 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：RDB 和 AOF 如何选择？</strong><br>A：生产环境推荐<strong>同时开启</strong>，用 AOF 保证数据安全，用 RDB 做备份和快速恢复。Redis 4.0+ 直接用混合持久化。如果是纯缓存场景且可以接受丢数据，可以只开 RDB 或都不开。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：fork 的 COW 机制的内存开销如何估算？</strong><br>A：最坏情况内存翻倍（每个页都被修改），但实际场景一般增加 10%-30%。可以通过 <code>INFO</code> 命令的 <code>latest_fork_usec</code> 看 fork 耗时，<code>used_memory_rss</code> 看实际物理内存。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q3：如果 AOF 文件损坏了怎么办？</strong><br>A：<code>redis-check-aof --fix &lt;filename&gt;</code> 可以修复损坏的 AOF 文件，它会截断最后一条不完整的命令。但如果中间部分损坏则无法修复，所以 RDB 备份很重要。</p>
+</blockquote>
+<hr>
+<h2 id="7-redis-集群">7. Redis 集群</h2>
+<h3 id="s7-1">7.1 主从复制</h3>
+<h4>全量同步</h4>
+<pre><code>1. Slave 发送 PSYNC ? -1（首次同步）
+2. Master 执行 BGSAVE 生成 RDB
+3. Master 将 RDB 发送给 Slave
+4. Slave 清空旧数据，加载 RDB
+5. Master 将&quot;RDB生成期间&quot;的写命令从 repl_backlog 发送给 Slave
+</code></pre>
+<h4>增量同步</h4>
+<pre><code>1. Slave 断线重连后发送 PSYNC &lt;replid&gt; &lt;offset&gt;
+2. Master 检查 offset 是否在 repl_backlog 缓冲区范围内
+3. 如果在 → 发送 offset 之后的增量数据（增量同步）
+4. 如果不在 → 降级为全量同步
+</code></pre>
+<p><strong>repl_backlog_size</strong>（默认 1MB）决定了增量同步的窗口大小。如果 Slave 断线时间过长导致 offset 被覆盖，就必须全量同步。</p>
+<h3 id="s7-2">7.2 哨兵（Sentinel）</h3>
+<p>哨兵负责<strong>监控 + 自动故障转移</strong>：</p>
+<ol>
+<li><strong>主观下线（SDOWN）</strong>：单个 Sentinel 发现 Master 无响应</li>
+<li><strong>客观下线（ODOWN）</strong>：<code>quorum</code> 个 Sentinel 都认为 Master 下线</li>
+<li><strong>Sentinel 选主</strong>：基于 Raft 协议选出 Leader Sentinel</li>
+<li><strong>故障转移</strong>：Leader Sentinel 从 Slave 中选一个提升为新 Master（优先级 → offset 最大 → runid 最小）</li>
+</ol>
+<h3 id="s7-3">7.3 Cluster</h3>
+<h4>16384 Slot 分配</h4>
+<p>Redis Cluster 将所有 Key 映射到 16384 个 slot：<code>slot = CRC16(key) % 16384</code></p>
+<p>为什么是 16384？</p>
+<ul>
+<li>心跳包中每个节点携带的 slot 位图大小 = 16384/8 = 2KB，可以接受</li>
+<li>如果用 65536，位图就是 8KB，gossip 消息太大</li>
+<li>Redis Cluster 通常不超过 1000 个节点，16384 个 slot 足够</li>
+</ul>
+<h4>Gossip 协议</h4>
+<p>节点间通过 Gossip 协议交换状态信息：</p>
+<ul>
+<li><strong>PING</strong>：随机选择节点发送，携带自己和已知节点的状态</li>
+<li><strong>PONG</strong>：PING 的回复</li>
+<li><strong>MEET</strong>：将新节点加入集群</li>
+<li><strong>FAIL</strong>：广播某节点已下线</li>
+</ul>
+<h4>ASK / MOVED 重定向</h4>
+<pre><code>Client → Node A: GET key
+Node A: 正在迁移中 → (error) ASK 12345 127.0.0.1:7002
+                      （临时重定向，下次还是问 Node A）
+
+Client → Node A: GET key
+Node A: 已完成迁移 → (error) MOVED 12345 127.0.0.1:7002
+                      （永久重定向，更新客户端 slot 路由表）
+</code></pre>
+<h3 id="s7-4">7.4 代码示例（JedisCluster）</h3>
+<pre><code class="language-java">Set&lt;HostAndPort&gt; nodes = new HashSet&lt;&gt;();
+nodes.add(new HostAndPort(&quot;10.0.0.1&quot;, 7001));
+nodes.add(new HostAndPort(&quot;10.0.0.2&quot;, 7002));
+nodes.add(new HostAndPort(&quot;10.0.0.3&quot;, 7003));
+
+JedisPoolConfig config = new JedisPoolConfig();
+config.setMaxTotal(200);
+config.setMaxIdle(50);
+
+// JedisCluster 自动处理 MOVED/ASK 重定向
+JedisCluster cluster = new JedisCluster(nodes, 2000, 2000, 5, 
+                                         &quot;password&quot;, config);
+
+cluster.set(&quot;user:1001&quot;, &quot;Tom&quot;);
+String value = cluster.get(&quot;user:1001&quot;);
+
+// 注意：不支持跨 slot 的 pipeline/multi-key 操作
+// 可以用 Hash Tag 强制相关 Key 分配到同一 slot
+cluster.set(&quot;{order:1001}.info&quot;, &quot;...&quot;);
+cluster.set(&quot;{order:1001}.items&quot;, &quot;...&quot;);
+// {order:1001} 部分相同 → CRC16 计算时只用大括号内的内容 → 同一 slot
+</code></pre>
+<h3 id="s7-5">7.5 生产踩坑经验</h3>
+<ol>
+<li><strong>repl_backlog 太小导致频繁全量同步</strong>：网络抖动 5 秒，写入量大导致 offset 被覆盖，触发全量同步，全量同步又导致主节点压力大。<strong>解决</strong>：根据写入 QPS 和可容忍断线时间计算 <code>repl_backlog_size = QPS * 平均命令大小 * 断线秒数 * 2</code>。</li>
+<li><strong>Cluster 的跨 slot 操作报错</strong>：<code>MGET key1 key2</code> 如果 key1 和 key2 不在同一 slot 会报错。<strong>解决</strong>：使用 Hash Tag；或客户端拆分为多次单 Key 请求。</li>
+<li><strong>脑裂问题</strong>：网络分区导致 Sentinel 误判 Master 下线，提升了新 Master，旧 Master 恢复后有两个 Master。<strong>解决</strong>：配置 <code>min-slaves-to-write 1</code> 和 <code>min-slaves-max-lag 10</code>，旧 Master 在没有 Slave 连接时拒绝写入。</li>
+</ol>
+<h3 id="s7-6">7.6 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：Redis Cluster 为什么不用一致性哈希？</strong><br>A：一致性哈希在节点变化时迁移数据量不均匀（只影响相邻节点）。Slot 方案可以精确控制每个节点负责多少 slot，迁移时灵活指定，运维更可控。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：Gossip 协议的收敛时间怎么保证？</strong><br>A：Redis Cluster 的 Gossip 频率：每秒随机选 5 个节点，选最久没通信的发 PING；每 100ms 检查有没有超过 <code>cluster-node-timeout/2</code> 没通信的节点。集群越大收敛越慢，因此建议节点数 ≤ 1000。</p>
+</blockquote>
+<hr>
+<h2 id="8-redis-内存淘汰策略">8. Redis 内存淘汰策略</h2>
+<h3 id="s8-1">8.1 八种策略详解</h3>
+<p>当 Redis 内存达到 <code>maxmemory</code> 时触发淘汰。Redis 提供 8 种策略：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>范围</th>
+<th>算法</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>noeviction</code></td>
+<td>-</td>
+<td>拒绝写入</td>
+<td>默认策略，写命令返回 OOM 错误</td>
+</tr>
+<tr>
+<td><code>allkeys-lru</code></td>
+<td>所有 Key</td>
+<td>近似 LRU</td>
+<td>淘汰最久未使用的 Key</td>
+</tr>
+<tr>
+<td><code>volatile-lru</code></td>
+<td>有 TTL 的 Key</td>
+<td>近似 LRU</td>
+<td>只在有过期时间的 Key 中淘汰</td>
+</tr>
+<tr>
+<td><code>allkeys-lfu</code></td>
+<td>所有 Key</td>
+<td>近似 LFU</td>
+<td>淘汰使用频率最低的 Key</td>
+</tr>
+<tr>
+<td><code>volatile-lfu</code></td>
+<td>有 TTL 的 Key</td>
+<td>近似 LFU</td>
+<td>只在有过期时间的 Key 中淘汰</td>
+</tr>
+<tr>
+<td><code>allkeys-random</code></td>
+<td>所有 Key</td>
+<td>随机</td>
+<td>随机淘汰</td>
+</tr>
+<tr>
+<td><code>volatile-random</code></td>
+<td>有 TTL 的 Key</td>
+<td>随机</td>
+<td>只在有过期时间的 Key 中随机淘汰</td>
+</tr>
+<tr>
+<td><code>volatile-ttl</code></td>
+<td>有 TTL 的 Key</td>
+<td>TTL 最小</td>
+<td>优先淘汰 TTL 剩余时间最短的</td>
+</tr>
+</tbody></table></div>
+<h3 id="s8-2">8.2 LRU vs LFU 深度对比</h3>
+<h4>Redis 的近似 LRU</h4>
+<p>Redis 并不维护全局的 LRU 链表（太消耗内存），而是使用<strong>近似 LRU</strong>：</p>
+<ol>
+<li>每个 key 的 <code>redisObject</code> 结构中有一个 24 bit 的 <code>lru</code> 字段，记录最后访问时间戳（秒级，精度约 194 天循环一次）</li>
+<li>淘汰时随机抽样 <code>maxmemory-samples</code>（默认 5）个 Key</li>
+<li>在样本中淘汰 LRU 值最小的（最久未访问的）</li>
+<li><code>maxmemory-samples</code> 越大越接近真实 LRU，但性能开销越大。设 10 已非常接近理想 LRU</li>
+</ol>
+<h4>Redis 的 LFU（Redis 4.0+）</h4>
+<p>LFU 复用了 <code>lru</code> 字段的 24 bit：</p>
+<pre><code>高 16 bit: ldt (Last Decrement Time) —— 上次衰减时间（分钟精度）
+低 8 bit:  logc (Logarithmic Counter) —— 对数计数器（0~255）
+</code></pre>
+<p><strong>logc 的增长逻辑</strong>（<code>LFULogIncr</code>）：</p>
+<pre><code class="language-c">uint8_t LFULogIncr(uint8_t counter) {
+    if (counter == 255) return 255;     // 最大值
+    double r = (double)rand()/RAND_MAX; // 随机数 [0,1)
+    double baseval = counter - LFU_INIT_VAL; // 初始值为 5
+    if (baseval &lt; 0) baseval = 0;
+    double p = 1.0/(baseval * lfu_log_factor + 1); // 默认 factor=10
+    if (r &lt; p) counter++;               // 概率递增
+    return counter;
+}
+</code></pre>
+<p><strong>衰减逻辑</strong>：每次访问时根据距上次衰减的时间间隔来衰减 logc，<code>lfu-decay-time</code>（默认 1 分钟）控制衰减速度。</p>
+<p><strong>LRU vs LFU 核心差异</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>LRU</th>
+<th>LFU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>关注点</td>
+<td>最近一次访问时间</td>
+<td>访问频率</td>
+</tr>
+<tr>
+<td>全表扫描问题</td>
+<td>容易被&quot;批量扫描&quot;污染（一次性访问大量冷数据后这些冷数据变成&quot;最新&quot;）</td>
+<td>不受影响，低频数据不会因偶尔访问就避免淘汰</td>
+</tr>
+<tr>
+<td>新 Key</td>
+<td>立即可能被淘汰（如果没被很快再次访问）</td>
+<td>初始 logc=5，有保护期</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>访问模式稳定</td>
+<td>热点明显，有频率差异</td>
+</tr>
+</tbody></table></div>
+<h3 id="s8-3">8.3 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：为什么 Redis 不用精确 LRU？</strong><br>A：精确 LRU 需要维护全局双向链表 + HashMap，每次访问都要移动节点，在 Redis 的海量 Key 场景下内存和 CPU 开销太大。近似 LRU 通过抽样达到了极好的近似效果，<code>maxmemory-samples=10</code> 时曲线几乎与理想 LRU 重合。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：volatile-lru 如果没有设置过期时间的 Key 怎么办？</strong><br>A：如果没有带 TTL 的 Key 可淘汰，行为退化为 noeviction，写命令会报 OOM 错误。所以用 volatile-* 策略时要确保有足够多的 Key 设置了 TTL。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q3：生产环境推荐哪种策略？</strong><br>A：缓存场景推荐 <code>allkeys-lfu</code>（Redis 4.0+）或 <code>allkeys-lru</code>。如果 Redis 中既有缓存数据又有持久化数据（如分布式锁），推荐 <code>volatile-lru</code>，这样不带 TTL 的持久化数据不会被淘汰。</p>
+</blockquote>
+<hr>
+<h2 id="9-热点-key">9. 热点 Key</h2>
+<h3 id="s9-1">9.1 发现方式</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>原理</th>
+<th>优缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>redis-cli --hotkeys</code></td>
+<td>基于 LFU 策略的采样统计</td>
+<td>需开启 LFU；可能阻塞</td>
+</tr>
+<tr>
+<td><code>MONITOR</code> 命令</td>
+<td>实时输出所有命令</td>
+<td><strong>禁止生产使用</strong>！性能损耗极大</td>
+</tr>
+<tr>
+<td>代理层统计</td>
+<td>在 Proxy（如 Twemproxy/Codis）层统计</td>
+<td>无侵入，推荐</td>
+</tr>
+<tr>
+<td>客户端统计</td>
+<td>在 Jedis/Lettuce 封装层统计</td>
+<td>需要改代码</td>
+</tr>
+<tr>
+<td><code>redis-faina</code></td>
+<td>分析 MONITOR 输出</td>
+<td>线下分析用</td>
+</tr>
+</tbody></table></div>
+<h3 id="s9-2">9.2 解决方案</h3>
+<h4>二级缓存（L1 本地 + L2 Redis）</h4>
+<pre><code class="language-java">@Component
+public class TwoLevelCache {
+    
+    // L1：本地缓存（Caffeine），每个应用实例一份
+    private final Cache&lt;String, String&gt; localCache = Caffeine.newBuilder()
+            .maximumSize(10_000)
+            .expireAfterWrite(5, TimeUnit.SECONDS) // 短 TTL 保证一致性
+            .build();
+    
+    @Autowired
+    private RedisTemplate&lt;String, String&gt; redis;
+    
+    public String get(String key) {
+        // L1: 本地缓存
+        String value = localCache.getIfPresent(key);
+        if (value != null) {
+            return value;
+        }
+        
+        // L2: Redis
+        value = redis.opsForValue().get(key);
+        if (value != null) {
+            localCache.put(key, value);
+            return value;
+        }
+        
+        // DB
+        value = db.query(key);
+        if (value != null) {
+            redis.opsForValue().set(key, value, 30, TimeUnit.MINUTES);
+            localCache.put(key, value);
+        }
+        return value;
+    }
+}
+</code></pre>
+<h4>Key 拆分/分片</h4>
+<pre><code class="language-java">// 将一个热点 Key 拆成多个副本，分散到不同 Redis 节点
+public String getHotKey(String key) {
+    // 随机后缀，分散到多个分片
+    int shard = ThreadLocalRandom.current().nextInt(10);
+    String shardKey = key + &quot;:&quot; + shard;
+    
+    String value = redis.get(shardKey);
+    if (value == null) {
+        value = db.query(key);
+        if (value != null) {
+            // 写入所有分片
+            for (int i = 0; i &lt; 10; i++) {
+                redis.setex(key + &quot;:&quot; + i, 300, value);
+            }
+        }
+    }
+    return value;
+}
+</code></pre>
+<h3 id="s9-3">9.3 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：本地缓存和 Redis 缓存的一致性怎么维护？</strong><br>A：(1) 本地缓存 TTL 设极短（1-5 秒），到期自动失效；(2) Redis Pub/Sub 或 MQ 广播失效通知，各实例监听后清除本地缓存；(3) 接受短暂不一致，毕竟这是缓存。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：Key 分片方案更新数据时怎么保证所有分片一致？</strong><br>A：更新时用 Lua 脚本或 Pipeline 批量删除所有分片 Key。如果对一致性要求不高，也可以等 TTL 自然过期。</p>
+</blockquote>
+<hr>
+<h2 id="10-bigkey-问题">10. BigKey 问题</h2>
+<h3 id="s10-1">10.1 定义与危害</h3>
+<p><strong>BigKey 的标准</strong>（业界共识）：</p>
+<ul>
+<li>String 类型：value 大小 &gt; 10KB</li>
+<li>Hash/List/Set/ZSet：元素数量 &gt; 5000，或总大小 &gt; 10MB</li>
+</ul>
+<p><strong>危害</strong>：</p>
+<ol>
+<li><strong>内存分布不均</strong>：BigKey 所在节点内存远高于其他节点（Cluster 数据倾斜）</li>
+<li><strong>网络阻塞</strong>：一个 BigKey 的请求/响应可能占满带宽</li>
+<li><strong>阻塞 Redis</strong>：大 Key 的删除（DEL）可能耗时数秒，阻塞主线程</li>
+<li><strong>持久化影响</strong>：AOF 重写、RDB 备份时内存占用暴增</li>
+</ol>
+<h3 id="s10-2">10.2 发现方式</h3>
+<pre><code class="language-bash"># 方式一：--bigkeys 扫描（推荐线上使用，使用 SCAN 不阻塞）
+redis-cli --bigkeys -i 0.1  # -i 0.1 表示每次 SCAN 间隔 0.1s
+
+# 方式二：MEMORY USAGE（Redis 4.0+，精确到字节）
+MEMORY USAGE mykey
+
+# 方式三：DEBUG OBJECT（查看编码和序列化大小）
+DEBUG OBJECT mykey
+</code></pre>
+<h3 id="s10-3">10.3 删除方案</h3>
+<pre><code class="language-java">// ❌ 错误方式：直接 DEL
+redis.del(&quot;big:hash:key&quot;); // 可能阻塞 Redis 数秒
+
+// ✅ 正确方式 1：UNLINK 异步删除（Redis 4.0+）
+redis.unlink(&quot;big:hash:key&quot;); // 在后台线程异步释放内存
+
+// ✅ 正确方式 2：渐进式删除（兼容低版本）
+public void progressiveDeleteHash(String key) {
+    ScanParams params = new ScanParams().count(100);
+    String cursor = &quot;0&quot;;
+    do {
+        ScanResult&lt;Map.Entry&lt;String, String&gt;&gt; result = 
+            redis.hscan(key, cursor, params);
+        cursor = result.getCursor();
+        List&lt;Map.Entry&lt;String, String&gt;&gt; entries = result.getResult();
+        
+        if (!entries.isEmpty()) {
+            String[] fields = entries.stream()
+                .map(Map.Entry::getKey)
+                .toArray(String[]::new);
+            redis.hdel(key, fields); // 批量删除
+        }
+    } while (!&quot;0&quot;.equals(cursor));
+    
+    redis.del(key); // 最后删除空 Key
+}
+</code></pre>
+<h3 id="s10-4">10.4 拆分方案</h3>
+<pre><code class="language-java">// 拆分前：一个 Hash 存了 100 万用户属性
+// HGETALL user:all → BigKey!
+
+// 拆分后：按 ID 范围分片
+// user:0   → 存 ID 0~9999
+// user:1   → 存 ID 10000~19999
+// user:99  → 存 ID 990000~999999
+
+public String getUserField(long userId, String field) {
+    int shard = (int) (userId / 10000);
+    String key = &quot;user:&quot; + shard;
+    return redis.hget(key, userId + &quot;:&quot; + field);
+}
+</code></pre>
+<h3 id="s10-5">10.5 生产踩坑经验</h3>
+<ol>
+<li><strong>DEL BigKey 导致主从延迟</strong>：在主节点删了一个 500 万元素的 Set，主线程阻塞 3 秒，从节点同步延迟。<strong>解决</strong>：使用 UNLINK 异步删除，或渐进式删除。</li>
+<li><strong>序列化导致 BigKey</strong>：把整个 Java 对象序列化后存入 String，对象中有大列表。<strong>解决</strong>：拆分存储，大列表单独用 List/Hash 存。</li>
+</ol>
+<h3 id="s10-6">10.6 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：UNLINK 和 DEL 的区别？</strong><br>A：DEL 在主线程同步释放内存；UNLINK 在主线程中移除 Key 的引用（O(1)），然后将内存释放操作交给后台的 <code>lazyfree</code> 线程异步执行。对于小 Key 两者差异不大，对于 BigKey 差异巨大。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：Redis 4.0+ 的 lazy-free 机制有哪些配置？</strong><br>A：<code>lazyfree-lazy-expire yes</code>（过期删除异步化）、<code>lazyfree-lazy-server-del yes</code>（隐式删除异步化，如 RENAME 覆盖）、<code>lazyfree-lazy-user-del yes</code>（DEL 命令等同于 UNLINK）。建议全部开启。</p>
+</blockquote>
+<hr>
+<h2 id="11-多级缓存架构">11. 多级缓存架构</h2>
+<h3 id="s11-1">11.1 架构设计</h3>
+<pre><code>请求 → L1 Caffeine (本地缓存，毫秒级)
+        ↓ miss
+       L2 Redis (分布式缓存，1-3ms)
+        ↓ miss
+       DB (MySQL/PG，10-100ms)
+</code></pre>
+<p>各层职责：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层级</th>
+<th>实现</th>
+<th>TTL</th>
+<th>容量</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>L1</td>
+<td>Caffeine / Guava</td>
+<td>极短（1-10s）</td>
+<td>小（按应用实例）</td>
+<td>零网络开销，极低延迟</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>Redis Cluster</td>
+<td>中等（5-30min）</td>
+<td>大（集群共享）</td>
+<td>分布式共享，持久化</td>
+</tr>
+<tr>
+<td>DB</td>
+<td>MySQL</td>
+<td>-</td>
+<td>全量</td>
+<td>权威数据源</td>
+</tr>
+</tbody></table></div>
+<h3 id="s11-2">11.2 JetCache 框架示例</h3>
+<p>JetCache 是阿里开源的多级缓存框架，原生支持 L1 + L2 两级缓存：</p>
+<pre><code class="language-java">// JetCache 配置
+@EnableMethodCache(basePackages = &quot;com.example&quot;)
+@EnableCreateCacheAnnotation
+@Configuration
+public class JetCacheConfig {
+    // application.yml 中配置
+    // jetcache:
+    //   local:
+    //     default:
+    //       type: caffeine
+    //       limit: 10000
+    //       keyConvertor: fastjson2
+    //       expireAfterWriteInMillis: 5000
+    //   remote:
+    //     default:
+    //       type: redis.lettuce
+    //       keyConvertor: fastjson2
+    //       valueEncoder: java
+    //       valueDecoder: java
+    //       uri: redis://localhost:6379/
+    //       expireAfterWriteInMillis: 1800000
+}
+
+// 使用注解
+@Service
+public class ProductService {
+    
+    // 方式一：注解声明式多级缓存
+    @Cached(name = &quot;product:&quot;, key = &quot;#id&quot;, expire = 1800,
+            cacheType = CacheType.BOTH, // BOTH = L1 + L2
+            localExpire = 5, localLimit = 1000)
+    public Product getProduct(Long id) {
+        return productDao.selectById(id);
+    }
+    
+    // 方式二：编程式 API
+    @CreateCache(name = &quot;product:&quot;, expire = 1800, 
+                 cacheType = CacheType.BOTH,
+                 localExpire = 5, localLimit = 1000)
+    private Cache&lt;Long, Product&gt; productCache;
+    
+    public Product getById(Long id) {
+        return productCache.computeIfAbsent(id, 
+            key -&gt; productDao.selectById(key));
+    }
+    
+    // 更新时同时清除两级缓存
+    @CacheInvalidate(name = &quot;product:&quot;, key = &quot;#product.id&quot;)
+    public void updateProduct(Product product) {
+        productDao.updateById(product);
+    }
+}
+</code></pre>
+<h3 id="s11-3">11.3 一致性维护</h3>
+<p>多级缓存的一致性维护是核心难点——<strong>多个应用实例各有一份 L1，如何在数据变更时通知所有实例清除本地缓存？</strong></p>
+<h4>方案一：Redis Pub/Sub 广播</h4>
+<pre><code class="language-java">@Component
+public class CacheInvalidateListener {
+    
+    private static final String CACHE_INVALIDATE_CHANNEL = &quot;cache:invalidate&quot;;
+    
+    @Autowired
+    private Cache&lt;String, Object&gt; localCache;
+    @Autowired
+    private RedisTemplate&lt;String, String&gt; redis;
+    
+    // 数据变更时发布消息
+    public void publishInvalidate(String cacheKey) {
+        redis.delete(cacheKey); // 清除 L2
+        redis.convertAndSend(CACHE_INVALIDATE_CHANNEL, cacheKey); // 通知所有实例
+    }
+    
+    // 所有实例订阅，收到消息后清除本地缓存
+    @Bean
+    public MessageListenerAdapter listenerAdapter() {
+        return new MessageListenerAdapter((message, pattern) -&gt; {
+            String cacheKey = new String(message.getBody());
+            localCache.invalidate(cacheKey); // 清除 L1
+            log.info(&quot;收到缓存失效通知，清除本地缓存: {}&quot;, cacheKey);
+        });
+    }
+}
+</code></pre>
+<h4>方案二：MQ 广播（更可靠）</h4>
+<p>Redis Pub/Sub 是 fire-and-forget 的，如果实例恰好不在线就收不到。改用 RocketMQ/Kafka 的广播模式更可靠：</p>
+<pre><code class="language-java">@RocketMQMessageListener(topic = &quot;CACHE_INVALIDATE_TOPIC&quot;,
+                          consumerGroup = &quot;${spring.application.name}_${random.value}&quot;,
+                          messageModel = MessageModel.BROADCASTING)
+@Component
+public class CacheInvalidateMQListener implements RocketMQListener&lt;String&gt; {
+    
+    @Autowired
+    private Cache&lt;String, Object&gt; localCache;
+    
+    @Override
+    public void onMessage(String cacheKey) {
+        localCache.invalidate(cacheKey);
+        log.info(&quot;MQ广播 → 清除本地缓存: {}&quot;, cacheKey);
+    }
+}
+</code></pre>
+<h3 id="s11-4">11.4 Caffeine vs Guava Cache 对比</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>特性</th>
+<th>Guava Cache</th>
+<th>Caffeine</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>淘汰算法</td>
+<td>LRU</td>
+<td>W-TinyLFU（命中率更高）</td>
+</tr>
+<tr>
+<td>并发性能</td>
+<td>基于分段锁</td>
+<td>基于 ConcurrentHashMap，更高</td>
+</tr>
+<tr>
+<td>异步支持</td>
+<td>不支持</td>
+<td>支持 AsyncLoadingCache</td>
+</tr>
+<tr>
+<td>刷新机制</td>
+<td>refreshAfterWrite</td>
+<td>同上 + 更精细控制</td>
+</tr>
+<tr>
+<td>性能基准</td>
+<td>基准线</td>
+<td>读写性能约 Guava 的 2-3 倍</td>
+</tr>
+</tbody></table></div>
+<p><strong>W-TinyLFU 算法</strong>：Window TinyLFU 是 Caffeine 的核心创新——使用三个区域（Window Cache → Probation → Protected）和 Count-Min Sketch 频率统计，结合了 LRU 的&quot;新鲜度&quot;和 LFU 的&quot;频率&quot;优势，命中率在各种访问模式下都优于纯 LRU/LFU。</p>
+<h3 id="s11-5">11.5 生产踩坑经验</h3>
+<ol>
+<li><strong>L1 缓存导致多实例数据不一致</strong>：实例 A 更新了数据，实例 B 的本地缓存还是旧的，用户在两个实例间负载均衡，看到数据&quot;闪烁&quot;。<strong>解决</strong>：L1 的 TTL 必须极短（1-5 秒）+ 消息广播通知清除。</li>
+<li><strong>JetCache 序列化坑</strong>：L1 用 Java 引用，L2 用序列化存储。从 L1 拿到的对象修改后会影响缓存本身（因为是同一引用），而 L2 不会。<strong>解决</strong>：取出对象后 clone 再修改，或 JetCache 配置 <code>copyOnGet</code> 和 <code>copyOnSet</code>。</li>
+<li><strong>缓存穿透到 DB 后，回填顺序错误</strong>：查 DB 后只写了 L2 没写 L1，导致下次还是 L1 miss → 查 L2。<strong>解决</strong>：回填必须 L1 + L2 同时写入。</li>
+</ol>
+<h3 id="s11-6">11.6 面试追问点</h3>
+<blockquote>
+<p><strong>Q1：什么场景需要多级缓存，而不是单纯用 Redis？</strong><br>A：(1) 极高 QPS 的热点数据（Redis 单分片也扛不住，需要 L1 分担）；(2) 对延迟极敏感的场景（Redis 网络 RTT 1-3ms，Caffeine 几百纳秒）；(3) Redis 故障时需要兜底。典型如：商品详情页、活动页配置。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q2：L1 的容量和 TTL 怎么设？</strong><br>A：容量按&quot;热点数据量&quot;估算，一般一个应用实例 1000-50000 个 Key。TTL 越短一致性越好但命中率越低，经验值 1-10 秒。可以监控 L1 的命中率来调优。</p>
+</blockquote>
+<blockquote>
+<p><strong>Q3：Canal + MQ + 多级缓存怎么组合成完整的缓存更新链路？</strong><br>A：应用写 DB → MySQL Binlog → Canal → MQ → 缓存更新服务同时做两件事：(1) 删除 Redis L2 缓存；(2) 发送广播消息通知所有实例清除 L1。这样实现了全链路的数据变更感知，业务代码零侵入。</p>
+</blockquote>
+<hr>
+<h2 id="附录-面试高频综合题">附录：面试高频综合题</h2>
+<h3 id="q-一个完整的缓存系统需要考虑哪些方面">Q：一个完整的缓存系统需要考虑哪些方面？</h3>
+<p>一个生产级缓存系统至少要考虑以下 8 个维度：</p>
+<ol>
+<li><strong>缓存策略</strong>：Cache Aside / Read Through / Write Through / Write Behind —— 根据业务选型</li>
+<li><strong>异常处理</strong>：击穿（互斥锁/逻辑过期）、穿透（布隆过滤器+空值缓存）、雪崩（随机 TTL+多级缓存+熔断）</li>
+<li><strong>一致性保障</strong>：延迟双删 + Canal Binlog 监听 + MQ 广播</li>
+<li><strong>高可用</strong>：Redis Sentinel / Cluster + 本地缓存降级</li>
+<li><strong>热点处理</strong>：热点发现 + 本地缓存 + Key 分片</li>
+<li><strong>BigKey 治理</strong>：定期扫描 + UNLINK 异步删除 + 数据拆分</li>
+<li><strong>内存管理</strong>：合理的淘汰策略 + 内存监控告警</li>
+<li><strong>监控运维</strong>：命中率、延迟 P99、内存使用率、慢日志 —— 缺一不可</li>
+</ol>
+<blockquote>
+<p>记住这个框架，面试中无论从哪个角度追问，都能展开讲。</p>
+</blockquote>
+<hr>
+<p><em>本手册覆盖大厂缓存面试高频考点，建议结合源码阅读和实际项目实践加深理解。</em></p>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/redis/redis-interview-map/">redis-interview-map</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

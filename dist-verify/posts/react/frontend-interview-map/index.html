@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/react" data-discover="true">react</a></p><h1>前端面试官地图：React + TypeScript 怎么问</h1><time dateTime="2026-11-06">2026-11-06</time><div class="post-body"><p>本目录放前端向面试材料。你是<strong>面试官</strong>时，先定级别目标，再挑专题，不要一轮塞满所有题。</p>
+<h2 id="级别画像">级别画像（快速对齐）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>能独立交付什么</th>
+<th>本轮重点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>页面与组件、按设计稿实现、改小需求</td>
+<td>API 会用、基本概念正确</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>模块设计、排障、合理状态与类型</td>
+<td>机制清晰、有项目坑与解法</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>规范、性能与架构、带人 Review</td>
+<td>权衡、边界、治理手段</td>
+</tr>
+</tbody></table></div>
+<h2 id="60-分钟推荐结构">60 分钟推荐结构</h2>
+<ol>
+<li><strong>开场 5 分钟</strong>：最近项目、负责模块、技术栈  </li>
+<li><strong>主线 25 分钟</strong>：概念 / 市场高频题 + 追问  </li>
+<li><strong>实操 15 分钟</strong>：1 道<a href="/posts/react/handwritten-interview/">手写</a>或半道<a href="/posts/react/scenario-interview/">场景</a>  </li>
+<li><strong>深挖 10 分钟</strong>：用候选人项目里的真实决策加压  </li>
+<li><strong>收尾 5 分钟</strong>：反问；记录定级信号</li>
+</ol>
+<h2 id="按级别选题">按级别选题（直接抄）</h2>
+<h3 id="面初级">面初级</h3>
+<ul>
+<li>概念：<a href="/posts/react/market-hot-questions/">市场高频</a> A1、B1、B5  </li>
+<li>手写：防抖主路径、或 <code>listToTree</code> 简化  </li>
+<li>场景：搜索列表（只要防抖 + loading）  </li>
+<li>TS：props 标注、<code>any</code> vs <code>unknown</code></li>
+</ul>
+<h3 id="面中级">面中级</h3>
+<ul>
+<li>概念：Fiber / 批处理、Effect 竞态、Query vs Store  </li>
+<li>手写：深拷贝（循环引用）或 <code>Promise.all</code> 或 <code>useDebouncedValue</code>  </li>
+<li>场景：鉴权刷新 / 列表卡顿  </li>
+<li>TS：可辨识联合、<code>keyof</code> 泛型、类型守卫</li>
+</ul>
+<h3 id="面高级">面高级</h3>
+<ul>
+<li>概念：并发与 RSC 边界、CWV、状态分层  </li>
+<li>手写：<code>useRequest</code> 竞态 或 并发池  </li>
+<li>场景：监控体系 / 微前端 / 线上偶现  </li>
+<li>TS：<code>strict</code> 治理、契约 + zod、类型可读性</li>
+</ul>
+<h2 id="专题文章索引">专题文章索引</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>文章</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="/posts/react/market-hot-questions/">市场高频题（长答案）</a></td>
+<td>市面常考概念 + 长参考答案 + 组卷</td>
+</tr>
+<tr>
+<td><a href="/posts/react/handwritten-interview/">手写题题库</a></td>
+<td>防抖/深拷贝/Promise/Hooks/TS 工具类型</td>
+</tr>
+<tr>
+<td><a href="/posts/react/scenario-interview/">场景题题库</a></td>
+<td>业务场景长答案 + 定级</td>
+</tr>
+<tr>
+<td><a href="/posts/react/react-interview/">React 核心知识点</a></td>
+<td>React 主提纲 + 追问</td>
+</tr>
+<tr>
+<td><a href="/posts/typescript/typescript-interview-map/">TypeScript 面试官地图</a></td>
+<td>TS 方向子地图（类型系统 / 手写 / 工程化 / JS 基础）</td>
+</tr>
+<tr>
+<td><a href="/posts/typescript/typescript-interview/">TypeScript 核心知识点</a></td>
+<td>TS 主提纲 + 追问 + 答案</td>
+</tr>
+<tr>
+<td><a href="/posts/react/hooks-followups/">Hooks 高频追问</a></td>
+<td>单点加压</td>
+</tr>
+<tr>
+<td><a href="/posts/react/hook-vs-utils/">Hook vs 工具函数</a></td>
+<td>概念 / 设计题</td>
+</tr>
+<tr>
+<td><a href="/posts/react/react-vs-vue/">React vs Vue</a></td>
+<td>双端经验与选型</td>
+</tr>
+</tbody></table></div>
+<h2 id="追问链">追问链（React 主线）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主问</th>
+<th>初级期望</th>
+<th>中级追问</th>
+<th>高级追问</th>
+<th>答案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>渲染与更新模型</td>
+<td>setState 触发渲染</td>
+<td>Fiber、批处理、diff 和 key</td>
+<td>并发渲染、Transition</td>
+<td><a href="/posts/react/react-interview/#sec-1">React 提纲 · 一</a> · <a href="/posts/react/market-hot-questions/">市场高频</a></td>
+</tr>
+<tr>
+<td>Hooks</td>
+<td>useState、useEffect</td>
+<td>依赖、竞态、过期闭包</td>
+<td>自定义 Hook 设计、React Compiler</td>
+<td><a href="/posts/react/react-interview/#sec-2">React 提纲 · 二</a> · <a href="/posts/react/hooks-followups/">Hooks 追问</a></td>
+</tr>
+<tr>
+<td>性能</td>
+<td>memo 是什么</td>
+<td>memo 失效、虚拟列表</td>
+<td>Profiler 量化、CWV</td>
+<td><a href="/posts/react/react-interview/#sec-3">React 提纲 · 三</a></td>
+</tr>
+<tr>
+<td>状态管理</td>
+<td>状态提升、Context</td>
+<td>Query 和 Store 的分工</td>
+<td>状态分层与治理</td>
+<td><a href="/posts/react/react-interview/#sec-4">React 提纲 · 四</a></td>
+</tr>
+<tr>
+<td>组件与工程</td>
+<td>props 设计</td>
+<td>受控 / 非受控、组合</td>
+<td>设计系统、微前端</td>
+<td><a href="/posts/react/react-interview/#sec-5">React 提纲 · 五</a> · <a href="/posts/react/scenario-interview/">场景题</a></td>
+</tr>
+<tr>
+<td>手写</td>
+<td>防抖</td>
+<td>深拷贝、Promise.all</td>
+<td>useRequest 竞态、并发池</td>
+<td><a href="/posts/react/handwritten-interview/">手写题</a></td>
+</tr>
+<tr>
+<td>TypeScript</td>
+<td>props 标注</td>
+<td>联合类型、泛型</td>
+<td>工程化、类型系统</td>
+<td><a href="/posts/typescript/typescript-interview-map/">TS 地图</a></td>
+</tr>
+<tr>
+<td>浏览器 / 网络</td>
+<td>输入 URL 后发生什么</td>
+<td>缓存、跨域</td>
+<td>性能与安全</td>
+<td><a href="/posts/frontend/frontend-tiered-interview/">前端分级题</a></td>
+</tr>
+</tbody></table></div>
+<p>面经：<a href="/posts/frontend/bigtech-frontend-mock-interview/">大厂前端模拟面经</a></p>
+<h2 id="记录表">记录表（建议面试时打勾）</h2>
+<ul>
+<li><input disabled="" type="checkbox"> 概念正确（初级线）  </li>
+<li><input disabled="" type="checkbox"> 能讲清机制与排障（中级线）  </li>
+<li><input disabled="" type="checkbox"> 有权衡与规范意识（高级线）  </li>
+<li><input disabled="" type="checkbox"> 手写主路径清晰、边界有意识  </li>
+<li><input disabled="" type="checkbox"> 场景题有结构：约束 → 方案 → 验证  </li>
+<li><input disabled="" type="checkbox"> 表达结构化、承认不知道并会查</li>
+</ul>
+<p><strong>原则：</strong> 追问是为了看深度，不是为了为难。市面题再热，也要结合岗位 JD 裁剪；过时题少问，把时间留给能定级的点。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

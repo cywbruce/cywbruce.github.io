@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/system-design" data-discover="true">system-design</a></p><h1>系统设计阅读清单：经典论文与公司架构（中文导读）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>primer 推荐了一批论文和公司架构文章。下面给每篇写一句<strong>它解决了什么问题</strong>，以及<strong>面试里的哪些问题和它有关</strong>，方便你按需要挑着读。来源：<a href="https://github.com/donnemartin/system-design-primer/blob/master/README-zh-Hans.md">system-design-primer</a>。</p>
+<h2 id="sec-1">一、经典论文</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>论文</th>
+<th>一句话</th>
+<th>和哪些面试题有关</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>MapReduce</strong>（Google，2004）</td>
+<td>把大规模批处理抽象成 map 和 reduce 两步，由框架负责分布式执行和容错</td>
+<td>海量数据统计、Top-K、Hadoop</td>
+</tr>
+<tr>
+<td><strong>GFS</strong>（Google，2003）</td>
+<td>大文件分块存储，一个 Master 管元数据，块存 3 副本，针对追加写优化</td>
+<td>网盘、对象存储、HDFS</td>
+</tr>
+<tr>
+<td><strong>Bigtable</strong>（Google，2006）</td>
+<td>稀疏的宽列存储，按行键排序，底层是 LSM 和 SSTable</td>
+<td>HBase、宽列 NoSQL、LSM-Tree</td>
+</tr>
+<tr>
+<td><strong>Dynamo</strong>（Amazon，2007）</td>
+<td>一致性哈希、Quorum 读写、向量时钟、暗示移交、Merkle 树，<strong>AP 系统的集大成者</strong></td>
+<td>分布式 KV 存储、Cassandra</td>
+</tr>
+<tr>
+<td><strong>Spanner</strong>（Google，2012）</td>
+<td>全球分布的强一致数据库，用 TrueTime（原子钟加 GPS）给事务定时间戳</td>
+<td>分布式事务、NewSQL、TiDB</td>
+</tr>
+<tr>
+<td><strong>Chubby</strong>（Google，2006）</td>
+<td>基于 Paxos 的分布式锁服务，同时提供小文件存储</td>
+<td>分布式锁、ZooKeeper</td>
+</tr>
+<tr>
+<td><strong>ZooKeeper</strong>（Yahoo，2010）</td>
+<td>用于分布式协调的服务，基于 ZAB 协议，提供有序的一致性保证</td>
+<td>注册中心、配置中心、选主</td>
+</tr>
+<tr>
+<td><strong>Raft</strong>（Stanford，2014）</td>
+<td>比 Paxos 更容易理解的共识算法，分为选主、日志复制、安全性三部分</td>
+<td>etcd、仲裁队列、TiKV</td>
+</tr>
+<tr>
+<td><strong>Dapper</strong>（Google，2010）</td>
+<td>分布式链路追踪，用 trace / span 模型和采样</td>
+<td>SkyWalking、Zipkin、OpenTelemetry</td>
+</tr>
+<tr>
+<td><strong>Kafka</strong>（LinkedIn，2011）</td>
+<td>把日志作为消息系统的核心，顺序写、分区并行、靠消费者自己记录位移</td>
+<td>MQ 原理</td>
+</tr>
+<tr>
+<td><strong>Cassandra</strong>（Facebook，2009）</td>
+<td>结合了 Dynamo 的分布式设计和 Bigtable 的数据模型</td>
+<td>海量写入、时序数据</td>
+</tr>
+<tr>
+<td><strong>Borg</strong>（Google，2015）</td>
+<td>大规模集群调度系统，是 Kubernetes 的前身</td>
+<td>云原生、资源调度</td>
+</tr>
+</tbody></table></div>
+<p><strong>推荐阅读顺序：</strong> GFS → MapReduce → Bigtable → Dynamo → Raft → Spanner。先建立存储和计算的基本概念，再看一致性的取舍。</p>
+<h2 id="sec-2">二、公司工程博客与架构文章</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>公司</th>
+<th>值得看的主题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Netflix</td>
+<td>微服务、Chaos Monkey（混沌工程）、Hystrix 熔断</td>
+</tr>
+<tr>
+<td>Uber</td>
+<td>地理位置服务、调度系统、数据库从 Postgres 迁到 MySQL</td>
+</tr>
+<tr>
+<td>Instagram</td>
+<td>用 Django 加 Postgres 扛住海量用户、ID 生成方案</td>
+</tr>
+<tr>
+<td>Twitter / X</td>
+<td>Timeline（推拉结合）、Snowflake ID</td>
+</tr>
+<tr>
+<td>Dropbox</td>
+<td>块存储、同步引擎、自建存储（Magic Pocket）</td>
+</tr>
+<tr>
+<td>Pinterest</td>
+<td>分片 MySQL、缓存体系</td>
+</tr>
+<tr>
+<td>WhatsApp</td>
+<td>用 Erlang 支撑单机百万连接</td>
+</tr>
+<tr>
+<td>Discord</td>
+<td>消息存储从 Cassandra 迁到 ScyllaDB</td>
+</tr>
+<tr>
+<td>国内：美团技术团队</td>
+<td>Leaf 分布式 ID、缓存、全链路压测</td>
+</tr>
+<tr>
+<td>国内：阿里技术</td>
+<td>双十一大促、RocketMQ、异地多活</td>
+</tr>
+<tr>
+<td>国内：字节跳动技术团队</td>
+<td>推荐系统、Kitex/Hertz 微服务框架</td>
+</tr>
+</tbody></table></div>
+<h2 id="sec-3">三、怎么读</h2>
+<ol>
+<li><strong>带着问题读：</strong> 比如「Dynamo 为什么不用主从架构？」读完能用 3 句话说清楚这篇论文的核心设计。</li>
+<li><strong>对照开源实现：</strong> Dynamo 对照 Cassandra，Bigtable 对照 HBase，Raft 对照 etcd，Chubby 对照 ZooKeeper。</li>
+<li><strong>用到面试里：</strong> 回答系统设计题时，能说出「这里借鉴了 Dynamo 的 Quorum 读写」这类话，会是明显的加分项。</li>
+</ol>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">系统设计入门导读</a></li>
+<li><a href="/posts/backend/distributed-systems-handbook/">分布式系统手册</a></li>
+<li><a href="/posts/java/good-resources/">学习资料链接</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

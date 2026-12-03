@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/mq" data-discover="true">mq</a></p><h1>RocketMQ 核心面试题（初 / 中 / 高 · 追问 · 答案）</h1><time dateTime="2026-11-08">2026-11-08</time><div class="post-body"><p>面向<strong>面试官</strong>。组卷见 <a href="/posts/mq/mq-interview-map/">MQ 面试官地图</a>。国内业务面试里 RocketMQ 出现频率很高。</p>
+<hr>
+<h2 id="sec-1">一、基础模型</h2>
+<h3 id="q1">1. 架构角色（初级）</h3>
+<p><strong>主问：</strong> NameServer、Broker、Producer、Consumer 各干什么？</p>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>NameServer</strong>：路由注册与发现（轻量，非强一致 ZK 模型）。  </li>
+<li><strong>Broker</strong>：存消息、投递。  </li>
+<li><strong>Producer / Consumer</strong>：发与收。  </li>
+<li>Topic 下有多个 <strong>Queue</strong>（类似分区），消费者组内分摊 Queue。</li>
+</ul>
+<p><strong>追问：</strong> 和 Kafka 的 ZK/KRaft、Partition 概念如何类比？</p>
+<p><strong>定级：</strong> 角色说清 → 初级过。</p>
+<hr>
+<h3 id="q2">2. Topic 与 Queue、Tag（初级～中级）</h3>
+<p><strong>主问：</strong> Tag 过滤在哪做？有什么注意？</p>
+<p><strong>参考答案：</strong> Tag 方便同一 Topic 下业务子类型过滤；过滤在 Broker 或 Consumer 侧取决于用法，要避免 Topic 爆炸，也避免一个 Topic 塞进无关业务。Queue 数 ≈ 消费并行度。</p>
+<p><strong>追问：</strong> 为什么有人说「不要用 Tag 代替多个 Topic」？边界在哪？</p>
+<hr>
+<h2 id="sec-2">二、可靠性</h2>
+<h3 id="q3">3. 刷盘与复制（中级）</h3>
+<p><strong>主问：</strong> 同步刷盘 / 异步刷盘、同步复制 / 异步复制怎么选？</p>
+<p><strong>参考答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>含义</th>
+<th>取舍</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>同步刷盘</td>
+<td>落盘成功再响应</td>
+<td>更不易丢，更慢</td>
+</tr>
+<tr>
+<td>异步刷盘</td>
+<td>先写内存/页缓存</td>
+<td>快，宕机可能丢</td>
+</tr>
+<tr>
+<td>同步复制</td>
+<td>主从都写成功</td>
+<td>高可用更强</td>
+</tr>
+<tr>
+<td>异步复制</td>
+<td>主成功即可</td>
+<td>快，主挂可能丢未同步数据</td>
+</tr>
+</tbody></table></div>
+<p>金融类常偏同步；日志类可异步。以官方文档与版本行为为准。</p>
+<p><strong>追问：</strong> Broker 主挂了，未同步从会怎样？</p>
+<p><strong>定级：</strong> 能讲清四种组合取舍 → 中级。</p>
+<hr>
+<h3 id="q4">4. 消息丢失与重复（中级必考）</h3>
+<p><strong>主问：</strong> 如何保证尽量不丢？重复了怎么办？</p>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li>生产：发送结果校验、重试、避免发完就当成功。  </li>
+<li>存储：合适刷盘/复制。  </li>
+<li>消费：成功处理后再 ACK；失败重试 / 进死信。  </li>
+<li><strong>重复不可避免</strong>（网络重试等）→ 业务幂等（唯一键、状态机）。</li>
+</ul>
+<p><strong>追问：</strong> ACK 时机错了会导致丢还是重？各举一例。</p>
+<hr>
+<h2 id="sec-3">三、消费与积压</h2>
+<h3 id="q5">5. 集群消费 vs 广播消费（初级）</h3>
+<p><strong>主问：</strong> 集群消费和广播消费有什么区别？各适合什么场景？</p>
+<p><strong>参考答案：</strong> 集群：一组内负载均衡，一条消息通常一组内一台处理。广播：组内每台都收到。广播慎用，注意位点与风暴。</p>
+<hr>
+<h3 id="q6">6. 积压治理（中级～高级）</h3>
+<p><strong>主问：</strong> 控制台看到堆积百万，怎么处理？</p>
+<p><strong>参考答案：</strong> 查消费 RT、线程数、下游依赖、是否有毒消息死循环；扩消费者（受 Queue 数限制）、临时扩 Queue（需评估）、加快逻辑、跳过/报警毒消息、降级非核心消费。</p>
+<p><strong>追问：</strong> 堆积时能否直接「跳过位点」？风险是什么？</p>
+<hr>
+<h3 id="q7">7. 顺序消息（中级）</h3>
+<p><strong>主问：</strong> 全局顺序还是分区（队列）顺序？如何发？</p>
+<p><strong>参考答案：</strong> 一般是 <strong>同一队列内有序</strong>。发送端对有序 key 选同一 Queue；消费端单线程或按队列串行。吞吐与顺序权衡。</p>
+<p><strong>追问：</strong> 顺序消费失败重试时会不会堵住后续？怎么设计？</p>
+<hr>
+<h2 id="sec-4">四、特色能力</h2>
+<h3 id="q8">8. 事务消息（中高级必考）</h3>
+<p><strong>主问：</strong> 半消息事务流程是怎样的？解决什么问题？</p>
+<p><strong>参考答案（半消息）：</strong></p>
+<ol>
+<li>发「半消息」到 Broker（对消费者不可见）。  </li>
+<li>执行本地事务（如写订单库）。  </li>
+<li>成功则 Commit，失败则 Rollback。  </li>
+<li>未知状态时 Broker 回查生产者本地事务状态。</li>
+</ol>
+<p>解决「本地 DB 与发消息」一致性的常见方案之一；<strong>不是</strong>跨多资源的通用 2PC 替代一切。消费侧仍要幂等。</p>
+<p><strong>追问：</strong> 回查失败一直未知怎么办？和本地消息表比优劣？</p>
+<p><strong>定级：</strong> 能画出半消息三步 + 回查 → 中高级。</p>
+<hr>
+<h3 id="q9">9. 延迟消息（中级）</h3>
+<p><strong>主问：</strong> 延迟消息做什么？实现注意？</p>
+<p><strong>参考答案：</strong> 延时到点再投递（预约单、超时关单）。注意延迟级别（旧版固定级别）与时间精度；业务时间很长时要评估方案（定时任务 / 时间轮等）。</p>
+<hr>
+<h3 id="q10">10. 死信队列（中级）</h3>
+<p><strong>主问：</strong> 消息一直消费失败会怎样？死信队列怎么用？</p>
+<p><strong>参考答案：</strong> 重试多次仍失败进入 DLQ，人工或补偿系统处理；要有监控，不能只进 DLQ 没人看。</p>
+<hr>
+<h2 id="sec-5">五、场景题</h2>
+<h3 id="q11">11. 下单：扣库存 + 发消息（高）</h3>
+<p><strong>主问：</strong> 下单时既要扣库存又要发消息，怎么保证两边一致？</p>
+<p><strong>参考答案：</strong> 本地事务 + 事务消息 / 本地消息表；消费端幂等扣减或建单；对账兜底。</p>
+<h3 id="q12">12. 和 Kafka 怎么选？（高）</h3>
+<p><strong>主问：</strong> 业务里 RocketMQ 和 Kafka 怎么选？</p>
+<p><strong>参考答案：</strong> 业务事务、延迟消息、堆积运维习惯 → 常 RocketMQ；超高吞吐日志流 → Kafka。见 <a href="/posts/mq/mq-interview-map/">地图对比表</a>。</p>
+<hr>
+<h2 id="组卷速查">组卷速查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>1、2、5</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>3、4、6、7、9、10</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>8、11、12</td>
+</tr>
+</tbody></table></div>
+<p>相关：<a href="/posts/mq/kafka-interview/">Kafka</a> · <a href="/posts/mq/rabbitmq-interview/">RabbitMQ</a></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

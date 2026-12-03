@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/design-patterns" data-discover="true">design-patterns</a></p><h1>设计模式核心面试题（初 / 中 / 高 · 追问 · 答案）</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。组卷见 <a href="/posts/design-patterns/patterns-interview-map/">设计模式面试官地图</a>。<br>原则：<strong>场景驱动</strong>，不要求背齐 GoF 23 种。</p>
+<hr>
+<h2 id="sec-0">〇、怎么问才有效</h2>
+<p><strong>差问法：</strong> 「什么是观察者模式？」<br><strong>好问法：</strong> 「订单状态变更要通知库存、积分、消息，怎么设计？以后还要加模块怎么办？」</p>
+<p>对照 SOLID（尤其单一职责、开闭）听候选人是否真的用过。</p>
+<hr>
+<h2 id="sec-1">一、创建型</h2>
+<h3 id="q1">1. 单例（初级～中级）</h3>
+<p><strong>主问：</strong> 写一个线程安全单例；项目里哪些东西适合单例？</p>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li>常见写法：静态内部类、枚举（防反序列化/反射更稳）、双重检查 + <code>volatile</code>。  </li>
+<li>适合：无状态工具、全局配置、昂贵且可共享的资源管理器。  </li>
+<li><strong>不适合：</strong> 带请求状态的对象硬做成单例（成隐蔽共享可变状态）。</li>
+</ul>
+<p><strong>追问：</strong></p>
+<ol>
+<li>双重检查为什么要 <code>volatile</code>？  </li>
+<li>Spring 单例 Bean 和 GoF 单例是一回事吗？（容器管生命周期，非 JVM 唯一）  </li>
+<li>单例滥用有什么害处？</li>
+</ol>
+<p><strong>定级：</strong> 能写对一种安全写法 → 初级；能讲 volatile/枚举与 Spring 差异 → 中级。</p>
+<hr>
+<h3 id="q2">2. 工厂 / 抽象工厂 / Builder（初～中）</h3>
+<p><strong>主问：</strong> 「一堆 if 根据 type 创建对象」怎么重构？</p>
+<p><strong>参考答案：</strong> 简单工厂或工厂方法把创建集中；新产品用开闭方式扩展（注册表/Map + 策略）。抽象工厂：一族产品。Builder：构造参数多、有必选可选、要不可变对象时。</p>
+<p><strong>追问：</strong> 和 Spring <code>@Component</code> + 按类型注入列表有何关系？（容器当工厂）</p>
+<p><strong>场景追问：</strong> 支付渠道（微信/支付宝/银行卡）创建支付客户端——用工厂还是策略？两者如何配合？</p>
+<hr>
+<h2 id="sec-2">二、结构型</h2>
+<h3 id="q3">3. 代理（中级，联 Spring）</h3>
+<p><strong>主问：</strong> 静态代理、JDK 动态代理、CGLIB 差别？在 Spring 哪见过？</p>
+<p><strong>参考答案：</strong> 代理控制访问、加事务/日志/权限。JDK：基于接口；CGLIB：子类。Spring AOP、<code>@Transactional</code> 就是代理。自调用不走代理。</p>
+<p><strong>追问：</strong> 和装饰器有何不同？（代理重控制访问，装饰重增强功能；实现常像）</p>
+<hr>
+<h3 id="q4">4. 装饰器（中级）</h3>
+<p><strong>主问：</strong> 不修改原类，动态叠加功能（加密、压缩、缓冲），怎么做？</p>
+<p><strong>参考答案：</strong> 装饰器与被装饰者同一接口，可嵌套包装。对比继承：更灵活，避免类爆炸。Java I/O 流是经典例子。</p>
+<p><strong>追问：</strong> 和代理如何区分选型？</p>
+<hr>
+<h3 id="q5">5. 适配器（初级～中级）</h3>
+<p><strong>主问：</strong> 老接口和新系统不匹配怎么办？</p>
+<p><strong>参考答案：</strong> 适配器转换接口。对象适配 vs 类适配。项目中：封装第三方 SDK、统一支付/短信网关门面下的适配层。</p>
+<hr>
+<h2 id="sec-3">三、行为型</h2>
+<h3 id="q6">6. 策略（初级～中级，高频）</h3>
+<p><strong>主问：</strong> 消除业务里大段 <code>if-else</code> / <code>switch</code> 算价、算运费，怎么做？</p>
+<p><strong>参考答案：</strong> 策略接口 + 多实现 + 上下文选择（可用 Map 注册）。符合开闭：加新策略不改老分支（或只改注册）。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>策略和工厂怎么配合？  </li>
+<li>策略会不会导致类太多？何时觉得过度设计？  </li>
+<li>用枚举+方法能代替吗？边界在哪？</li>
+</ol>
+<p><strong>定级：</strong> 能落到代码结构 → 中级；能谈过度设计 → 冲高。</p>
+<hr>
+<h3 id="q7">7. 模板方法（初级～中级）</h3>
+<p><strong>主问：</strong> 流程固定、某几步可变（如导入：校验→解析→落库），怎么抽象？</p>
+<p><strong>参考答案：</strong> 父类定骨架，子类覆写钩子步骤。Spring 里能见到类似「回调模板」（<code>JdbcTemplate</code>、<code>RedisTemplate</code> 思想相近：固定流程，用户补差异）。</p>
+<p><strong>追问：</strong> 和策略差别？（继承骨架 vs 组合算法）</p>
+<hr>
+<h3 id="q8">8. 观察者 / 发布订阅（中级）</h3>
+<p><strong>主问：</strong> 事件发生后通知多方，解耦怎么做？</p>
+<p><strong>参考答案：</strong> 观察者：主题维护列表并通知。消息队列是跨进程发布订阅。Spring <code>ApplicationEvent</code>、Guava EventBus、MQ 都是变体。</p>
+<p><strong>追问：</strong> 同步事件里抛异常会怎样？是否该异步？顺序与丢失如何保证？</p>
+<hr>
+<h3 id="q9">9. 责任链（中高级）</h3>
+<p><strong>主问：</strong> 审批流、过滤器链、网关鉴权多层校验，怎么设计？</p>
+<p><strong>参考答案：</strong> 请求沿链传递，节点可处理或下放。Servlet Filter、Netty Pipeline、敏感词/风控流水线常见。要设计好：是否可中断、顺序、通用上下文。</p>
+<p><strong>追问：</strong> 和装饰器流水线有何不同？链太长如何排查？</p>
+<hr>
+<h2 id="sec-4">四、原则与重构（高级）</h2>
+<h3 id="q10">10. SOLID 与「你何时不用模式」（高级）</h3>
+<p><strong>主问：</strong> 开闭原则在你项目里的一次落地？有没有「过度设计」复盘？</p>
+<p><strong>参考答案期望：</strong> 能举真实重构（策略/插件化）；承认 YAGNI：两处重复再抽象；模式是手段不是KPI。</p>
+<p><strong>追问：</strong> 组合优于继承，你怎么理解？给一个继承滥用改组合的例子。</p>
+<hr>
+<h2 id="sec-5">五、场景速测（直接丢给候选人）</h2>
+<h3 id="q11">11. 场景速测：给场景选模式（初级～中级）</h3>
+<p><strong>主问：</strong> 下面这些需求，你分别会用什么模式？为什么？多种导出格式（Excel / PDF / CSV）、日志增强和鉴权、IO 叠加缓冲和加密、订单状态变更通知、多级审批、复杂对象构建、兼容老支付 SDK。</p>
+<p><strong>参考答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>推荐模式</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>多种导出格式</td>
+<td>策略 + 工厂</td>
+<td>导出算法可替换，工厂按类型选出策略，新增格式不改老代码</td>
+</tr>
+<tr>
+<td>日志增强、鉴权</td>
+<td>代理 / AOP</td>
+<td>横切逻辑和业务分离，业务代码零侵入</td>
+</tr>
+<tr>
+<td>IO 叠加缓冲和加密</td>
+<td>装饰器</td>
+<td>功能可以任意组合叠加，避免子类爆炸（<code>BufferedInputStream</code> 就是这样）</td>
+</tr>
+<tr>
+<td>订单状态变更通知</td>
+<td>观察者 / MQ</td>
+<td>一对多解耦；跨服务时换成 MQ</td>
+</tr>
+<tr>
+<td>多级审批</td>
+<td>责任链</td>
+<td>节点可以动态编排，每个节点决定处理还是往下传</td>
+</tr>
+<tr>
+<td>复杂对象构建</td>
+<td>Builder</td>
+<td>参数多、有可选项、需要校验，比多个构造器重载清晰</td>
+</tr>
+<tr>
+<td>兼容老支付 SDK</td>
+<td>适配器</td>
+<td>不改老 SDK，转换成系统统一的支付接口</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问：</strong> 导出格式只有两种，而且一年都不会变，你还会上策略模式吗？</p>
+<p><strong>期望要点：</strong> 先确认哪里会变，再决定要不要引入模式。变化点少时，一个 <code>if</code> 更简单，过早抽象也是一种坏味道。</p>
+<p><strong>定级信号：</strong> 能说出场景对应的模式是初级；能先问「哪里会变」再选型，并说出不用模式的情况，是中级。</p>
+<hr>
+<h2 id="sec-6">六、补充模式</h2>
+<h3 id="q12">12. 状态模式（中级，高频）</h3>
+<p><strong>主问：</strong> 订单有待支付、已支付、已发货、已完成、已取消几种状态，每种状态下能执行的操作不同，代码里满是 <code>if (status == ...)</code>，怎么重构？</p>
+<p><strong>参考答案：</strong></p>
+<ul>
+<li><strong>状态模式：</strong> 每个状态一个类，实现同一个 <code>OrderState</code> 接口（<code>pay()</code>、<code>ship()</code>、<code>cancel()</code> 等）。当前状态对象负责判断操作是否合法，以及切换到下一个状态。新增状态只需要加一个类。</li>
+<li><strong>状态机（更常用）：</strong> 用一张转移表声明「当前状态 + 事件 → 目标状态 + 动作」，比如 Spring StateMachine、COLA StateMachine，或者自己写一个枚举加 Map。转移规则一目了然，方便校验和可视化。</li>
+</ul>
+<pre><code class="language-java">enum OrderStatus { CREATED, PAID, SHIPPED, DONE, CANCELED }
+enum OrderEvent { PAY, SHIP, CONFIRM, CANCEL }
+
+Map&lt;OrderStatus, Map&lt;OrderEvent, OrderStatus&gt;&gt; rules = Map.of(
+    CREATED, Map.of(PAY, PAID, CANCEL, CANCELED),
+    PAID,    Map.of(SHIP, SHIPPED, CANCEL, CANCELED),
+    SHIPPED, Map.of(CONFIRM, DONE));
+
+OrderStatus next(OrderStatus cur, OrderEvent e) {
+    OrderStatus to = rules.getOrDefault(cur, Map.of()).get(e);
+    if (to == null) throw new IllegalStateException(cur + &quot; 不能执行 &quot; + e);
+    return to;
+}
+</code></pre>
+<ul>
+<li><strong>落库要防并发：</strong> <code>UPDATE orders SET status = &#39;PAID&#39; WHERE id = ? AND status = &#39;CREATED&#39;</code>，影响行数为 0 就说明状态已经被别人改了，这次转移失败。</li>
+</ul>
+<p><strong>追问：</strong></p>
+<ol>
+<li>状态模式和策略模式在结构上几乎一样，区别是什么？（策略由<strong>调用方</strong>选择，彼此之间没关系；状态由<strong>状态自己</strong>决定下一个状态，有转移关系）</li>
+<li>支付回调和用户取消同时到达，怎么保证状态不会乱？（数据库条件更新加乐观锁，或者分布式锁；回调要幂等）</li>
+<li>状态变更后要发通知、记日志，放在哪里？（转移动作里发领域事件，监听方处理，最好在事务提交后再发）</li>
+</ol>
+<p><strong>定级信号：</strong> 能写出转移表是中级；能讲并发转移和事件驱动是中高级。</p>
+<h3 id="q13">13. 组合模式（初级～中级）</h3>
+<p><strong>主问：</strong> 菜单、组织架构、文件目录这类树形结构，怎么让调用方用同一种方式处理「单个节点」和「整棵子树」？</p>
+<p><strong>参考答案：</strong> 叶子节点和容器节点实现同一个接口（比如 <code>Component.getPrice()</code> / <code>render()</code>），容器内部持有子节点列表，递归调用子节点。调用方不用区分是叶子还是容器。常见例子：前端组件树、权限菜单树、商品套餐（一个套餐里包含多个商品，计算总价）。</p>
+<p><strong>追问：</strong> 树很深或者有环时要注意什么？（递归改成迭代避免栈溢出；用 visited 集合检测环；<code>add/remove</code> 放在接口里还是只放在容器里，就是透明式和安全式的取舍）</p>
+<h3 id="q14">14. 外观模式（初级～中级）</h3>
+<p><strong>主问：</strong> 下单要调用库存、优惠券、积分、支付、物流五个子系统，Controller 里写满了编排逻辑，怎么简化？</p>
+<p><strong>参考答案：</strong> 用外观模式，提供一个 <code>OrderFacade.placeOrder()</code>，对外只暴露一个简单入口，内部负责编排各个子系统，调用方不需要知道细节。在微服务里，BFF 和 API 网关聚合接口也是外观思想。</p>
+<p><strong>追问：</strong> 外观类越写越大怎么办？（外观只负责编排，不写业务规则；按用例拆成多个外观；复杂流程改成编排引擎或 Saga）</p>
+<h3 id="q15">15. 命令模式（中级）</h3>
+<p><strong>主问：</strong> 编辑器要支持撤销和重做；或者后台任务要支持排队、重试、记录日志，怎么设计？</p>
+<p><strong>参考答案：</strong> 把「请求」封装成命令对象，包含 <code>execute()</code> 和 <code>undo()</code>。调用方只负责发出命令，接收方负责执行。</p>
+<ul>
+<li><strong>撤销和重做：</strong> 维护两个栈，执行命令时压入撤销栈；撤销时弹出、调用 <code>undo()</code>，再压入重做栈。</li>
+<li><strong>排队和重试：</strong> 命令对象可以序列化后放进队列，失败了就重放。</li>
+<li>常见例子：<code>Runnable</code> 和线程池、MQ 消息、事件溯源里的 Command。</li>
+</ul>
+<p><strong>追问：</strong> 撤销时用「反向操作」还是「保存快照」？（反向操作省内存，但每个命令都要写对应的逆操作；快照（备忘录模式）实现简单，但占内存，大对象可以做增量快照）</p>
+<hr>
+<h2 id="组卷速查">组卷速查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>1、6 简化、5、场景表 1～2 个</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>2、3、6、7、8、场景组合</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>9、10、与 Spring AOP/事务联动追问</td>
+</tr>
+</tbody></table></div>
+<p>相关：<a href="/posts/spring/spring-interview/">Spring 面试</a> · <a href="/posts/java/java-interview/">Java 面试</a></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

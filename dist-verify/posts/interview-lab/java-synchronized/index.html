@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Java synchronized 与锁升级 面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>synchronized 底层与 JVM 锁优化</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>synchronized 的每一道题，最终都会落到&quot;对象头 Mark Word → Monitor → 锁升级（偏向/轻量/重量）→ 编译器优化&quot;这条主线</strong>。只会写 <code>synchronized (obj) {}</code> 却讲不清锁存在哪、怎么升级的人，基本停留在八股记忆层。
+配套：本题库与 ThreadLocal / AQS / ThreadPoolExecutor 三套共同构成&quot;Java 并发面试定级体系&quot;。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（Monitor 与对象头）</a></li>
+<li><a href="#part-3">Part 3：锁升级题（核心区分度）</a></li>
+<li><a href="#part-4">Part 4：JVM 锁优化与实战陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：虚拟线程与 JEP 491</a></li>
+<li><a href="#part-6">Part 6：能否用 synchronized 定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 synchronized 的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>synchronized 是 Java 的<strong>内置锁/监视器锁</strong>，用来保证同一时刻只有一个线程执行临界区，从而实现<strong>互斥</strong>；同时它通过 happens-before 规则保证了<strong>可见性</strong>。</p>
+<p>用法上可以修饰实例方法（锁 this）、静态方法（锁 Class 对象）、代码块（锁指定对象）。它的底层依赖 JVM 的 <strong>Monitor（监视器）</strong>，而 Monitor 的实现关联到对象头里的 <strong>Mark Word</strong>——锁信息就记录在对象头中。</p>
+<p>JDK 1.6 之后 JVM 做了大量优化，引入了<strong>偏向锁 → 轻量级锁 → 重量级锁</strong>的<strong>锁升级</strong>机制：无竞争时用偏向锁，轻度竞争升级为轻量级锁（CAS + 自旋，用户态解决），竞争激烈才升级为重量级锁（依赖操作系统互斥量，线程挂起）。</p>
+<p>这种&quot;按需升级&quot;的设计让 synchronized 在多数场景下性能已经和 ReentrantLock 相当，它依然是<strong>首选的同步手段</strong>。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 互斥+可见性 / 三种用法锁的对象 / 底层 Monitor+对象头 / 锁升级三级 / 优化后性能不弱 这五点，分别对应入门到高级。能主动提到锁升级的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-synchronized-修饰实例方法-静态方法-代码块时-锁的分别是什么">Q1. synchronized 修饰实例方法、静态方法、代码块时，锁的分别是什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>实例方法</strong>：锁的是当前实例对象 <code>this</code>。</li>
+<li><strong>静态方法</strong>：锁的是该方法所在的 <code>Class</code> 对象（每个类只有一个）。</li>
+<li><strong>代码块</strong>：锁的是括号里指定的对象（<code>synchronized(obj)</code>）。</li>
+<li>关键原则：只有<strong>锁同一个对象</strong>的线程才会互斥。不同实例的同名实例方法用各自 this，不互斥。</li>
+</ul>
+<p><strong>追问 1：一个线程进入实例同步方法后，另一个线程能进入同一个对象的另一个同步方法吗？非同步方法呢？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 同步方法不能——因为锁的是同一个 this，必须排队。非同步方法可以——它不持有锁，不受 synchronized 约束。这经常导致 bug：以为&quot;对象被锁住了&quot;，其实只锁住了同步方法那部分。</p>
+</blockquote>
+<p><strong>追问 2：synchronized 是可重入的吗？为什么？有什么意义？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 是可重入的。同一线程可以重复进入同一个锁。底层原理是 Monitor 内部维护一个<strong>重入计数器（recursions）</strong>：同一个线程再次进入时计数器 +1，退出时 -1，减到 0 才真正释放锁。
+意义：避免自己锁自己造成死锁；也保证子类重写父类同步方法调用 <code>super.method()</code> 时不会卡死。</p>
+</blockquote>
+<p><strong>追问 3：如果同步块里抛异常，锁会释放吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 会。JVM 在编译字节码时，会在同步块出口（包括异常路径）自动插入 <code>monitorexit</code> 指令。这正是 synchronized 相比 ReentrantLock 的一个便利点——不需要手动在 finally 里 unlock。（对比追问：ReentrantLock 就必须在 finally 里 unlock，否则异常时锁泄漏。）</p>
+</blockquote>
+<hr>
+<h3 id="q2-synchronized-保证了哪些线程安全特性-它保证有序性吗">Q2. synchronized 保证了哪些线程安全特性？它保证有序性吗？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>互斥性（原子性）</strong>：同一时刻只有一个线程进入临界区。</li>
+<li><strong>可见性</strong>：进入同步块（加锁）时会从主内存刷新共享变量到工作内存；退出同步块（解锁）时会把工作内存的修改刷回主内存。这与 volatile 的语义类似。</li>
+<li><strong>有序性</strong>：也保证——但准确说是&quot;<strong>锁的解锁 happens-before 随后对这个锁的加锁</strong>&quot;，即同一个锁的先后线程之间有序。它并不像 volatile 那样禁止所有指令重排，而是通过锁的 happens-before 规则提供弱一些但足够的有序性保证。</li>
+</ul>
+<p><strong>追问：那 synchronized 和 volatile 有什么区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong></p>
+<ol>
+<li>synchronized 是锁，保证原子性+可见性+有序性（锁级别）；volatile 是轻量同步机制，只保证<strong>可见性和有序性（禁重排），不保证复合操作的原子性</strong>（如 <code>i++</code>）。</li>
+<li>synchronized 会阻塞（升级到重量级后涉及线程切换/上下文切换）；volatile 不会阻塞，开销小。</li>
+<li>volatile 可用于禁止指令重排（如 DCL 单例），synchronized 做不到这一点（它保证的是锁区间内的串行）。</li>
+<li>volatile 是变量修饰符，synchronized 修饰方法/代码块。</li>
+</ol>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（Monitor 与对象头）</h2>
+<blockquote>
+<p>这一部分是&quot;背过用法&quot;和&quot;懂底层&quot;的分水岭，也是定级 L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-synchronized-的底层原理是什么-从字节码和-jvm-两个层面说">Q3. synchronized 的底层原理是什么？从字节码和 JVM 两个层面说。</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>字节码层面</strong>：同步代码块编译后，会在块开始插入 <code>monitorenter</code>，结束处（含异常路径）插入 <code>monitorexit</code>。同步方法则没有这两条指令，而是在方法表的 access_flags 里加 <code>ACC_SYNCHRONIZED</code> 标记，JVM 调用方法时隐式加锁。</li>
+<li><strong>JVM 层面</strong>：<code>monitorenter</code> 尝试获取对象的 <strong>Monitor（监视器锁）</strong>。每个 Java 对象都关联一个 Monitor（Java 对象与 Monitor 的关系在 HotSpot 里通过 <code>ObjectMonitor</code> 实现）。获取成功则计数器 +1，退出时 <code>monitorexit</code> 使计数器 -1，为 0 时释放。</li>
+<li>线程获取 Monitor 失败时，会经历锁升级过程（见 Part 3），最终可能被阻塞挂起，进入 Monitor 的 <strong>_EntryList</strong> 等待队列。</li>
+</ul>
+<p><strong>追问 1：Monitor 是什么？它内部有哪些关键结构？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Monitor（监视器）是 JVM 实现同步的原语，可以理解为一个&quot;管程&quot;。HotSpot 中与 <code>ObjectMonitor</code> 结构对应，关键字段：</p>
+<ul>
+<li><code>_owner</code>：指向当前持有锁的线程。</li>
+<li><code>_recursions</code>：重入次数。</li>
+<li><code>_EntryList</code>：竞争锁失败而阻塞的线程队列。</li>
+<li><code>_WaitSet</code>：调用了 <code>wait()</code> 而等待的线程集合。</li>
+<li><code>_count</code>：竞争相关计数。
+这套结构本质上对应操作系统层面的 mutex + 条件变量。</li>
+</ul>
+</blockquote>
+<p><strong>追问 2：为什么说&quot;锁信息存在对象头里&quot;？对象头结构是怎样的？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> HotSpot 中对象在内存里的布局分三块：<strong>对象头（Header）、实例数据（Instance Data）、对齐填充（Padding）</strong>。
+对象头又包含两部分：</p>
+<ul>
+<li><strong>Mark Word</strong>：存储对象自身的运行时数据，如哈希码、GC 分代年龄、<strong>锁状态标志、偏向线程 ID</strong> 等。</li>
+<li><strong>Klass Pointer（类型指针）</strong>：指向对象的类元数据。
+synchronized 的锁状态就编码在 <strong>Mark Word</strong> 里——无锁、偏向锁、轻量级锁、重量级锁四种状态，正是通过 Mark Word 里几个 bit 的不同取值来区分的。这是&quot;锁升级&quot;能实现的物理基础。</li>
+</ul>
+</blockquote>
+<hr>
+<h3 id="q4-mark-word-在-64-位-jvm-下-不同锁状态分别存什么">Q4. Mark Word 在 64 位 JVM 下，不同锁状态分别存什么？（源码级追问）</h3>
+<p><strong>标准答案：</strong> （能答到这个层次基本是 L4）</p>
+<p>Mark Word 在 64 位下是 8 字节（64 bit），采用<strong>分时复用</strong>：同一个 64 bit 在不同锁状态下含义不同：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>锁状态</th>
+<th>存储内容（典型）</th>
+<th>锁标志位</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>无锁 (01)</td>
+<td>对象哈希码 + GC 分代年龄</td>
+<td>01</td>
+</tr>
+<tr>
+<td>偏向锁 (01)</td>
+<td>偏向线程 ID + 偏向时间戳 + 分代年龄</td>
+<td>01（另有偏向位=1）</td>
+</tr>
+<tr>
+<td>轻量级锁 (00)</td>
+<td>指向栈中锁记录（Lock Record）的指针</td>
+<td>00</td>
+</tr>
+<tr>
+<td>重量级锁 (10)</td>
+<td>指向 ObjectMonitor 的指针</td>
+<td>10</td>
+</tr>
+<tr>
+<td>GC 标记 (11)</td>
+<td>空（用于 GC）</td>
+<td>11</td>
+</tr>
+</tbody></table></div>
+<p>核心思想：<strong>一个字段多种用途，靠锁标志位区分</strong>——这是极致的空间优化。</p>
+<p><strong>追问：轻量级锁&quot;存在栈里的锁记录&quot;是什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 当锁升级为轻量级锁时，JVM 会在当前线程的<strong>栈帧</strong>中创建一块叫 <strong>Lock Record（锁记录）</strong> 的空间，把对象头的 Mark Word 拷贝进去（叫 displaced header）。然后尝试用 <strong>CAS</strong> 把对象头 Mark Word 换成指向该 Lock Record 的指针。CAS 成功即获得锁；失败说明有竞争，可能自旋，自旋失败则升级为重量级锁。解锁时再用 CAS 把 displaced header 换回对象头。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-锁升级题">Part 3：锁升级题（核心区分度）</h2>
+<blockquote>
+<p><strong>这一部分是全题的&quot;题眼&quot;</strong>——能否讲清锁升级，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q5-什么是锁升级-锁膨胀-完整讲一下从无锁到重量级锁的过程">Q5. 什么是锁升级（锁膨胀）？完整讲一下从无锁到重量级锁的过程。</h3>
+<p><strong>标准答案：</strong></p>
+<p>锁升级是 JDK 1.6 引入的优化：根据竞争程度动态选择开销最小的锁方案，方向是<strong>单向的</strong>（只能升级不能降级）。全过程：</p>
+<ol>
+<li><strong>无锁</strong>：对象刚创建，Mark Word 锁标志 01，无锁。</li>
+<li><strong>偏向锁</strong>：第一个线程访问同步块时，用 CAS 把线程 ID 写进 Mark Word，锁标志设为偏向模式。之后<strong>该线程再次进入只需检查线程 ID 是否自己</strong>，无需任何同步操作——适用于&quot;<strong>只有一个线程访问</strong>&quot;的场景，几乎零开销。</li>
+<li><strong>轻量级锁</strong>：当有<strong>第二个线程</strong>尝试获取锁（偏向模式被打破），偏向锁撤销，升级为轻量级锁。线程在栈帧建 Lock Record，用 CAS 竞争把 Mark Word 换成指向 Lock Record 的指针。竞争失败的线程<strong>自旋</strong>等待（不挂起），适合&quot;<strong>竞争少、同步块执行快</strong>&quot;的场景。</li>
+<li><strong>重量级锁</strong>：当自旋超过阈值（自适应自旋）或竞争线程过多，升级为重量级锁。Mark Word 指向 ObjectMonitor，竞争失败的线程被<strong>阻塞挂起</strong>（进入 _EntryList），涉及用户态到内核态切换，开销最大。</li>
+</ol>
+<p>一句话总结优化逻辑：<strong>竞争越少，越偏向用户态的轻量方案（偏向/轻量/CAS/自旋）；竞争越激烈，越依赖操作系统重量级互斥。</strong></p>
+<p><strong>追问 1：为什么偏向锁被&quot;撤销&quot;后不能直接回到无锁，而要升级为轻量级锁？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为一旦出现第二个线程竞争，就说明&quot;<strong>只有一个线程访问</strong>&quot;这个假设已经不成立，偏向锁的前提被打破，再维持偏向只会带来撤销的额外开销。此时用 CAS 自旋（轻量级锁）通常能更快解决短时竞争，所以直接升级到轻量级锁，而不是退回无锁或无意义地重新偏向。</p>
+</blockquote>
+<p><strong>追问 2：偏向锁在 JDK 15 之后有什么变化？（高阶区分度）</strong></p>
+<blockquote>
+<p><strong>答案：</strong> JDK 15 起<strong>偏向锁被默认禁用</strong>（JEP 374），JDK 18 起彻底移除相关代码。原因：随着多核与异步架构普及，多数应用存在锁竞争，偏向锁的撤销（需要 safepoint、Stop-The-World）反而成为负担，收益为负。能答出这一点，说明候选人关注 JDK 演进，不是死守旧八股。</p>
+</blockquote>
+<p><strong>追问 3：锁能降级吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 运行时<strong>锁升级是单向的，不能降级</strong>。但有一种特殊情况：<strong>偏向锁在发生竞争时可以被撤销（revoke）回无锁状态</strong>，然后再重新升级——这是&quot;撤销&quot;而非严格意义的&quot;降级&quot;。重量级锁释放后对象回到无锁状态，但下次竞争依然从重量级锁开始（因为 Mark Word 已丢失原信息），不会真的退回偏向锁。</p>
+</blockquote>
+<hr>
+<h3 id="q6-自旋锁的代价是什么-什么是自适应自旋">Q6. 自旋锁的代价是什么？什么是自适应自旋？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>自旋</strong>：竞争失败的线程不立即挂起，而是循环执行空指令（CAS 重试）等待锁释放，避免线程切换开销。</li>
+<li><strong>代价</strong>：自旋期间线程占用 CPU 但不做事。如果锁迟迟不释放或竞争很多线程，大量自旋会<strong>白白消耗 CPU</strong>（占着茅坑不拉屎）。</li>
+<li><strong>自适应自旋（JDK 1.6 引入）</strong>：自旋时间/次数不再固定，而是<strong>根据该锁上一次自旋的成功经验动态决定</strong>——如果同一锁上自旋经常成功，就允许更久；如果很少成功，就缩短甚至跳过自旋直接挂起。这是 JVM 的&quot;经验学习&quot;式优化。</li>
+</ul>
+<p><strong>追问：什么场景自旋反而有害？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 锁竞争<strong>激烈</strong>且临界区<strong>执行时间长</strong>时——此时挂起等待比自旋更省 CPU，因为自旋的线程会长时间空转。这也是升级到重量级锁的触发条件之一。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-jvm-锁优化与实战陷阱题">Part 4：JVM 锁优化与实战陷阱题</h2>
+<h3 id="q7-除了锁升级-jvm-还有哪些-synchronized-相关优化">Q7. 除了锁升级，JVM 还有哪些 synchronized 相关优化？</h3>
+<p><strong>标准答案：</strong></p>
+<ol>
+<li><strong>锁粗化（Lock Coarsening）</strong>：JVM 检测到一串连续操作都对同一对象反复加锁/解锁，会把锁的范围<strong>扩大</strong>到整个操作序列，避免频繁加锁解锁。例：循环里每次 <code>append</code> 都同步 → 扩到循环外一次。</li>
+<li><strong>锁消除（Lock Elimination）</strong>：通过<strong>逃逸分析</strong>，如果判断某段同步代码里锁的对象根本不可能被其他线程访问（锁对象不逃逸），就把锁<strong>完全去掉</strong>。典型：<code>StringBuffer</code> 在局部方法内的同步会被消除。</li>
+<li><strong>偏向锁 / 轻量级锁 / 自适应自旋</strong>（见 Part 3）。</li>
+</ol>
+<p><strong>追问：逃逸分析除了锁消除还能做什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 还能做<strong>标量替换</strong>（把不逃逸的对象拆散成基本类型字段，直接在栈上分配，不创建对象）和<strong>栈上分配</strong>（对象直接在栈帧分配，随方法结束自动回收，减轻 GC 压力）。这三项是逃逸分析的三大应用。</p>
+</blockquote>
+<hr>
+<h3 id="q8-wait-notify-和-synchronized-是什么关系-使用有什么坑">Q8. wait/notify 和 synchronized 是什么关系？使用有什么坑？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><code>wait()</code> / <code>notify()</code> / <code>notifyAll()</code> 是 <code>Object</code> 的方法，<strong>必须在 synchronized 同步块内调用</strong>（即必须先持有该对象的 Monitor），否则抛 <code>IllegalMonitorStateException</code>。</li>
+<li>调用 <code>wait()</code> 会释放当前持有的锁，线程进入 Monitor 的 <strong>_WaitSet</strong> 等待；被 <code>notify()</code> 唤醒后重新竞争锁。</li>
+</ul>
+<p><strong>追问 1：为什么 wait/notify 必须放在 synchronized 里？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为 wait 的语义是&quot;释放锁并等待某个条件&quot;。如果不持有锁就释放，会造成条件检查与等待之间的<strong>竞态条件</strong>（典型丢失唤醒问题）。强制在同步块内调用，保证了&quot;检查条件—等待&quot;的原子性。这也是经典的生产者-消费者范式要求 <code>while (条件不满足) wait();</code> 的原因。</p>
+</blockquote>
+<p><strong>追问 2：为什么推荐用 while 而不是 if 判断等待条件？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 防止**虚假唤醒（spurious wakeup）**和条件被其他线程抢先改变。线程被唤醒后条件可能又不满足了，用 while 会重新检查；用 if 则直接往下执行，可能在不满足条件时操作数据。</p>
+</blockquote>
+<p><strong>追问 3：notify 和 notifyAll 有什么区别？用 notify 有什么风险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> notify 只随机唤醒一个等待线程，notifyAll 唤醒全部。<code>notify</code> 的风险：唤醒的线程可能不是&quot;应该被唤醒&quot;的那个（比如唤醒了另一个消费者而生产者还在等），导致<strong>线程永久等待/死锁</strong>。除非能精确控制，一般推荐 notifyAll。</p>
+</blockquote>
+<hr>
+<h3 id="q9-双重检查锁-dcl-单例为什么要加-volatile-和-synchronized-有什么关系">Q9. 双重检查锁（DCL）单例为什么要加 volatile？和 synchronized 有什么关系？</h3>
+<p><strong>标准答案：</strong></p>
+<pre><code class="language-java">private static volatile Singleton instance;
+public static Singleton getInstance() {
+    if (instance == null) {                    // 第一次检查
+        synchronized (Singleton.class) {
+            if (instance == null) {            // 第二次检查
+                instance = new Singleton();    // 问题所在
+            }
+        }
+    }
+    return instance;
+}
+</code></pre>
+<ul>
+<li><code>new Singleton()</code> 分三步：①分配内存 ②初始化对象 ③把 instance 指向内存地址。</li>
+<li>不加 volatile 时，②③可能被<strong>指令重排</strong>成①③②：线程 A 执行到③（instance 已非 null 但对象未初始化），线程 B 在第一次检查看到非 null 直接返回，<strong>拿到未初始化完成的对象</strong>——这就是 DCL 的经典 bug。</li>
+<li><code>volatile</code> 禁止指令重排，保证③一定在②之后，从而修复该问题。</li>
+</ul>
+<p><strong>追问：synchronized 不能禁止重排吗？为什么这里还要 volatile？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> synchronized 保证的是<strong>锁区间内的串行和锁的 happens-before</strong>，但第一次检查 <code>if (instance == null)</code> 在<strong>锁外</strong>——别的线程不进入同步块就能读到 instance，此时不受 synchronized 保护。所以必须用 volatile 给这个&quot;锁外读取&quot;提供可见性与禁重排保证。这是区分&quot;会用锁&quot;和&quot;懂内存模型&quot;的经典题。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-虚拟线程与-jep-491">Part 5：2026 新趋势：虚拟线程与 JEP 491</h2>
+<blockquote>
+<p>这是 2026 面试的<strong>加分/区分高级候选人的题</strong>。能讲清这一层，说明候选人跟进了 JDK 24/25 的演进。</p>
+</blockquote>
+<h3 id="q10-虚拟线程下-synchronized-有什么问题-现在解决了吗">Q10. 虚拟线程下，synchronized 有什么问题？现在解决了吗？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>背景</strong>：虚拟线程（JDK 21 正式，JEP 444）数量可达百万级，挂在少量<strong>载体线程（carrier，平台线程）<strong>上调度。当虚拟线程执行阻塞操作时，JVM 会把它从载体线程上</strong>卸载（unmount）</strong>，让载体去跑别的虚拟线程——这是高并发的关键。</li>
+<li><strong>Pinning（钉住）问题</strong>：在 JDK 21–23，如果虚拟线程在 <code>synchronized</code> 块内阻塞（I/O、sleep、wait 等），它<strong>无法卸载，会一直钉住载体线程</strong>。如果大量虚拟线程都在 synchronized 里阻塞，载体线程耗尽，吞吐量断崖式下降（Netflix 曾实测慢 12 倍）。</li>
+<li><strong>解决方案 JEP 491（JDK 24 交付，JDK 25 LTS 继承）</strong>：&quot;Synchronize Virtual Threads without Pinning&quot;，重新设计了对象监视器的所有权追踪（用虚拟线程自身 ID 而非载体 ID 追踪 Monitor 持有者），使虚拟线程在 synchronized 块内阻塞时<strong>也能卸载</strong>。于是&quot;为了避免 pinning 把所有 synchronized 换成 ReentrantLock&quot;这条老建议<strong>在 JDK 24+ 基本过时了</strong>。</li>
+</ul>
+<p><strong>追问 1：JEP 491 之后，pinning 完全消失了吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 没有。残余场景：① <strong>JNI/FFM 本地方法调用</strong>中阻塞（JVM 管不了 native 代码）；② <strong>类加载/类初始化</strong>；③ Linux 上的<strong>本地文件 I/O</strong>。这些场景仍会钉住载体。诊断方式也从 JDK 21 的 <code>-Djdk.tracePinnedThreads</code> 变为 <strong>JFR 的 <code>jdk.VirtualThreadPinned</code> 事件</strong>（JDK 24 起移除了前者）。</p>
+</blockquote>
+<p><strong>追问 2：那现在还需要 ReentrantLock 吗？什么时候用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 需要，但<strong>不再是为了规避 pinning</strong>。当确实需要 ReentrantLock 特有能力时才用：<strong>tryLock（超时获取）、可中断获取（lockInterruptibly）、公平锁策略、多个 Condition 队列</strong>。单纯的互斥场景，JDK 24+ 下 synchronized 更简单、更不易出错（自动释放锁）。</p>
+</blockquote>
+<p><strong>追问 3：这套变化对面试回答意味着什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 如果候选人还在说&quot;虚拟线程下绝对不能用 synchronized，必须换 ReentrantLock&quot;，说明知识停留在 JDK 21 时代。正确的回答要区分 JDK 版本：<strong>JDK 21–23 需要规避；JDK 24+ 已由 JEP 491 解决，按语义需求选择即可</strong>。这是判断候选人是否持续学习的绝佳探针。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用-synchronized-定级-如何定级">Part 6：能否用 synchronized 定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，而且它是并发模块里最好的&quot;深度探针&quot;之一</strong>——因为锁升级这条链天然分层：会写 → 懂 Monitor → 懂对象头 → 懂锁升级 → 懂 JVM 优化 → 懂 JDK 演进，每层都能设置追问卡点。但<strong>不能只凭这一题定级</strong>，需与 AQS、线程池等交叉验证。</p>
+<hr>
+<h3 id="定级标准">定级标准（按候选人能达到的最深追问层级判定）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会三种用法、知道可重入、知道互斥；但说不清锁的是什么对象、底层是什么</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>知道底层是 Monitor、锁信息在对象头 Mark Word；知道有锁升级但说不清过程</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能完整讲清偏向→轻量→重量锁的升级过程与触发条件；理解 CAS/自旋；知道锁单向升级</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>懂锁粗化/锁消除/逃逸分析；能讲清 DCL 与 volatile、wait/notify 的坑；有源码级认知（Mark Word 布局）</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>跟进 JEP 491/374；能讲清 JDK 版本差异下的选型权衡；能把 synchronized 放入整个并发体系做设计取舍</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法（面试官实操）</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 30 秒总答能主动提到&quot;锁升级&quot;→ 至少 L2，直接跳 Part 3；只说&quot;加锁保证同步&quot;→ 从 Part 1 逐级问。</p>
+<p><strong>第二步：沿追问链下探，直到答不上来。</strong> 关键是<strong>追问而不提示</strong>。比如候选人说&quot;有锁升级&quot;，不要提示&quot;那偏向锁是什么&quot;，直接问&quot;偏向锁解决什么问题、什么情况下升级&quot;。</p>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲出实际调优/排查经历（&quot;我们通过 JFR 发现锁竞争热点&quot; &gt; 教科书答案）。</li>
+<li><strong>抽象能力</strong>：能否把 synchronized、ReentrantLock、volatile、CAS 统一归纳为&quot;<strong>同步机制的层次与取舍</strong>&quot;——从&quot;会用&quot;到&quot;懂设计&quot;的分水岭。</li>
+<li><strong>权衡能力</strong>：能否说清&quot;什么场景不该用 synchronized&quot;（高并发读、需要 tryLock、细粒度控制）。</li>
+</ol>
+<p><strong>第四步：用&quot;能达到的最深层级&quot;而非&quot;正确率&quot;定级。</strong> L4 候选人某个 Mark Word 细节记不清，但能讲出原理 tradeoff 和实战经验，仍定 L4。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要把 synchronized 当&quot;锁升级八股题&quot;问完就过</strong>——真正价值在&quot;为什么偏向锁被撤销要升级而非回退&quot;&quot;JDK 15 偏向锁默认关闭&quot;&quot;DCL 为什么要 volatile&quot;这三问。</li>
+<li><strong>警惕过时答案</strong>：坚持&quot;虚拟线程绝对不能用 synchronized&quot;的人，知识停留在 JDK 21，要追问版本细节确认。</li>
+<li><strong>结合岗位</strong>：招初级，Part 1 清楚即可；招高级/架构，Part 3 锁升级 + Part 5 演进视野才是重点。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>三种用法锁的分别是什么？→（实例 this / 类 Class / 指定 obj）</li>
+<li>可重入吗？异常会释放吗？→（可重入，计数器；异常自动 monitorexit 释放）</li>
+<li>保证哪些特性？→（互斥+可见+有序；对比 volatile 不保证原子性）</li>
+<li>底层原理？→（字节码 monitorenter/exit；JVM Monitor；对象头）</li>
+<li>锁存在哪？→（对象头 Mark Word 分时复用）</li>
+<li>什么是锁升级？完整过程？→（偏向→轻量 CAS 自旋→重量，单向）</li>
+<li>自旋的代价？自适应自旋？→（空转耗 CPU；按历史经验动态调整）</li>
+<li>JVM 还有哪些优化？→（锁粗化、锁消除、逃逸分析）</li>
+<li>wait/notify 为什么要在同步块？为什么用 while？→（原子性+防虚假唤醒）</li>
+<li>DCL 为什么加 volatile？→（禁止 ①③② 重排）</li>
+<li>虚拟线程下 synchronized？→（JDK21-23 pinning；JDK24 JEP491 解决）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 3–4 问 → L1/L2</li>
+<li>答到第 6–7 问 → L3</li>
+<li>答到第 8–10 问 + 有实战 → L4</li>
+<li>答到第 11 问 + 有版本权衡和抽象 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 说不清锁的是什么对象、认为 synchronized 不能重入、坚持&quot;虚拟线程绝对不能用 synchronized&quot;且说不出 JDK 版本区别 → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 HotSpot 源码（ObjectMonitor/Mark Word）、JEP 374（禁用偏向锁）、JEP 444（虚拟线程）、JEP 491（synchronized 无 pinning）、JDK 25 LTS 资料及 2026 年 Java 面试趋势。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

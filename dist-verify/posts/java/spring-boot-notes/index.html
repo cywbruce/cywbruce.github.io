@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/java" data-discover="true">java</a></p><h1>Spring Boot 笔记：启动与配置</h1><time dateTime="2026-11-03">2026-11-03</time><div class="post-body"><p>同样位于 <code>java/</code> 分类。地址：</p>
+<p><code>/posts/java/spring-boot-notes/</code></p>
+<h2 id="为什么-加个依赖就能跑">为什么「加个依赖就能跑」？</h2>
+<p>Spring Boot 通过 <strong>自动配置</strong> 根据 classpath 上的依赖，推断并装配常用 Bean（例如 Web、DataSource）。你仍可用配置或自定义 Bean 覆盖默认行为。</p>
+<h2 id="配置从哪来">配置从哪来？</h2>
+<p>常见来源优先级（简化理解）：</p>
+<ol>
+<li>命令行参数  </li>
+<li>环境变量  </li>
+<li><code>application-{profile}.yml</code>  </li>
+<li><code>application.yml</code></li>
+</ol>
+<pre><code class="language-yaml">server:
+  port: 8080
+
+spring:
+  application:
+    name: demo
+</code></pre>
+<h2 id="小结">小结</h2>
+<ul>
+<li>目录分类：<code>content/posts/java/*.md</code>  </li>
+<li>列表里会显示分类标签 <code>java</code>  </li>
+<li>详情页 URL 保留目录结构</li>
+</ul>
+<p>适合把同一主题的文章收在一个文件夹里管理。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

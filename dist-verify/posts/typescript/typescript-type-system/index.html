@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/typescript" data-discover="true">typescript</a></p><h1>TypeScript 类型系统原理：结构类型、兼容性、变型与推断</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>工具类型是「招式」，这篇讲「内功」：<strong>TS 编译器到底按什么规则判断 A 能不能赋给 B。</strong> 能讲清这些规则的候选人，类型体操题基本都能现场推出来。</p>
+<hr>
+<h2 id="sec-1">一、结构类型（Structural Typing）</h2>
+<h3 id="q1">1. 结构类型与多余属性检查（初级～中级）</h3>
+<p><strong>主问：</strong> TS 为什么说是结构类型？什么时候会出现「多余属性检查」？想要名义类型怎么办？</p>
+<p>TS 判断兼容性看<strong>形状</strong>，不看名字（Java 是名义类型）。</p>
+<pre><code class="language-ts">interface Point { x: number; y: number }
+class Vec { constructor(public x: number, public y: number) {} }
+
+const p: Point = new Vec(1, 2) // ✅ 形状一致即可，不需要 implements
+</code></pre>
+<p><strong>多余属性检查（Excess Property Check）</strong> 是例外：只对<strong>新鲜的对象字面量</strong>生效。</p>
+<pre><code class="language-ts">const a: Point = { x: 1, y: 2, z: 3 } // ❌ 字面量多了 z
+const tmp = { x: 1, y: 2, z: 3 }
+const b: Point = tmp                   // ✅ 非新鲜对象，只要求「至少有」
+</code></pre>
+<p><strong>追问：</strong> 想要名义类型怎么办？
+<strong>答：</strong> 用品牌类型 <code>T &amp; { __brand: &#39;X&#39; }</code>；或者 class 里加 <code>private</code> / <code>#private</code> 字段，私有成员会让 class 按「名义」比较。</p>
+<hr>
+<h2 id="sec-2">二、类型层级：top 与 bottom</h2>
+<h3 id="q2">2. unknown / any / never 在类型层级里各是什么位置？（初级～中级）</h3>
+<p><strong>主问：</strong> <code>unknown</code>、<code>any</code>、<code>never</code> 分别是 top 还是 bottom？穷尽检查怎么写？</p>
+<pre><code class="language-text">          unknown            ← top：任何值都能赋给它
+       /     |      \
+   object  string  number ...
+       \     |      /
+          never              ← bottom：可以赋给任何类型，但没有值
+any：既是 top 又是 bottom，直接关闭检查（会「传染」）
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>能赋给它</th>
+<th>它能赋给</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>unknown</code></td>
+<td>一切</td>
+<td>只能赋给 <code>unknown</code>/<code>any</code></td>
+<td>外部输入，强制先收窄</td>
+</tr>
+<tr>
+<td><code>any</code></td>
+<td>一切</td>
+<td>一切</td>
+<td>逃生舱，尽量不用</td>
+</tr>
+<tr>
+<td><code>never</code></td>
+<td>只有 <code>never</code></td>
+<td>一切</td>
+<td>穷尽检查、不可能分支、抛异常函数的返回值</td>
+</tr>
+<tr>
+<td><code>void</code></td>
+<td><code>undefined</code></td>
+<td>—</td>
+<td>函数「不关心返回值」</td>
+</tr>
+</tbody></table></div>
+<p><strong>穷尽检查：</strong></p>
+<pre><code class="language-ts">type Shape = { kind: &#39;circle&#39;; r: number } | { kind: &#39;square&#39;; a: number }
+function area(s: Shape) {
+  switch (s.kind) {
+    case &#39;circle&#39;: return Math.PI * s.r ** 2
+    case &#39;square&#39;: return s.a ** 2
+    default: {
+      const _never: never = s // 新增一种 Shape 但忘了处理时，这里会报错
+      return _never
+    }
+  }
+}
+</code></pre>
+<p><strong>追问：</strong> <code>() =&gt; void</code> 类型的回调为什么可以返回 number？
+<strong>答：</strong> <code>void</code> 返回类型的<strong>函数类型</strong>表示「调用方不使用返回值」，所以 <code>[1,2].forEach(x =&gt; arr.push(x))</code> 合法。但<strong>函数声明</strong>如果显式写了 <code>: void</code>，就不能 <code>return 1</code>。</p>
+<hr>
+<h2 id="sec-3">三、联合与交叉：是集合运算</h2>
+<h3 id="q3">3. 联合 / 交叉与 keyof 的反直觉规则（中级）</h3>
+<p><strong>主问：</strong> 把类型看成值的集合，联合和交叉分别意味着什么？<code>keyof (A | B)</code> 为什么是公共键？</p>
+<p>把类型看成<strong>值的集合</strong>，很多规则就自然了：</p>
+<ul>
+<li><code>A | B</code> 是并集，值更多，类型更「宽」；<strong>能访问的属性</strong>只有公共的那部分。</li>
+<li><code>A &amp; B</code> 是交集，值更少，类型更「窄」；能访问的属性是两边的合集。</li>
+<li><code>string &amp; number</code> 是空集，结果为 <code>never</code>。</li>
+<li>对象交叉时如果同名属性冲突，<code>{ a: string } &amp; { a: number }</code> 的 <code>a</code> 会变成 <code>never</code>。</li>
+</ul>
+<pre><code class="language-ts">type U = { a: 1; b: 2 } | { a: 1; c: 3 }
+declare const u: U
+u.a // ✅ 公共属性
+// u.b // ❌ 要先收窄
+</code></pre>
+<p><strong><code>keyof</code> 的反直觉之处：</strong> <code>keyof (A | B)</code> = <code>keyof A &amp; keyof B</code>（只有公共键），<code>keyof (A &amp; B)</code> = <code>keyof A | keyof B</code>。</p>
+<hr>
+<h2 id="sec-4">四、变型：协变、逆变、双变</h2>
+<h3 id="q4">4. 协变 / 逆变 / 双变分别出现在哪？（高级）</h3>
+<p><strong>主问：</strong> 函数参数为什么是逆变？<code>strictFunctionTypes</code> 对方法简写为何失效？数组协变为什么不安全？</p>
+<p>设 <code>Dog extends Animal</code>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>规则</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>协变（返回值、只读属性、数组元素）</td>
+<td><code>Dog</code> 可赋给 <code>Animal</code>，那么 <code>() =&gt; Dog</code> 可赋给 <code>() =&gt; Animal</code></td>
+<td>产出更具体的值是安全的</td>
+</tr>
+<tr>
+<td>逆变（函数参数）</td>
+<td><code>(a: Animal) =&gt; void</code> 可赋给 <code>(d: Dog) =&gt; void</code></td>
+<td>能处理所有动物的函数，当然能处理狗</td>
+</tr>
+<tr>
+<td>双变（方法简写参数）</td>
+<td>两个方向都允许</td>
+<td>历史兼容，不安全</td>
+</tr>
+</tbody></table></div>
+<pre><code class="language-ts">type Handler&lt;T&gt; = (x: T) =&gt; void
+declare let hAnimal: Handler&lt;Animal&gt;
+declare let hDog: Handler&lt;Dog&gt;
+hDog = hAnimal // ✅ 逆变
+hAnimal = hDog // ❌（strictFunctionTypes 下）——hDog 可能会调用 Dog 才有的方法
+</code></pre>
+<p><strong>关键细节：</strong> <code>strictFunctionTypes</code> 只对<strong>函数属性写法</strong>生效，对<strong>方法简写</strong>不生效。</p>
+<pre><code class="language-ts">interface A { fn: (x: Dog) =&gt; void }  // 严格逆变
+interface B { fn(x: Dog): void }      // 双变（为了让 Array&lt;Dog&gt; 能赋给 Array&lt;Animal&gt;）
+</code></pre>
+<p><strong>数组协变是不安全的（TS 有意妥协）：</strong></p>
+<pre><code class="language-ts">const dogs: Dog[] = []
+const animals: Animal[] = dogs // ✅ 允许
+animals.push(new Cat())        // 编译通过，但运行时 dogs 里混进了猫
+</code></pre>
+<p><strong>TS 4.7 起可以显式标注变型：</strong> <code>interface Box&lt;out T&gt;</code>（协变）、<code>&lt;in T&gt;</code>（逆变）、<code>&lt;in out T&gt;</code>（不变）。</p>
+<p><strong>追问：</strong> <code>UnionToIntersection</code> 为什么能把联合变成交叉？
+<strong>答：</strong> 先分布，构造出 <code>(x: A) =&gt; void | (x: B) =&gt; void</code>；再在<strong>参数（逆变）位置</strong>做 <code>infer</code>。同一个类型变量在多个逆变位置的候选，会被推断成<strong>交叉</strong>（协变位置的候选则推断成联合）。</p>
+<hr>
+<h2 id="sec-5">五、收窄与控制流分析</h2>
+<h3 id="q5">5. 类型收窄手段与失效场景（中级）</h3>
+<p><strong>主问：</strong> <code>typeof</code> / <code>instanceof</code> / <code>in</code> / 可辨识联合 / 自定义守卫各有什么局限？闭包里收窄为什么会失效？</p>
+<p>编译器沿着代码分支追踪变量的类型：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>手段</th>
+<th>例子</th>
+<th>局限</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>typeof</code></td>
+<td><code>typeof x === &#39;string&#39;</code></td>
+<td><code>typeof null === &#39;object&#39;</code></td>
+</tr>
+<tr>
+<td><code>instanceof</code></td>
+<td><code>e instanceof Error</code></td>
+<td>跨 realm（iframe）失效；对接口无效</td>
+</tr>
+<tr>
+<td><code>in</code></td>
+<td><code>&#39;swim&#39; in pet</code></td>
+<td>可选属性会让收窄不完整</td>
+</tr>
+<tr>
+<td>字面量判等</td>
+<td><code>s.kind === &#39;circle&#39;</code></td>
+<td>需要设计可辨识字段</td>
+</tr>
+<tr>
+<td>真值</td>
+<td><code>if (x)</code></td>
+<td>会把 <code>0</code>、<code>&#39;&#39;</code> 也排除掉</td>
+</tr>
+<tr>
+<td>自定义守卫</td>
+<td><code>(x): x is User =&gt;</code></td>
+<td>守卫逻辑写错时，编译器不会发现</td>
+</tr>
+<tr>
+<td>断言函数</td>
+<td><code>asserts x is User</code></td>
+<td>只能用于语句，不能用在表达式里</td>
+</tr>
+</tbody></table></div>
+<p><strong>收窄失效的常见场景：</strong></p>
+<pre><code class="language-ts">function f(obj: { v: string | null }) {
+  if (obj.v !== null) {
+    setTimeout(() =&gt; obj.v.length) // ❌ 回调里收窄失效：属性可能被修改
+  }
+  const v = obj.v
+  if (v !== null) setTimeout(() =&gt; v.length) // ✅ 先存进 const
+}
+</code></pre>
+<p>TS 5.4 起，闭包在<strong>最后一次赋值之后</strong>创建时，可以保留收窄结果；TS 5.5 起，<code>arr.filter(x =&gt; x !== null)</code> 能自动推断成类型守卫。</p>
+<hr>
+<h2 id="sec-6">六、类型推断</h2>
+<h3 id="q6">6. 字面量拓宽、上下文类型、satisfies（中级）</h3>
+<p><strong>主问：</strong> <code>let</code> / <code>const</code> / <code>as const</code> / <code>satisfies</code> 对推断结果有什么差别？</p>
+<h4>字面量拓宽（Widening）</h4>
+<pre><code class="language-ts">let a = &#39;hi&#39;        // string（let 会拓宽）
+const b = &#39;hi&#39;      // &#39;hi&#39;
+const o = { k: &#39;hi&#39; } // { k: string }（对象属性可变，所以拓宽）
+const o2 = { k: &#39;hi&#39; } as const // { readonly k: &#39;hi&#39; }
+</code></pre>
+<h4>上下文类型（Contextual Typing）</h4>
+<pre><code class="language-ts">window.addEventListener(&#39;click&#39;, e =&gt; e.clientX) // e 根据事件名推断成 MouseEvent
+</code></pre>
+<h4><code>satisfies</code>（TS 4.9）</h4>
+<pre><code class="language-ts">const routes = {
+  home: &#39;/&#39;,
+  user: &#39;/user/:id&#39;,
+} satisfies Record&lt;string, string&gt;
+routes.user // 仍然是字面量类型，同时校验了结构
+</code></pre>
+<p><strong><code>satisfies</code> 和类型注解的区别：</strong> 注解（<code>const x: T</code>）会把类型<strong>拓宽</strong>成 T；<code>satisfies</code> 只做<strong>校验</strong>，保留推断出来的更精确的类型。</p>
+<h3 id="q7">7. const 类型参数与 NoInfer（中高级）</h3>
+<p><strong>主问：</strong> TS 5 的 <code>const</code> 类型参数和 <code>NoInfer</code> 分别解决什么推断问题？</p>
+<pre><code class="language-ts">function tuple&lt;const T extends readonly unknown[]&gt;(...xs: T) { return xs }
+const t = tuple(&#39;a&#39;, 1) // readonly [&#39;a&#39;, 1]，而不是 (string | number)[]
+</code></pre>
+<pre><code class="language-ts">function pick&lt;T extends string&gt;(opts: T[], def: NoInfer&lt;T&gt;) {}
+pick([&#39;a&#39;, &#39;b&#39;], &#39;c&#39;) // ❌ 没有 NoInfer 时，T 会被推断成 &#39;a&#39;|&#39;b&#39;|&#39;c&#39;
+</code></pre>
+<hr>
+<h2 id="sec-7">七、条件类型的分布式规则</h2>
+<h3 id="q8">8. 分布式条件类型与 IsNever 的坑（中高级）</h3>
+<p><strong>主问：</strong> 什么时候条件类型会「分布」？为什么 <code>IsNever&lt;T&gt;</code> 必须写成 <code>[T] extends [never]</code>？</p>
+<p>规则：<code>T extends U ? X : Y</code> 中，<strong><code>T</code> 是裸类型参数</strong>并且被实例化为联合时，会逐个成员计算。</p>
+<pre><code class="language-ts">type IsString&lt;T&gt; = T extends string ? true : false
+type A = IsString&lt;string | number&gt; // boolean（true | false）
+
+type IsString2&lt;T&gt; = [T] extends [string] ? true : false
+type B = IsString2&lt;string | number&gt; // false
+</code></pre>
+<p><strong>容易踩的坑：</strong></p>
+<ol>
+<li><code>never</code> 是<strong>空联合</strong>，分布后结果仍然是 <code>never</code>。所以 <code>IsNever&lt;T&gt;</code> 必须写成 <code>[T] extends [never]</code>。</li>
+<li><code>boolean</code> 实际上是 <code>true | false</code>，也会被分布。</li>
+<li>只有<strong>裸</strong> <code>T</code> 才会分布：<code>T[]</code>、<code>[T]</code>、<code>keyof T</code> 都不会。</li>
+</ol>
+<hr>
+<h2 id="sec-8">八、interface 与 type 的底层差异</h2>
+<h3 id="q9">9. interface 和 type 底层差异与选型（初级～中级）</h3>
+<p><strong>主问：</strong> <code>interface</code> 和 <code>type</code> 在声明合并、性能、错误信息上有什么差别？项目里怎么选？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th><code>interface</code></th>
+<th><code>type</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>声明合并</td>
+<td>✅（模块增强靠它）</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>联合 / 元组 / 映射 / 条件</td>
+<td>❌</td>
+<td>✅</td>
+</tr>
+<tr>
+<td><code>extends</code> 冲突检查</td>
+<td>继承时如果属性冲突，<strong>立刻报错</strong></td>
+<td><code>&amp;</code> 冲突时静默变成 <code>never</code></td>
+</tr>
+<tr>
+<td>检查性能</td>
+<td>关系会被缓存，大型项目更快</td>
+<td>大型交叉类型需要反复计算</td>
+</tr>
+<tr>
+<td>错误信息</td>
+<td>显示接口名</td>
+<td>可能把整个结构展开显示</td>
+</tr>
+</tbody></table></div>
+<p><strong>建议：</strong> 对象形状和对外扩展点用 <code>interface</code>；联合、函数类型、类型运算用 <code>type</code>。</p>
+<hr>
+<h2 id="sec-9">九、面试追问速答</h2>
+<h3 id="q10">10. 类型擦除与 Object.keys 返回类型（中级）</h3>
+<p><strong>主问：</strong> TS 类型能影响运行时吗？为什么 <code>Object.keys(obj)</code> 返回 <code>string[]</code> 而不是 <code>(keyof T)[]</code>？</p>
+<ol>
+<li><strong>TS 类型能影响运行时吗？</strong> 不能。类型会被完全擦除（<code>enum</code>、参数属性、装饰器这类会产出代码的语法除外），运行时安全要靠校验库（zod 等）。</li>
+<li><strong><code>{}</code>、<code>object</code>、<code>Object</code> 有什么区别？</strong> <code>{}</code> 表示除了 <code>null/undefined</code> 以外的任何值（包括原始类型）；<code>object</code> 只表示非原始类型；<code>Object</code> 和 <code>{}</code> 接近，但会检查 <code>toString</code> 等方法签名，基本不用。</li>
+<li><strong><code>any</code> 和 <code>unknown</code> 选哪个？</strong> 外部输入一律用 <code>unknown</code>，先收窄再用；<code>any</code> 会关闭检查并向外传染。</li>
+<li><strong>为什么 <code>Object.keys(obj)</code> 返回 <code>string[]</code> 而不是 <code>(keyof T)[]</code>？</strong> 因为结构类型下，对象运行时可能有更多键，返回 <code>keyof T</code> 是不安全的。</li>
+<li><strong>类型兼容和类型相等有什么区别？</strong> 兼容是单向可赋值；相等要双向兼容，而且要处理 <code>any</code> 这类特殊情况，所以严格判等需要用 <code>Equal</code> 那种技巧。</li>
+</ol>
+<hr>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/typescript/typescript-interview/">TypeScript 面试提纲</a></li>
+<li><a href="/posts/typescript/typescript-handwritten-types/">手写工具类型 20 题</a></li>
+<li><a href="/posts/typescript/typescript-engineering/">TypeScript 工程化</a></li>
+<li><a href="/posts/typescript/js-fundamentals-interview/">JavaScript 基础八股与手写题</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

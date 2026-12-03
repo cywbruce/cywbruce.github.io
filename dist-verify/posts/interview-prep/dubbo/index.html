@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>Dubbo 面试题库：原理 + 集群搭建 + 场景设计 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 Dubbo 3.x（3.2 / 3.3）为准，兼顾 2.7 常考点。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、基础与架构</h2>
+<h3 id="q1">1. Dubbo 的整体架构？</h3>
+<p><strong>主问：</strong> Dubbo 的整体架构？
+<strong>答</strong>：</p>
+<ul>
+<li><strong>Provider</strong>：服务提供者，启动时向注册中心注册地址。</li>
+<li><strong>Consumer</strong>：服务消费者，启动时订阅服务，拿到地址列表后<strong>直接调用 Provider</strong>（注册中心不参与调用链路）。</li>
+<li><strong>Registry</strong>：注册中心（ZooKeeper、Nacos），负责地址注册和变更推送。</li>
+<li><strong>Monitor</strong>：统计调用次数和耗时。</li>
+<li><strong>Config Center / Metadata Center</strong>（2.7+）：动态配置（路由规则、权重）和元数据（接口方法、参数）。</li>
+<li><strong>追问：注册中心挂了还能调用吗？</strong> 能。消费者本地缓存了地址列表（内存 + 本地文件 <code>~/.dubbo/dubbo-registry-xxx.cache</code>），可以继续调用已知的 Provider，只是感知不到新上下线。</li>
+<li><strong>追问：和 Spring Cloud（HTTP + Feign）比？</strong> Dubbo 是 RPC：长连接、二进制协议、性能更高，服务治理能力强（路由、负载均衡、权重、标签）；Spring Cloud 基于 HTTP REST，通用性和跨语言更好，生态全。Dubbo 3 的 Triple 协议兼容 gRPC，Spring Cloud Alibaba 也可以混用两者。</li>
+</ul>
+<h3 id="q2">2. 一次 Dubbo 调用的完整流程？（必问）</h3>
+<p><strong>主问：</strong> 一次 Dubbo 调用的完整流程？（必问）</p>
+<ol>
+<li>消费者调用接口方法 → 实际调用的是 <strong>Proxy</strong>（Javassist 或 JDK 动态代理生成）。</li>
+<li>Proxy 把调用封装成 <code>Invocation</code>（接口、方法、参数），交给 <strong>Invoker</strong> 链：<ul>
+<li><strong>Filter 链</strong>（上下文传递、监控、限流等）；</li>
+<li><strong>Cluster</strong>（集群容错，把多个 Invoker 伪装成一个）；</li>
+<li><strong>Directory</strong>（获取当前可用的 Invoker 列表，订阅注册中心变化）；</li>
+<li><strong>Router</strong>（路由规则过滤：条件路由、标签路由）；</li>
+<li><strong>LoadBalance</strong>（负载均衡选一个）。</li>
+</ul>
+</li>
+<li>选中的 Invoker 通过 <strong>Protocol</strong> 层编码（序列化），经 <strong>Exchange</strong> 层（请求-响应模型，requestId + Future）、<strong>Transport</strong> 层（Netty）发送。</li>
+<li>提供者 Netty 收到请求 → 解码 → 线程池派发（Dispatcher）→ Filter 链 → 反射或 Wrapper 调用真实实现 → 写回响应。</li>
+<li>消费者根据 requestId 找到对应 Future（<code>DefaultFuture</code>），唤醒调用线程，返回结果。</li>
+</ol>
+<ul>
+<li><strong>追问：Dubbo 的十层架构？</strong> Service、Config、Proxy、Registry、Cluster、Monitor、Protocol、Exchange、Transport、Serialize。面试能讲清 Proxy → Cluster → Protocol → Exchange → Transport 主链路就够了。</li>
+<li><strong>追问：为什么提供端用 Wrapper 而不是反射？</strong> Dubbo 用 Javassist 为每个实现类生成 Wrapper 类，内部用 <code>if (methodName.equals(&quot;xxx&quot;)) return impl.xxx(args)</code> 直接调用，比反射快。</li>
+</ul>
+<h3 id="q3">3. Dubbo SPI 和 JDK SPI 区别？（必问）</h3>
+<p><strong>主问：</strong> Dubbo SPI 和 JDK SPI 区别？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>JDK SPI</th>
+<th>Dubbo SPI</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>配置</td>
+<td><code>META-INF/services/接口名</code>，只写实现类</td>
+<td><code>META-INF/dubbo/接口名</code>，<code>key=实现类</code></td>
+</tr>
+<tr>
+<td>加载</td>
+<td>一次性加载并实例化所有实现</td>
+<td>按 key 按需加载，懒加载</td>
+</tr>
+<tr>
+<td>依赖注入</td>
+<td>无</td>
+<td>支持（setter 注入其他扩展）</td>
+</tr>
+<tr>
+<td>AOP</td>
+<td>无</td>
+<td><strong>Wrapper 类</strong>自动包装（构造器参数是接口类型的实现类）</td>
+</tr>
+<tr>
+<td>自适应</td>
+<td>无</td>
+<td><strong><code>@Adaptive</code></strong>：运行时根据 URL 参数选择实现</td>
+</tr>
+<tr>
+<td>自动激活</td>
+<td>无</td>
+<td><strong><code>@Activate</code></strong>：按条件（group、value）自动激活，Filter 链就靠它</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：<code>@Adaptive</code> 原理？</strong> 为接口动态生成一个 <code>Xxx$Adaptive</code> 类，方法里从 URL 中读取参数（比如 <code>protocol=dubbo</code>、<code>loadbalance=random</code>），再调用 <code>ExtensionLoader.getExtension(name)</code> 获取真正的实现。所以 Dubbo 的配置全部汇聚在 URL 里，URL 是贯穿全框架的配置总线。</li>
+<li><strong>追问：怎么扩展一个 Filter？</strong> 实现 <code>org.apache.dubbo.rpc.Filter</code>，加 <code>@Activate(group = {CONSUMER, PROVIDER})</code>，在 <code>META-INF/dubbo/org.apache.dubbo.rpc.Filter</code> 里写 <code>myFilter=com.xxx.MyFilter</code>。（代码见第五部分）</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、服务治理</h2>
+<h3 id="q4">4. 负载均衡策略？</h3>
+<p><strong>主问：</strong> 负载均衡策略？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Random（默认）</td>
+<td>按权重随机</td>
+</tr>
+<tr>
+<td>RoundRobin</td>
+<td>平滑加权轮询（类似 Nginx）</td>
+</tr>
+<tr>
+<td>LeastActive</td>
+<td>最少活跃调用数，慢的机器收到的请求少</td>
+</tr>
+<tr>
+<td>ShortestResponse（2.7.7+）</td>
+<td>最短响应时间 × 活跃数</td>
+</tr>
+<tr>
+<td>ConsistentHash</td>
+<td>一致性哈希，相同参数到同一台（虚拟节点默认 160 个）</td>
+</tr>
+<tr>
+<td>P2C / Adaptive（3.x）</td>
+<td>随机选两个，比较负载选一个；自适应根据 CPU 和延迟</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：LeastActive 怎么统计活跃数？</strong> 消费端 <code>ActiveLimitFilter</code> / <code>RpcStatus</code> 记录每个 Invoker 正在进行的调用数，调用前 +1，结束 -1。</li>
+<li><strong>追问：新启动的机器为什么不立刻收到全量流量？</strong> <strong>预热（warmup）</strong>：默认 10 分钟内按启动时长线性增加权重，避免 JIT 未编译、缓存未加载时被打垮。</li>
+<li><strong>追问：一致性哈希的用处？</strong> 有状态的场景（本地缓存命中率、同一用户请求到同一台），只对第一个参数哈希（<code>hash.arguments</code> 可改）。</li>
+</ul>
+<h3 id="q5">5. 集群容错策略？（必问）</h3>
+<p><strong>主问：</strong> 集群容错策略？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>说明</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Failover</strong>（默认）</td>
+<td>失败自动重试其他机器，默认重试 2 次（共 3 次）</td>
+<td>读操作、幂等操作</td>
+</tr>
+<tr>
+<td>Failfast</td>
+<td>失败立即报错</td>
+<td>非幂等写操作（新增订单）</td>
+</tr>
+<tr>
+<td>Failsafe</td>
+<td>失败忽略，返回空</td>
+<td>写审计日志</td>
+</tr>
+<tr>
+<td>Failback</td>
+<td>失败后台定时重发</td>
+<td>消息通知</td>
+</tr>
+<tr>
+<td>Forking</td>
+<td>并行调用多个，一个成功即返回</td>
+<td>实时性要求高的读</td>
+</tr>
+<tr>
+<td>Broadcast</td>
+<td>逐个调用所有提供者，任一失败则失败</td>
+<td>通知所有节点刷新缓存</td>
+</tr>
+<tr>
+<td>Available</td>
+<td>调用第一个可用的</td>
+<td></td>
+</tr>
+<tr>
+<td>ZoneAware（3.x）</td>
+<td>优先同区域</td>
+<td>多机房</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：Failover 重试有什么风险？</strong> 非幂等接口重复执行（重复下单、重复扣款）；超时后重试会把压力放大 3 倍（下游已经慢了还要多打两次），造成雪崩。写接口配 <code>retries=0</code> 或 Failfast，读接口重试也要配合合理超时。</li>
+<li><strong>追问：超时后提供者还在执行吗？</strong> 是的。超时只是消费者不等了，提供者的线程还在跑，可能执行成功。所以&quot;超时&quot;不等于&quot;失败&quot;，写接口必须幂等或通过查询确认结果。</li>
+</ul>
+<h3 id="q6">6. 超时、重试怎么配置？优先级？</h3>
+<p><strong>主问：</strong> 超时、重试怎么配置？优先级？</p>
+<ul>
+<li>方法级 &gt; 接口级 &gt; 全局；同级别时<strong>消费者 &gt; 提供者</strong>。推荐提供者配置默认超时（提供者最清楚自己的耗时），消费者按需覆盖。</li>
+<li>超时要按调用链逐层递减：网关 3s → 服务 A 2s → 服务 B 1s，否则上游已超时、下游还在执行，浪费资源。</li>
+<li><strong>追问：怎么实现超时控制？</strong> 消费端 <code>DefaultFuture</code> 由时间轮（<code>HashedWheelTimer</code>）检查超时，超时后返回 <code>TimeoutException</code> 并移除 Future。3.x 支持 <code>timeout-countdown</code>：把剩余超时时间通过上下文传给下游，下游超时自动缩短（deadline 传递）。</li>
+</ul>
+<h3 id="q7">7. 路由规则？</h3>
+<p><strong>主问：</strong> 路由规则？</p>
+<ul>
+<li><strong>条件路由</strong>：<code>host = 10.0.0.1 =&gt; host = 10.0.0.2</code>（来自某个 IP 的请求只路由到某台）；读写分离、黑名单。</li>
+<li><strong>标签路由</strong>：给 Provider 打标签（<code>dubbo.provider.tag=gray</code>），消费端 <code>RpcContext.setAttachment(&quot;dubbo.tag&quot;, &quot;gray&quot;)</code>，请求优先路由到对应标签的实例 → 实现<strong>灰度发布 / 全链路灰度</strong>。</li>
+<li><strong>脚本路由</strong>、<strong>Mesh 路由</strong>（3.x，兼容 Istio VirtualService）。</li>
+<li>规则存在配置中心，动态生效。</li>
+</ul>
+<h3 id="q8">8. 服务降级和 Mock？</h3>
+<p><strong>主问：</strong> 服务降级和 Mock？</p>
+<ul>
+<li><code>mock=&quot;return null&quot;</code>：调用失败时返回 null；<code>mock=&quot;force:return null&quot;</code>：不发起调用直接返回（大促时屏蔽非核心服务）。</li>
+<li><code>mock=&quot;true&quot;</code>：调用失败时使用 <code>接口名Mock</code> 类的实现（本地伪装）。</li>
+<li>生产更常用 Sentinel 的 Dubbo 适配（<code>sentinel-apache-dubbo3-adapter</code>）做限流和熔断。</li>
+</ul>
+<h3 id="q9">9. Dubbo 线程模型？</h3>
+<p><strong>主问：</strong> Dubbo 线程模型？</p>
+<ul>
+<li><strong>IO 线程</strong>：Netty 的 EventLoop，负责读写和编解码。</li>
+<li><strong>业务线程池</strong>：默认 fixed 200 线程，队列 0（SynchronousQueue），满了直接拒绝（<code>Thread pool is EXHAUSTED</code>）。</li>
+<li><strong>Dispatcher 派发策略</strong>：<code>all</code>（默认，所有消息都派发到业务线程池）、<code>direct</code>（全在 IO 线程，适合极快的逻辑）、<code>message</code>（只派发请求和响应）、<code>execution</code>、<code>connection</code>。</li>
+<li>3.x 消费端默认用 <strong>ThreadlessExecutor</strong>：同步调用时响应在调用线程本身处理，减少线程切换（2.7.5+）。</li>
+<li><strong>追问：<code>Thread pool is EXHAUSTED</code> 怎么排查？</strong> jstack 看业务线程卡在哪（慢 SQL、下游慢、锁）；临时扩大线程数或扩容实例；根本是治理慢调用，配合限流。</li>
+</ul>
+<h3 id="q10">10. Dubbo 支持哪些协议和序列化？</h3>
+<p><strong>主问：</strong> Dubbo 支持哪些协议和序列化？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>协议</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>dubbo</strong>（2.x 默认）</td>
+<td>单一长连接 + NIO + Hessian2，适合小数据量高并发</td>
+</tr>
+<tr>
+<td><strong>tri（Triple，3.x 推荐）</strong></td>
+<td>基于 HTTP/2，兼容 gRPC，支持 Stream 流式调用、跨语言、网关友好</td>
+</tr>
+<tr>
+<td>rest</td>
+<td>HTTP + JSON</td>
+</tr>
+<tr>
+<td>grpc / http / rmi / hessian</td>
+<td>兼容</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>序列化：Hessian2（默认）、<strong>Protobuf</strong>（Triple 推荐）、FastJson2（3.2+）、Kryo、FST。</li>
+<li><strong>追问：dubbo 协议为什么不适合传大文件？</strong> 单一长连接，大包会阻塞其他请求，且带宽有限；大文件用其他通道（对象存储）。</li>
+<li><strong>追问：Dubbo 协议头？</strong> 16 字节：魔数 <code>0xdabb</code>（2B）+ 标志位（请求/响应、双向、事件、序列化类型）+ 状态（1B）+ 请求 ID（8B）+ 消息体长度（4B）。解决粘包半包的思路和 Netty 题库里的自定义协议一样。</li>
+</ul>
+<h3 id="q11">11. Dubbo 3 有什么变化？（新热点）</h3>
+<p><strong>主问：</strong> Dubbo 3 有什么变化？（新热点）</p>
+<ol>
+<li><strong>应用级服务发现</strong>：2.x 是接口级注册（每个接口一条注册数据，一个应用 100 个接口 × 100 个实例 = 1 万条），注册中心压力大；3.x 默认按应用注册（一个实例一条，接口元数据放元数据中心），和 Spring Cloud / K8s 服务模型对齐，支持百万实例。</li>
+<li><strong>Triple 协议</strong>：HTTP/2，兼容 gRPC，跨语言、支持流式调用，可以直接被浏览器 / 网关调用。</li>
+<li><strong>云原生 / Mesh</strong>：Proxyless Mesh（直接对接 Istio 控制面）、K8s 原生服务发现。</li>
+<li>性能：更少的内存占用，消费端 ThreadlessExecutor 等。</li>
+</ol>
+<ul>
+<li><strong>追问：2.x 升级到 3.x 怎么迁移？</strong> 双注册（<code>register-mode=all</code>），消费端 <code>migration</code> 规则按比例逐步切换到应用级发现（<code>APPLICATION_FIRST</code>），全部升级后改为 <code>instance</code>。</li>
+</ul>
+<h3 id="q12">12. 优雅上下线？</h3>
+<p><strong>主问：</strong> 优雅上下线？</p>
+<ul>
+<li><strong>上线</strong>：延迟暴露（<code>delay</code>）、预热权重；K8s 下配合 readiness 探针（Dubbo 3 提供 qos <code>/ready</code>）。</li>
+<li><strong>下线</strong>：先从注册中心注销 → 消费者收到推送摘除该节点 → 等待在途请求完成（<code>dubbo.service.shutdown.wait</code>，默认 10 秒）→ 关闭连接和线程池。Provider 还会主动发 readonly 事件通知消费者不要再发新请求。</li>
+<li><strong>追问：为什么 kill -9 会有调用失败？</strong> 不会执行 ShutdownHook，注册中心要等会话超时才删除节点（ZK 默认几十秒），期间消费者还在调用。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、docker-compose 搭建环境（ZooKeeper 集群 + Nacos + Dubbo Admin）</h2>
+<pre><code class="language-yaml"># docker-compose.yml
+x-zk: &amp;zk
+  image: zookeeper:3.9
+  restart: always
+  networks: [dubbo]
+
+services:
+  zk1:
+    &lt;&lt;: *zk
+    hostname: zk1
+    ports: [&quot;2181:2181&quot;]
+    environment:
+      ZOO_MY_ID: 1
+      ZOO_SERVERS: server.1=zk1:2888:3888;2181 server.2=zk2:2888:3888;2181 server.3=zk3:2888:3888;2181
+  zk2:
+    &lt;&lt;: *zk
+    hostname: zk2
+    ports: [&quot;2182:2181&quot;]
+    environment:
+      ZOO_MY_ID: 2
+      ZOO_SERVERS: server.1=zk1:2888:3888;2181 server.2=zk2:2888:3888;2181 server.3=zk3:2888:3888;2181
+  zk3:
+    &lt;&lt;: *zk
+    hostname: zk3
+    ports: [&quot;2183:2181&quot;]
+    environment:
+      ZOO_MY_ID: 3
+      ZOO_SERVERS: server.1=zk1:2888:3888;2181 server.2=zk2:2888:3888;2181 server.3=zk3:2888:3888;2181
+
+  nacos:                                   # 可选：用 Nacos 做注册中心 / 配置中心
+    image: nacos/nacos-server:v2.3.2
+    environment: { MODE: standalone, NACOS_AUTH_ENABLE: &quot;false&quot; }
+    ports: [&quot;8848:8848&quot;, &quot;9848:9848&quot;]
+    networks: [dubbo]
+
+  dubbo-admin:                             # 控制台：服务查询、路由规则、权重、Mock
+    image: apache/dubbo-admin:0.6.0
+    environment:
+      admin.registry.address: zookeeper://zk1:2181
+      admin.config-center: zookeeper://zk1:2181
+      admin.metadata-report.address: zookeeper://zk1:2181
+    ports: [&quot;38080:38080&quot;]
+    depends_on: [zk1, zk2, zk3]
+    networks: [dubbo]
+
+networks:
+  dubbo: {}
+</code></pre>
+<pre><code class="language-bash">docker compose up -d
+docker exec -it $(docker ps -qf name=zk1) zkServer.sh status   # Mode: follower / leader
+docker exec -it $(docker ps -qf name=zk1) zkCli.sh ls /dubbo    # 启动 Provider 后能看到注册的服务
+# Dubbo Admin: http://localhost:38080 （默认 root/root）
+</code></pre>
+<blockquote>
+<p>Dubbo Admin 镜像的版本号和环境变量名以官方仓库为准，旧版本也可以用 <code>apache/dubbo-admin</code> 的 latest。</p>
+</blockquote>
+<ul>
+<li><strong>追问：演示故障转移？</strong> 启动两个 Provider，消费者循环调用；停掉一个 Provider，ZK 临时节点删除后消费者自动摘除，Failover 期间失败的请求会重试到另一台。</li>
+<li><strong>追问：演示灰度？</strong> 在 Dubbo Admin 配置标签路由，把一个实例打上 <code>gray</code> 标签，带灰度标记的请求只打到它。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、场景设计题</h2>
+<h3 id="场景1-调用超时了-订单到底创建没有">场景1：调用超时了，订单到底创建没有？</h3>
+<p><strong>问题</strong>：下单接口调用订单服务超时，消费端 Failover 重试，结果创建了两个订单。
+<strong>方案</strong>：</p>
+<ol>
+<li>写接口 <code>retries=0</code>（或 Failfast），不自动重试。</li>
+<li>接口幂等：调用方生成 <code>requestId</code>（或业务唯一单号），提供者用唯一索引 / Redis <code>SET NX</code> 去重。</li>
+<li>超时后不确定结果：调用方通过查询接口确认，或者让提供者返回&quot;处理中&quot;状态，异步回调结果。</li>
+<li>超时时间按调用链递减，提供者内部也要设置数据库、下游超时。</li>
+</ol>
+<ul>
+<li><strong>追问：为什么不能只靠&quot;不重试&quot;？</strong> 网关、前端、MQ 都可能重试，幂等必须在提供者实现。</li>
+</ul>
+<h3 id="场景2-服务雪崩">场景2：服务雪崩（一个下游慢拖垮整条链路）</h3>
+<ul>
+<li>现象：B 服务慢 → A 的 Dubbo 业务线程全部阻塞等待 B → A 的线程池满 <code>EXHAUSTED</code> → A 的调用方也开始超时。</li>
+<li>治理：<ol>
+<li>合理超时 + 禁止对慢接口重试；</li>
+<li>Sentinel 熔断（慢调用比例、异常比例），熔断后返回降级数据；</li>
+<li>限流（提供者 <code>executes</code> 限制方法并发，消费者 <code>actives</code> 限制并发调用数）；</li>
+<li>线程池隔离：核心和非核心接口用不同的服务分组或不同线程池（3.x 支持服务级线程池 <code>executor</code>）；</li>
+<li>大促时 <code>mock=force</code> 屏蔽非核心服务。</li>
+</ol>
+</li>
+</ul>
+<h3 id="场景3-全链路灰度发布">场景3：全链路灰度发布</h3>
+<ul>
+<li>网关根据用户 ID 白名单或 Header 打灰度标记，放入 <code>RpcContext</code> attachment（<code>dubbo.tag=gray</code>）。</li>
+<li>灰度实例启动参数 <code>-Ddubbo.provider.tag=gray</code>；标签路由让带标记的请求只访问灰度实例，没有灰度实例时降级到正常实例（<code>dubbo.force.tag=false</code>）。</li>
+<li>attachment 在 Dubbo 调用链中自动透传（隐式参数），但<strong>跨线程、跨 MQ 会丢</strong>：线程池用 TTL，MQ 消息头里带上标记。</li>
+</ul>
+<h3 id="场景4-链路追踪-上下文透传">场景4：链路追踪 / 上下文透传（traceId、用户信息、租户）</h3>
+<ul>
+<li>消费端 Filter 把 MDC 里的 traceId 放入 attachment；提供端 Filter 取出放入 MDC，调用结束清理。（代码见第五部分）</li>
+<li>生产上用 SkyWalking / OpenTelemetry 的 Dubbo 插件自动完成。</li>
+<li><strong>追问：attachment 和 RpcContext 的作用域？</strong> 3.x 分为 <code>ServerAttachment</code>、<code>ClientAttachment</code>、<code>ServerContext</code>，<code>ClientAttachment</code> 只对下一次调用有效，<code>RpcContext.getServiceContext()</code> 是当前调用上下文。</li>
+</ul>
+<h3 id="场景5-大促前流量预估和容量规划">场景5：大促前流量预估和容量规划</h3>
+<ul>
+<li>压测得到单实例 QPS（比如 2000），预估峰值 6 万 QPS → 需要 30 台，再加 30% 冗余；</li>
+<li>预热：新扩容机器提前启动，Dubbo warmup 权重逐步上升；</li>
+<li>预案：非核心服务降级开关、限流阈值、路由隔离（把大客户流量隔离到独立实例组）。</li>
+</ul>
+<h3 id="场景6-跨语言调用">场景6：跨语言调用（Go / Python 调 Java Dubbo 服务）</h3>
+<ul>
+<li>Dubbo 3 Triple 协议 + Protobuf IDL，Go 用 dubbo-go 或标准 gRPC 客户端直接调用。</li>
+<li>前端 / 网关可以直接通过 HTTP/2 或 HTTP/1（Triple 支持 <code>application/json</code> POST）调用，不需要再写一层 REST 适配。</li>
+</ul>
+<h3 id="场景7-泛化调用">场景7：泛化调用（网关、测试平台不依赖 API jar）</h3>
+<ul>
+<li><code>GenericService.$invoke(method, paramTypes, args)</code>，参数用 Map 表示 POJO；用于 API 网关把 HTTP 转换为 Dubbo 调用、测试平台调用任意接口。（代码见第五部分）</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、Java 实现（Spring Boot 3 + Dubbo 3）</h2>
+<h3 id="s5-1">5.1 依赖与模块划分</h3>
+<pre><code>dubbo-demo/
+├── order-api/        # 接口 + DTO（provider 和 consumer 都依赖）
+├── order-provider/
+└── order-consumer/
+</code></pre>
+<pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.apache.dubbo&lt;/groupId&gt;
+  &lt;artifactId&gt;dubbo-spring-boot-starter&lt;/artifactId&gt;
+  &lt;version&gt;3.3.1&lt;/version&gt;
+&lt;/dependency&gt;
+&lt;dependency&gt;
+  &lt;groupId&gt;org.apache.dubbo&lt;/groupId&gt;
+  &lt;artifactId&gt;dubbo-zookeeper-curator5-spring-boot-starter&lt;/artifactId&gt;
+  &lt;version&gt;3.3.1&lt;/version&gt;
+&lt;/dependency&gt;
+</code></pre>
+<h3 id="s5-2">5.2 API 模块</h3>
+<pre><code class="language-java">public record CreateOrderReq(String requestId, long userId, long skuId, int count) implements Serializable {}
+public record OrderDTO(String orderNo, long userId, long amount, String status) implements Serializable {}
+
+public interface OrderService {
+    OrderDTO create(CreateOrderReq req);       // 写接口：不重试、幂等
+    OrderDTO get(String orderNo);              // 读接口：可重试
+    List&lt;OrderDTO&gt; listByUser(long userId, int page, int size);
+}
+</code></pre>
+<blockquote>
+<p>DTO 必须实现 <code>Serializable</code>（Hessian2）。Dubbo 3.2+ 默认开启序列化类检查，非白名单的类会被拒绝，可通过 <code>dubbo.application.serialize-check-status</code> 和 <code>security/serialize.allowlist</code> 配置。</p>
+</blockquote>
+<h3 id="s5-3">5.3 Provider</h3>
+<pre><code class="language-yaml"># order-provider application.yml
+dubbo:
+  application:
+    name: order-provider
+    qos-port: 22222
+    register-mode: instance          # 3.x 应用级注册
+  registry:
+    address: zookeeper://localhost:2181?backup=localhost:2182,localhost:2183
+  config-center:
+    address: zookeeper://localhost:2181
+  metadata-report:
+    address: zookeeper://localhost:2181
+  protocol:
+    name: tri                        # Triple；用 dubbo 协议改成 dubbo，端口 20880
+    port: 50051
+    threads: 200
+    threadpool: fixed
+  provider:
+    timeout: 1000                    # 提供者设置默认超时
+    retries: 0
+    filter: traceFilter
+</code></pre>
+<pre><code class="language-java">@DubboService(
+        version = &quot;1.0.0&quot;,
+        group = &quot;order&quot;,
+        timeout = 1000,
+        warmup = 120000,                                     // 2 分钟预热
+        methods = {
+            @Method(name = &quot;create&quot;, retries = 0),           // 写接口不重试
+            @Method(name = &quot;get&quot;, retries = 2, timeout = 300)
+        },
+        executes = 100)                                       // 每个方法最大并发执行数（限流）
+@RequiredArgsConstructor
+@Slf4j
+public class OrderServiceImpl implements OrderService {
+
+    private final OrderMapper orderMapper;
+    private final StringRedisTemplate redis;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OrderDTO create(CreateOrderReq req) {
+        // 幂等：同一个 requestId 只创建一次
+        Boolean first = redis.opsForValue().setIfAbsent(&quot;order:req:&quot; + req.requestId(), &quot;1&quot;, Duration.ofHours(24));
+        if (Boolean.FALSE.equals(first)) {
+            return orderMapper.findByRequestId(req.requestId());   // 返回第一次的结果
+        }
+        String orderNo = &quot;O&quot; + System.currentTimeMillis() + req.userId() % 1000;
+        // order 表 request_id 唯一索引，Redis 失效时兜底
+        orderMapper.insert(orderNo, req.requestId(), req.userId(), req.skuId(), req.count());
+        log.info(&quot;order created {}&quot;, orderNo);
+        return new OrderDTO(orderNo, req.userId(), 0, &quot;CREATED&quot;);
+    }
+
+    @Override
+    public OrderDTO get(String orderNo) { return orderMapper.findByOrderNo(orderNo); }
+
+    @Override
+    public List&lt;OrderDTO&gt; listByUser(long userId, int page, int size) {
+        return orderMapper.listByUser(userId, page * size, Math.min(size, 100));
+    }
+}
+</code></pre>
+<pre><code class="language-java">@SpringBootApplication
+@EnableDubbo
+public class ProviderApp {
+    public static void main(String[] args) { SpringApplication.run(ProviderApp.class, args); }
+}
+</code></pre>
+<h3 id="s5-4">5.4 Consumer</h3>
+<pre><code class="language-yaml">dubbo:
+  application:
+    name: order-consumer
+    qos-port: 22223
+  registry:
+    address: zookeeper://localhost:2181?backup=localhost:2182,localhost:2183
+  consumer:
+    check: false                     # 启动时不检查提供者是否存在（避免启动顺序依赖）
+    timeout: 1500
+    loadbalance: leastactive
+    filter: traceFilter
+</code></pre>
+<pre><code class="language-java">@Service
+@Slf4j
+public class CheckoutService {
+
+    @DubboReference(version = &quot;1.0.0&quot;, group = &quot;order&quot;, cluster = &quot;failfast&quot;,
+            methods = @Method(name = &quot;create&quot;, timeout = 2000, retries = 0),
+            mock = &quot;com.demo.order.OrderServiceMock&quot;)              // 失败时本地伪装
+    private OrderService orderService;
+
+    public OrderDTO checkout(long uid, long skuId) {
+        String requestId = UUID.randomUUID().toString();           // 由调用方生成，重试时复用
+        try {
+            return orderService.create(new CreateOrderReq(requestId, uid, skuId, 1));
+        } catch (RpcException e) {
+            if (e.isTimeout()) {
+                // 超时 ≠ 失败：用同一个 requestId 查询或重发确认结果
+                log.warn(&quot;create order timeout, requestId={}&quot;, requestId);
+                return orderService.create(new CreateOrderReq(requestId, uid, skuId, 1));   // 幂等，安全
+            }
+            throw e;
+        }
+    }
+}
+
+/** 降级实现：类名 = 接口名 + Mock，或在 mock 属性里写全限定名 */
+public class OrderServiceMock implements OrderService {
+    public OrderDTO create(CreateOrderReq req) { throw new RpcException(&quot;订单服务繁忙，请稍后重试&quot;); }
+    public OrderDTO get(String orderNo) { return new OrderDTO(orderNo, 0, 0, &quot;UNKNOWN&quot;); }
+    public List&lt;OrderDTO&gt; listByUser(long userId, int page, int size) { return List.of(); }
+}
+</code></pre>
+<h3 id="s5-5">5.5 异步调用（CompletableFuture）</h3>
+<pre><code class="language-java">public interface PriceService {
+    CompletableFuture&lt;Long&gt; priceAsync(long skuId);   // 接口直接定义异步方法
+}
+
+@DubboService
+public class PriceServiceImpl implements PriceService {
+    private final Executor bizPool = Executors.newFixedThreadPool(32);
+    @Override
+    public CompletableFuture&lt;Long&gt; priceAsync(long skuId) {
+        // 提供端异步：释放 Dubbo 业务线程，用自己的线程池执行
+        return CompletableFuture.supplyAsync(() -&gt; queryPrice(skuId), bizPool);
+    }
+    private long queryPrice(long skuId) { return 9900; }
+}
+
+// 消费端：并行调用多个服务
+@DubboReference private PriceService priceService;
+@DubboReference private StockServiceAsync stockService;
+
+public Detail detail(long skuId) {
+    CompletableFuture&lt;Long&gt; p = priceService.priceAsync(skuId);
+    CompletableFuture&lt;Integer&gt; s = stockService.stockAsync(skuId);
+    return p.thenCombine(s, Detail::new).orTimeout(500, TimeUnit.MILLISECONDS).join();
+}
+</code></pre>
+<h3 id="s5-6">5.6 自定义 Filter：traceId 透传</h3>
+<pre><code class="language-java">@Activate(group = {CommonConstants.CONSUMER, CommonConstants.PROVIDER}, order = -10000)
+public class TraceFilter implements Filter {
+
+    private static final String KEY = &quot;traceId&quot;;
+
+    @Override
+    public Result invoke(Invoker&lt;?&gt; invoker, Invocation inv) throws RpcException {
+        boolean provider = RpcContext.getServiceContext().isProviderSide();
+        if (provider) {
+            String traceId = inv.getAttachment(KEY);                      // 从请求里取
+            MDC.put(KEY, traceId != null ? traceId : UUID.randomUUID().toString().replace(&quot;-&quot;, &quot;&quot;));
+            try {
+                return invoker.invoke(inv);
+            } finally {
+                MDC.remove(KEY);                                          // 业务线程复用，必须清理
+            }
+        } else {
+            String traceId = MDC.get(KEY);
+            if (traceId != null) RpcContext.getClientAttachment().setAttachment(KEY, traceId);   // 放入请求
+            long start = System.nanoTime();
+            try {
+                return invoker.invoke(inv);
+            } finally {
+                long ms = (System.nanoTime() - start) / 1_000_000;
+                if (ms &gt; 500) LoggerFactory.getLogger(TraceFilter.class)
+                        .warn(&quot;slow rpc {}.{} {}ms&quot;, invoker.getInterface().getSimpleName(), inv.getMethodName(), ms);
+            }
+        }
+    }
+}
+</code></pre>
+<pre><code># src/main/resources/META-INF/dubbo/org.apache.dubbo.rpc.Filter
+traceFilter=com.demo.dubbo.TraceFilter
+</code></pre>
+<h3 id="s5-7">5.7 自定义负载均衡（SPI 扩展）：同机房优先</h3>
+<pre><code class="language-java">public class ZoneFirstLoadBalance extends AbstractLoadBalance {
+    public static final String NAME = &quot;zonefirst&quot;;
+    private final String myZone = System.getenv().getOrDefault(&quot;ZONE&quot;, &quot;default&quot;);
+    private final RandomLoadBalance fallback = new RandomLoadBalance();
+
+    @Override
+    protected &lt;T&gt; Invoker&lt;T&gt; doSelect(List&lt;Invoker&lt;T&gt;&gt; invokers, URL url, Invocation inv) {
+        List&lt;Invoker&lt;T&gt;&gt; sameZone = invokers.stream()
+                .filter(i -&gt; myZone.equals(i.getUrl().getParameter(&quot;zone&quot;)))   // 提供者 URL 参数：dubbo.provider.parameters.zone
+                .toList();
+        // 有同机房实例就只在同机房里选，否则跨机房
+        return fallback.select(sameZone.isEmpty() ? invokers : sameZone, url, inv);
+    }
+}
+</code></pre>
+<pre><code># META-INF/dubbo/org.apache.dubbo.rpc.cluster.LoadBalance
+zonefirst=com.demo.dubbo.ZoneFirstLoadBalance
+</code></pre>
+<pre><code class="language-java">@DubboReference(loadbalance = &quot;zonefirst&quot;) private OrderService orderService;
+</code></pre>
+<h3 id="s5-8">5.8 泛化调用（网关 / 测试平台）</h3>
+<pre><code class="language-java">public Object genericInvoke(String iface, String method, String[] types, Object[] args) {
+    ReferenceConfig&lt;GenericService&gt; ref = new ReferenceConfig&lt;&gt;();
+    ref.setInterface(iface);
+    ref.setVersion(&quot;1.0.0&quot;);
+    ref.setGroup(&quot;order&quot;);
+    ref.setGeneric(&quot;true&quot;);
+    ref.setTimeout(2000);
+    // ReferenceConfig 很重，生产上用 SimpleReferenceCache 缓存，不要每次 new
+    GenericService svc = SimpleReferenceCache.getCache().get(ref);
+    return svc.$invoke(method, types, args);   // POJO 参数用 Map 表示，结果也是 Map
+}
+
+// 调用：genericInvoke(&quot;com.demo.order.OrderService&quot;, &quot;get&quot;, new String[]{&quot;java.lang.String&quot;}, new Object[]{&quot;O123&quot;})
+</code></pre>
+<h3 id="s5-9">5.9 Sentinel 限流熔断（Dubbo 适配）</h3>
+<pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;com.alibaba.csp&lt;/groupId&gt;
+  &lt;artifactId&gt;sentinel-apache-dubbo3-adapter&lt;/artifactId&gt;
+  &lt;version&gt;1.8.8&lt;/version&gt;
+&lt;/dependency&gt;
+</code></pre>
+<pre><code class="language-java">@PostConstruct
+public void initRules() {
+    // 资源名格式：接口全名:方法名(参数类型)
+    String res = &quot;com.demo.order.OrderService:create(com.demo.order.CreateOrderReq)&quot;;
+    FlowRuleManager.loadRules(List.of(new FlowRule(res).setCount(500).setGrade(RuleConstant.FLOW_GRADE_QPS)));
+    DegradeRuleManager.loadRules(List.of(new DegradeRule(res)
+            .setGrade(RuleConstant.DEGRADE_GRADE_RT).setCount(800)        // 超过 800ms 算慢
+            .setSlowRatioThreshold(0.5).setMinRequestAmount(20)
+            .setStatIntervalMs(10000).setTimeWindow(10)));
+    // 被限流或熔断时的返回
+    DubboAdapterGlobalConfig.setConsumerFallback((invoker, inv, ex) -&gt;
+            AsyncRpcResult.newDefaultAsyncResult(new RpcException(&quot;服务繁忙&quot;), inv));
+}
+</code></pre>
+<h3 id="s5-10">5.10 代码亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>代码点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>写接口 <code>retries=0</code> + requestId 幂等</td>
+<td>Failover 重复执行、超时 ≠ 失败</td>
+</tr>
+<tr>
+<td>提供者设默认超时、方法级覆盖</td>
+<td>配置优先级</td>
+</tr>
+<tr>
+<td><code>warmup</code></td>
+<td>预热权重</td>
+</tr>
+<tr>
+<td><code>executes</code> / <code>actives</code></td>
+<td>提供者、消费者并发限流</td>
+</tr>
+<tr>
+<td><code>mock</code> 本地伪装</td>
+<td>降级</td>
+</tr>
+<tr>
+<td>异步接口 + 自定义线程池</td>
+<td>释放 Dubbo 业务线程</td>
+</tr>
+<tr>
+<td>Filter + attachment</td>
+<td>SPI 自动激活、隐式参数透传、MDC 清理</td>
+</tr>
+<tr>
+<td>自定义 LoadBalance</td>
+<td>SPI 扩展机制、同机房优先</td>
+</tr>
+<tr>
+<td>泛化调用 + ReferenceCache</td>
+<td>网关场景、ReferenceConfig 很重要缓存</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-6">六、答题模板</h2>
+<ol>
+<li><strong>架构</strong>：Provider / Consumer / Registry，注册中心不在调用链路上。</li>
+<li><strong>调用流程</strong>：Proxy → Filter → Cluster → Directory → Router → LoadBalance → Protocol → Netty。</li>
+<li><strong>SPI</strong>：和 JDK SPI 对比，@Adaptive、@Activate、Wrapper，URL 是配置总线。</li>
+<li><strong>治理</strong>：负载均衡、容错（Failover 的风险）、超时重试、路由灰度、降级。</li>
+<li><strong>Dubbo 3</strong>：应用级服务发现、Triple、云原生。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

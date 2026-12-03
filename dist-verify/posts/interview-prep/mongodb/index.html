@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>MongoDB 面试题库：原理 + 副本集/分片搭建 + 场景设计 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 MongoDB 7.x + WiredTiger 为准。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、基础与原理</h2>
+<h3 id="q1">1. MongoDB 是什么？适合什么场景？</h3>
+<p><strong>主问：</strong> MongoDB 是什么？适合什么场景？
+<strong>答</strong>：文档型数据库，数据以 BSON（二进制 JSON）存储，Schema 灵活，原生支持副本集高可用和分片水平扩展。</p>
+<ul>
+<li><strong>适合</strong>：结构多变或嵌套的数据（商品属性、用户画像、内容 CMS）、日志和埋点、物联网时序数据（Time Series 集合）、地理位置（2dsphere）、读写量大且需要水平扩展的场景。</li>
+<li><strong>不适合</strong>：强关联、多表 join 频繁、复杂事务的核心交易（虽然 4.0+ 支持事务，但性能和使用成本高于 MySQL）。</li>
+<li><strong>追问：和 MySQL 怎么选？</strong> 数据结构稳定、强一致事务多 → MySQL；结构灵活、嵌套文档、需要水平扩展、写多 → MongoDB。很多公司两者并用：交易在 MySQL，商品详情、评论、日志在 MongoDB。</li>
+</ul>
+<h3 id="q2">2. 基本概念和 MySQL 对应关系？</h3>
+<p><strong>主问：</strong> 基本概念和 MySQL 对应关系？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MySQL</th>
+<th>MongoDB</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>database</td>
+<td>database</td>
+</tr>
+<tr>
+<td>table</td>
+<td>collection</td>
+</tr>
+<tr>
+<td>row</td>
+<td>document（BSON，最大 16MB）</td>
+</tr>
+<tr>
+<td>column</td>
+<td>field</td>
+</tr>
+<tr>
+<td>主键</td>
+<td><code>_id</code>（默认 ObjectId）</td>
+</tr>
+<tr>
+<td>join</td>
+<td><code>$lookup</code>（尽量用嵌入代替）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：ObjectId 结构？</strong> 12 字节：4 字节时间戳（秒）+ 5 字节随机值（每进程唯一）+ 3 字节递增计数器。全局唯一、大致按时间递增，可以从 <code>_id</code> 取出创建时间。</li>
+</ul>
+<h3 id="q3">3. 存储引擎 WiredTiger？</h3>
+<p><strong>主问：</strong> 存储引擎 WiredTiger？</p>
+<ul>
+<li>3.2 起默认。<strong>文档级并发控制</strong>（乐观锁 + MVCC，写冲突时重试），之前的 MMAPv1 是集合级锁。</li>
+<li>数据和索引用 <strong>B+ 树</strong>（WiredTiger 的 B-Tree 实现）存储；支持压缩（数据默认 snappy，可选 zstd；索引前缀压缩）。</li>
+<li><strong>WiredTiger Cache</strong>：默认 <code>max(50% × (内存 - 1GB), 256MB)</code>，其余内存留给文件系统缓存。</li>
+<li><strong>持久化</strong>：<strong>Journal（WAL）</strong> 每 100ms（或 <code>j:true</code> 写入时）刷盘；<strong>Checkpoint</strong> 每 60 秒把内存中的数据快照写入数据文件。崩溃恢复 = 最近 checkpoint + 重放 journal。</li>
+<li><strong>追问：为什么 MongoDB 用 B 树而 MySQL 用 B+ 树？</strong>（老问题）早期说法是 MongoDB 用 B 树（非叶子也存数据，单点查询可能更快）。实际上 WiredTiger 的实现数据也存在叶子节点、更接近 B+ 树，只是叶子之间没有链表那样用于范围扫描（靠游标在树上遍历）。回答时说明这个演进，比背老结论更加分。</li>
+</ul>
+<h3 id="q4">4. 索引类型？（必问）</h3>
+<p><strong>主问：</strong> 索引类型？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>索引</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>单字段</td>
+<td><code>{ age: 1 }</code></td>
+</tr>
+<tr>
+<td><strong>复合索引</strong></td>
+<td><code>{ userId: 1, createdAt: -1 }</code>，最左前缀原则</td>
+</tr>
+<tr>
+<td>多键索引</td>
+<td>字段是数组时自动为每个元素建索引；复合索引中最多一个数组字段</td>
+</tr>
+<tr>
+<td>文本索引</td>
+<td><code>$text</code> 全文搜索（中文需要分词，能力弱于 ES）</td>
+</tr>
+<tr>
+<td>2dsphere</td>
+<td>地理位置</td>
+</tr>
+<tr>
+<td>哈希索引</td>
+<td>用于哈希分片</td>
+</tr>
+<tr>
+<td>TTL 索引</td>
+<td>文档到期自动删除（后台每 60 秒扫描一次）</td>
+</tr>
+<tr>
+<td>唯一 / 部分 / 稀疏索引</td>
+<td><code>unique</code>、<code>partialFilterExpression</code> 只为满足条件的文档建索引</td>
+</tr>
+<tr>
+<td>通配符索引</td>
+<td><code>{ &quot;attrs.$**&quot;: 1 }</code>，动态字段</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：复合索引字段顺序怎么排？</strong> <strong>ESR 规则</strong>：Equality（等值）→ Sort（排序）→ Range（范围）。例如查询 <code>status = &#39;PAID&#39; AND amount &gt; 100 ORDER BY createdAt</code>，索引应为 <code>{ status: 1, createdAt: -1, amount: 1 }</code>，这样排序走索引，避免内存排序（内存排序超过 100MB 会报错，除非 allowDiskUse）。</li>
+<li><strong>追问：怎么看是否走索引？</strong> <code>explain(&quot;executionStats&quot;)</code>：<code>winningPlan.stage</code> 是 <code>IXSCAN</code> 还是 <code>COLLSCAN</code>；<code>totalKeysExamined</code> / <code>totalDocsExamined</code> / <code>nReturned</code> 越接近越好；有 <code>SORT</code> stage 说明内存排序。覆盖查询：<code>PROJECTION_COVERED</code>，不需要 FETCH。</li>
+<li><strong>追问：在线建索引会锁表吗？</strong> 4.2 起建索引只在开始和结束时短暂持有排他锁，中间允许读写。大集合在副本集上建索引可以滚动建（逐个从节点单独建）。</li>
+</ul>
+<h3 id="q5">5. 数据建模：嵌入还是引用？（必问）</h3>
+<p><strong>主问：</strong> 数据建模：嵌入还是引用？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>嵌入（Embed）</th>
+<th>引用（Reference）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>做法</td>
+<td>子数据放在父文档里</td>
+<td>存对方 <code>_id</code>，查询时 <code>$lookup</code> 或二次查询</td>
+</tr>
+<tr>
+<td>优点</td>
+<td>一次读取、原子更新（单文档天然原子）</td>
+<td>文档小、子数据可独立更新、无重复</td>
+</tr>
+<tr>
+<td>缺点</td>
+<td>文档变大（16MB 上限）、数组无限增长</td>
+<td>多次查询</td>
+</tr>
+<tr>
+<td>适合</td>
+<td>一对一、一对少（订单的收货地址、商品规格）、总是一起读</td>
+<td>一对多（大量）、多对多、子数据独立访问</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：一篇文章有几十万评论，怎么建模？</strong> 不要嵌入数组（无限增长）。评论单独一个集合，按 <code>postId</code> 建索引；文章里嵌入最新 / 热门的几条评论做展示（<strong>子集模式</strong>），并冗余评论数（<strong>计算模式</strong>）。</li>
+<li><strong>常见建模模式</strong>：子集模式、扩展引用（冗余常用字段，比如订单里冗余用户名）、<strong>分桶模式</strong>（物联网每小时一个文档存多个点）、属性模式（商品不同属性用 <code>[{k, v}]</code> 数组 + 索引）、计算模式、版本模式。</li>
+<li><strong>追问：冗余字段如何保持一致？</strong> 低频变更字段才冗余；变更时异步批量更新（<code>updateMany</code>），或者接受短暂不一致。</li>
+</ul>
+<h3 id="q6">6. 事务？</h3>
+<p><strong>主问：</strong> 事务？</p>
+<ul>
+<li>单文档操作天然原子（所以嵌入式建模可以避免事务）。</li>
+<li>4.0 支持副本集多文档事务，4.2 支持分片集群分布式事务。基于快照隔离（Snapshot Isolation），默认 60 秒超时（<code>transactionLifetimeLimitSeconds</code>），写冲突时抛 <code>WriteConflict</code> 并由驱动重试（<code>TransientTransactionError</code>）。</li>
+<li><strong>追问：使用建议？</strong> 能用嵌入和单文档原子操作（<code>$inc</code>、<code>findOneAndUpdate</code>）就不用事务；事务尽量短、涉及文档少；分片事务开销更大（两阶段提交）。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、高可用与扩展</h2>
+<h3 id="q7">7. 副本集原理？（必问）</h3>
+<p><strong>主问：</strong> 副本集原理？（必问）</p>
+<ul>
+<li>一个 Primary + 多个 Secondary（+ 可选 Arbiter 仲裁节点，只投票不存数据）。所有写到 Primary，记录到 <strong>oplog</strong>（<code>local.oplog.rs</code>，固定大小的 capped collection，记录幂等的操作），Secondary 拉取 oplog 重放。</li>
+<li><strong>选举</strong>：基于 Raft 的协议。节点每 2 秒互发心跳，Primary 10 秒（<code>electionTimeoutMillis</code>）无响应 → Secondary 发起选举，获得多数票（且 oplog 最新、优先级高）的成为新 Primary。通常 12 秒内完成。</li>
+<li><strong>追问：为什么推荐奇数节点？</strong> 多数派选举，同 ZooKeeper。可以用 2 数据节点 + 1 Arbiter，但 Arbiter 不存数据，一个数据节点挂了后 <code>w:majority</code> 写入会失败，生产推荐 3 个数据节点。</li>
+<li><strong>追问：oplog 窗口不够会怎样？</strong> Secondary 落后太多，需要的 oplog 已经被覆盖，只能<strong>全量重新同步（initial sync）</strong>。调大 oplog（<code>replSetResizeOplog</code>），监控复制延迟（<code>rs.printSecondaryReplicationInfo()</code>）。</li>
+</ul>
+<h3 id="q8">8. 读写关注（Write Concern / Read Concern / Read Preference）？</h3>
+<p><strong>主问：</strong> 读写关注（Write Concern / Read Concern / Read Preference）？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>配置</th>
+<th>选项</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Write Concern</td>
+<td><code>w:1</code></td>
+<td>Primary 写入即确认（5.0 前默认）</td>
+</tr>
+<tr>
+<td></td>
+<td><strong><code>w:&quot;majority&quot;</code></strong></td>
+<td>多数节点写入才确认（5.0 起默认），主从切换不会回滚</td>
+</tr>
+<tr>
+<td></td>
+<td><code>j:true</code></td>
+<td>写入 journal 后才确认</td>
+</tr>
+<tr>
+<td>Read Concern</td>
+<td><code>local</code></td>
+<td>读本节点最新数据（可能被回滚）</td>
+</tr>
+<tr>
+<td></td>
+<td><code>majority</code></td>
+<td>只读已被多数节点确认的数据</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linearizable</code></td>
+<td>线性一致读，只能读 Primary，慢</td>
+</tr>
+<tr>
+<td></td>
+<td><code>snapshot</code></td>
+<td>事务中使用</td>
+</tr>
+<tr>
+<td>Read Preference</td>
+<td><code>primary</code>（默认）/ <code>primaryPreferred</code> / <code>secondary</code> / <code>secondaryPreferred</code> / <code>nearest</code></td>
+<td>读哪个节点</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：<code>w:1</code> 下主从切换可能丢数据吗？</strong> 会。旧 Primary 上还没复制到 Secondary 的写入，在它重新加入集群时会被 <strong>rollback</strong>（写到 rollback 目录），客户端以为成功了实际丢失。核心数据用 <code>w:majority</code>。</li>
+<li><strong>追问：读 Secondary 有什么问题？</strong> 复制延迟导致读到旧数据（写后立即读读不到）；需要&quot;读自己的写&quot;时用 <code>primary</code> 或因果一致性会话（causal consistency session）。</li>
+</ul>
+<h3 id="q9">9. 分片集群架构？（必问）</h3>
+<p><strong>主问：</strong> 分片集群架构？（必问）</p>
+<ul>
+<li><strong>mongos</strong>：路由，无状态，客户端连它；<strong>Config Server</strong>（副本集）：存元数据（分片键范围到分片的映射）；<strong>Shard</strong>（每个分片是一个副本集）：存数据。</li>
+<li>数据按<strong>分片键</strong>切成 <strong>chunk</strong>（默认 128MB，6.0 前 64MB），Balancer 在后台迁移 chunk 让分片之间均衡。</li>
+<li><strong>分片策略</strong>：<ul>
+<li><strong>范围分片</strong>：相邻的键在同一分片，范围查询高效；单调递增键（时间、ObjectId）会导致所有写入集中在最后一个分片（<strong>热点</strong>）。</li>
+<li><strong>哈希分片</strong>：写入均匀，范围查询要广播到所有分片。</li>
+<li><strong>Zone 分片</strong>：按标签把指定范围放到指定分片（按地区就近存储、冷热分离）。</li>
+</ul>
+</li>
+<li><strong>追问：分片键怎么选？</strong>（必问）<ol>
+<li><strong>基数高</strong>（取值多，否则 chunk 无法拆分形成 jumbo chunk）；</li>
+<li><strong>写入分散</strong>（避免单调递增）；</li>
+<li><strong>查询能带上分片键</strong>（定向查询只打一个分片，否则 scatter-gather 广播）。
+常用复合分片键：<code>{ userId: 1, createdAt: 1 }</code>（按用户分散写入，同一用户的数据在一起，按用户查询定向）。</li>
+</ol>
+</li>
+<li><strong>追问：分片键能改吗？</strong> 4.4 起可以给分片键加后缀字段（refineCollectionShardKey）；5.0 起支持 <code>reshardCollection</code> 在线重新分片（代价很大）。所以一开始就要选好。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、docker-compose 搭建</h2>
+<h3 id="s3-1">3.1 三节点副本集</h3>
+<pre><code class="language-yaml"># docker-compose.yml
+x-mongo: &amp;mongo
+  image: mongo:7.0
+  command: [&quot;--replSet&quot;, &quot;rs0&quot;, &quot;--bind_ip_all&quot;, &quot;--keyFile&quot;, &quot;/etc/mongo-keyfile&quot;]
+  environment:
+    MONGO_INITDB_ROOT_USERNAME: root
+    MONGO_INITDB_ROOT_PASSWORD: example
+  volumes:
+    - ./mongo-keyfile:/etc/mongo-keyfile:ro    # 副本集开启认证必须有 keyFile（节点间认证）
+  networks: [mongo]
+
+services:
+  mongo1:
+    &lt;&lt;: *mongo
+    hostname: mongo1
+    ports: [&quot;27017:27017&quot;]
+    volumes: [&quot;./mongo-keyfile:/etc/mongo-keyfile:ro&quot;, &quot;./data/m1:/data/db&quot;]
+  mongo2:
+    &lt;&lt;: *mongo
+    hostname: mongo2
+    ports: [&quot;27018:27017&quot;]
+    volumes: [&quot;./mongo-keyfile:/etc/mongo-keyfile:ro&quot;, &quot;./data/m2:/data/db&quot;]
+  mongo3:
+    &lt;&lt;: *mongo
+    hostname: mongo3
+    ports: [&quot;27019:27017&quot;]
+    volumes: [&quot;./mongo-keyfile:/etc/mongo-keyfile:ro&quot;, &quot;./data/m3:/data/db&quot;]
+
+networks:
+  mongo: {}
+</code></pre>
+<pre><code class="language-bash">openssl rand -base64 756 &gt; mongo-keyfile
+chmod 400 mongo-keyfile &amp;&amp; sudo chown 999:999 mongo-keyfile   # 容器内 mongodb 用户 uid 999
+docker compose up -d
+
+docker exec -it $(docker ps -qf name=mongo1) mongosh -u root -p example --eval &#39;
+rs.initiate({ _id: &quot;rs0&quot;, members: [
+  { _id: 0, host: &quot;mongo1:27017&quot;, priority: 2 },
+  { _id: 1, host: &quot;mongo2:27017&quot;, priority: 1 },
+  { _id: 2, host: &quot;mongo3:27017&quot;, priority: 1 } ] })&#39;
+
+docker exec -it $(docker ps -qf name=mongo1) mongosh -u root -p example --eval &#39;rs.status().members.map(m =&gt; m.name + &quot; &quot; + m.stateStr)&#39;
+</code></pre>
+<blockquote>
+<p>宿主机上的 Java 程序连接副本集时，驱动会使用 <code>rs.conf()</code> 里的主机名（mongo1/2/3），需要在 <code>/etc/hosts</code> 加 <code>127.0.0.1 mongo1 mongo2 mongo3</code> 并保证端口一致；或者连接串加 <code>directConnection=true</code> 只连单个节点（失去自动切换）。最省事的方式是把应用也放进同一个 compose 网络。</p>
+</blockquote>
+<ul>
+<li><strong>追问：演示故障转移？</strong> <code>docker stop mongo1</code>，约 10~12 秒后 <code>rs.status()</code> 看到新 Primary；驱动开启 <code>retryWrites=true</code>（默认）时，切换期间的写入会自动重试一次。</li>
+</ul>
+<h3 id="s3-2">3.2 最小分片集群（了解结构）</h3>
+<pre><code class="language-yaml"># 1 个 config 副本集 + 2 个 shard（各 1 节点副本集，仅演示）+ 1 个 mongos
+services:
+  cfg:
+    image: mongo:7.0
+    command: mongod --configsvr --replSet cfgrs --port 27017 --bind_ip_all
+  shard1:
+    image: mongo:7.0
+    command: mongod --shardsvr --replSet sh1 --port 27017 --bind_ip_all
+  shard2:
+    image: mongo:7.0
+    command: mongod --shardsvr --replSet sh2 --port 27017 --bind_ip_all
+  mongos:
+    image: mongo:7.0
+    command: mongos --configdb cfgrs/cfg:27017 --port 27017 --bind_ip_all
+    ports: [&quot;27020:27017&quot;]
+    depends_on: [cfg, shard1, shard2]
+</code></pre>
+<pre><code class="language-bash">docker compose exec cfg    mongosh --eval &#39;rs.initiate({_id:&quot;cfgrs&quot;,configsvr:true,members:[{_id:0,host:&quot;cfg:27017&quot;}]})&#39;
+docker compose exec shard1 mongosh --eval &#39;rs.initiate({_id:&quot;sh1&quot;,members:[{_id:0,host:&quot;shard1:27017&quot;}]})&#39;
+docker compose exec shard2 mongosh --eval &#39;rs.initiate({_id:&quot;sh2&quot;,members:[{_id:0,host:&quot;shard2:27017&quot;}]})&#39;
+docker compose exec mongos mongosh --eval &#39;
+sh.addShard(&quot;sh1/shard1:27017&quot;); sh.addShard(&quot;sh2/shard2:27017&quot;);
+sh.enableSharding(&quot;demo&quot;);
+sh.shardCollection(&quot;demo.orders&quot;, { userId: &quot;hashed&quot; });
+sh.status()&#39;
+</code></pre>
+<hr>
+<h2 id="sec-4">四、场景设计题</h2>
+<h3 id="场景1-商品中心">场景1：商品中心（SPU / SKU，不同品类属性完全不同）</h3>
+<ul>
+<li>手机有屏幕、内存，衣服有尺码、颜色：MySQL 要么 EAV 表（查询痛苦）要么大量空列。MongoDB 一个商品一个文档，规格用<strong>属性模式</strong>：</li>
+</ul>
+<pre><code class="language-json">{ &quot;_id&quot;: &quot;spu_1001&quot;, &quot;title&quot;: &quot;iPhone 16&quot;, &quot;categoryId&quot;: 12, &quot;brand&quot;: &quot;Apple&quot;,
+  &quot;attrs&quot;: [ { &quot;k&quot;: &quot;屏幕&quot;, &quot;v&quot;: &quot;6.1英寸&quot; }, { &quot;k&quot;: &quot;芯片&quot;, &quot;v&quot;: &quot;A18&quot; } ],
+  &quot;skus&quot;: [ { &quot;skuId&quot;: &quot;sku_1&quot;, &quot;spec&quot;: { &quot;颜色&quot;: &quot;黑&quot;, &quot;容量&quot;: &quot;256G&quot; }, &quot;price&quot;: 599900 } ],
+  &quot;updatedAt&quot;: ISODate() }
+</code></pre>
+<ul>
+<li>索引 <code>{ &quot;attrs.k&quot;: 1, &quot;attrs.v&quot;: 1 }</code> 支持任意属性筛选。</li>
+<li><strong>追问：库存放这里吗？</strong> 不放。库存频繁变化且需要强一致扣减，放 MySQL / Redis；搜索走 ES；MongoDB 存商品详情（读多、结构灵活）。</li>
+</ul>
+<h3 id="场景2-im-消息-评论-动态存储">场景2：IM 消息 / 评论 / 动态存储</h3>
+<ul>
+<li>消息集合 <code>{ convId, seq, from, content, ts }</code>，索引 <code>{ convId: 1, seq: -1 }</code>，按 <code>convId</code> 哈希分片（同一会话的消息在同一分片，查询定向）。</li>
+<li>分页用 <code>seq</code> 游标：<code>find({ convId, seq: { $lt: lastSeq } }).sort({ seq: -1 }).limit(20)</code>，不用 skip。</li>
+<li>冷数据：TTL 索引自动过期，或按月归档到 Online Archive / 对象存储。</li>
+<li><strong>追问：为什么不用 skip 分页？</strong> <code>skip(100000)</code> 要扫描并丢弃 10 万条，和 MySQL 深分页一样慢。</li>
+</ul>
+<h3 id="场景3-物联网设备上报">场景3：物联网设备上报（每秒几十万点）</h3>
+<ul>
+<li>5.0+ <strong>Time Series 集合</strong>：自动按时间和 metaField 分桶列式存储，压缩率高、聚合快。</li>
+</ul>
+<pre><code class="language-js">db.createCollection(&quot;metrics&quot;, { timeseries: { timeField: &quot;ts&quot;, metaField: &quot;device&quot;, granularity: &quot;seconds&quot; },
+                                 expireAfterSeconds: 60 * 60 * 24 * 90 })
+</code></pre>
+<ul>
+<li>低版本手动<strong>分桶模式</strong>：一个设备一小时一个文档，<code>$push</code> 测点，<code>$inc</code> 计数，减少文档数和索引大小。</li>
+<li><strong>追问：和 ClickHouse / InfluxDB 比？</strong> 大规模分析聚合 ClickHouse 更快；MongoDB 的优势是同一个库里既有设备档案（灵活文档）又有时序数据，运维简单。</li>
+</ul>
+<h3 id="场景4-用户画像-标签系统">场景4：用户画像 / 标签系统</h3>
+<ul>
+<li>一个用户一个文档，标签用数组 <code>tags: [&quot;vip&quot;, &quot;female&quot;, &quot;sh&quot;]</code>（多键索引），动态属性用通配符索引。</li>
+<li>圈人查询：<code>find({ tags: { $all: [&quot;vip&quot;, &quot;sh&quot;] }, &quot;profile.age&quot;: { $gte: 18 } })</code>。</li>
+<li>大规模圈人和统计更适合 ClickHouse / ES / Bitmap，MongoDB 适合按用户 ID 读取画像（在线服务）。</li>
+</ul>
+<h3 id="场景5-附近的人-门店">场景5：附近的人 / 门店</h3>
+<pre><code class="language-js">db.shops.createIndex({ location: &quot;2dsphere&quot; })
+db.shops.find({ location: { $near: { $geometry: { type: &quot;Point&quot;, coordinates: [121.47, 31.23] }, $maxDistance: 3000 } },
+                category: &quot;coffee&quot; }).limit(20)
+</code></pre>
+<ul>
+<li>和 Redis GEO 比：可以同时做属性过滤和多边形查询（配送范围 <code>$geoIntersects</code>）。</li>
+</ul>
+<h3 id="场景6-慢查询排查">场景6：慢查询排查</h3>
+<ol>
+<li>开启 profiler：<code>db.setProfilingLevel(1, { slowms: 100 })</code>，查 <code>db.system.profile</code>；或看日志里的慢查询。</li>
+<li><code>explain(&quot;executionStats&quot;)</code>：COLLSCAN、keysExamined 远大于 nReturned、内存 SORT。</li>
+<li>按 ESR 规则建复合索引；投影只返回需要的字段；避免 <code>$where</code>、前缀不固定的正则、大 <code>$in</code>、skip 深分页。</li>
+<li><code>db.currentOp()</code> 查正在执行的长操作，<code>db.killOp(opid)</code>。</li>
+<li>检查 WiredTiger Cache 使用率（<code>db.serverStatus().wiredTiger.cache</code>），脏页比例高会导致写入抖动。</li>
+</ol>
+<h3 id="场景7-mysql-数据同步到-mongodb-mongodb-变更通知下游">场景7：MySQL 数据同步到 MongoDB / MongoDB 变更通知下游</h3>
+<ul>
+<li><strong>Change Streams</strong>（3.6+，基于 oplog）：订阅集合变更，支持断点续传（resumeToken），用于同步到 ES、刷新缓存、触发业务事件。</li>
+<li><strong>追问：和 binlog + Canal 对比？</strong> 思路相同；Change Streams 是官方 API，要求副本集或分片集群，resumeToken 存起来，重启后从上次位置继续（只要 oplog 还在窗口内）。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、Java 实现（Spring Boot 3 + Spring Data MongoDB）</h2>
+<h3 id="s5-1">5.1 依赖与配置</h3>
+<pre><code class="language-xml">&lt;dependency&gt;
+  &lt;groupId&gt;org.springframework.boot&lt;/groupId&gt;
+  &lt;artifactId&gt;spring-boot-starter-data-mongodb&lt;/artifactId&gt;
+&lt;/dependency&gt;
+</code></pre>
+<pre><code class="language-yaml">spring:
+  data:
+    mongodb:
+      uri: mongodb://root:example@mongo1:27017,mongo2:27017,mongo3:27017/demo?replicaSet=rs0&amp;authSource=admin&amp;w=majority&amp;readPreference=primaryPreferred&amp;retryWrites=true&amp;maxPoolSize=100&amp;connectTimeoutMS=3000
+      auto-index-creation: false      # 生产不要自动建索引（大集合建索引影响性能），由脚本 / 迁移工具管理
+</code></pre>
+<h3 id="s5-2">5.2 文档实体 + 复合索引（ESR）</h3>
+<pre><code class="language-java">@Document(&quot;orders&quot;)
+@CompoundIndexes({
+    // ESR：等值 userId/status → 排序 createdAt → 范围 amount
+    @CompoundIndex(name = &quot;idx_user_status_created&quot;, def = &quot;{ &#39;userId&#39;: 1, &#39;status&#39;: 1, &#39;createdAt&#39;: -1 }&quot;)
+})
+public class OrderDoc {
+    @Id private String id;
+    @Indexed(unique = true) private String orderNo;
+    private Long userId;
+    private String status;
+    private Long amount;
+    private List&lt;Item&gt; items;                 // 嵌入：订单明细总是和订单一起读
+    private Address address;                  // 嵌入：一对一
+    @Version private Long version;            // 乐观锁
+    @CreatedDate private Instant createdAt;
+    @LastModifiedDate private Instant updatedAt;
+
+    public record Item(String skuId, String title, int count, long price) {}
+    public record Address(String name, String phone, String detail) {}
+    // getter / setter 省略
+}
+
+@Configuration
+@EnableMongoAuditing
+public class MongoConfig {
+    /** 去掉 _class 字段，减少存储 */
+    @Bean
+    public MappingMongoConverter mappingMongoConverter(MongoDatabaseFactory f, MongoMappingContext ctx, MongoCustomConversions conv) {
+        var c = new MappingMongoConverter(new DefaultDbRefResolver(f), ctx);
+        c.setCustomConversions(conv);
+        c.setTypeMapper(new DefaultMongoTypeMapper(null));
+        return c;
+    }
+}
+</code></pre>
+<h3 id="s5-3">5.3 查询：游标分页、投影、原子更新</h3>
+<pre><code class="language-java">@Service
+@RequiredArgsConstructor
+public class OrderDocService {
+    private final MongoTemplate mongo;
+
+    /** 游标分页：按 createdAt 倒序，lastCreatedAt + lastId 作为游标（时间相同时用 _id 兜底） */
+    public List&lt;OrderDoc&gt; page(long userId, String status, Instant lastCreatedAt, String lastId, int size) {
+        Criteria c = Criteria.where(&quot;userId&quot;).is(userId).and(&quot;status&quot;).is(status);
+        if (lastCreatedAt != null) {
+            c = c.orOperator(
+                    Criteria.where(&quot;createdAt&quot;).lt(lastCreatedAt),
+                    Criteria.where(&quot;createdAt&quot;).is(lastCreatedAt).and(&quot;_id&quot;).lt(new ObjectId(lastId)));
+        }
+        Query q = Query.query(c)
+                .with(Sort.by(Sort.Order.desc(&quot;createdAt&quot;), Sort.Order.desc(&quot;_id&quot;)))
+                .limit(Math.min(size, 100));
+        q.fields().include(&quot;orderNo&quot;, &quot;status&quot;, &quot;amount&quot;, &quot;createdAt&quot;);   // 投影：列表页不返回明细
+        return mongo.find(q, OrderDoc.class);
+    }
+
+    /** 原子更新：状态机条件更新，单文档天然原子，不需要事务 */
+    public boolean pay(String orderNo) {
+        UpdateResult r = mongo.updateFirst(
+                Query.query(Criteria.where(&quot;orderNo&quot;).is(orderNo).and(&quot;status&quot;).is(&quot;UNPAID&quot;)),
+                new Update().set(&quot;status&quot;, &quot;PAID&quot;).currentDate(&quot;updatedAt&quot;).inc(&quot;version&quot;, 1),
+                OrderDoc.class);
+        return r.getModifiedCount() == 1;     // 0 表示状态已变化（已支付或已取消）
+    }
+
+    /** 计数器：findAndModify + upsert，原子自增，用于生成序号 */
+    public long nextSeq(String name) {
+        Document d = mongo.findAndModify(
+                Query.query(Criteria.where(&quot;_id&quot;).is(name)),
+                new Update().inc(&quot;seq&quot;, 1),
+                FindAndModifyOptions.options().returnNew(true).upsert(true),
+                Document.class, &quot;counters&quot;);
+        return ((Number) d.get(&quot;seq&quot;)).longValue();
+    }
+
+    /** 批量写：bulkWrite 一次网络往返，unordered 某条失败不影响其他 */
+    public int bulkUpsert(List&lt;OrderDoc&gt; docs) {
+        BulkOperations ops = mongo.bulkOps(BulkOperations.BulkMode.UNORDERED, OrderDoc.class);
+        for (OrderDoc d : docs) {
+            ops.upsert(Query.query(Criteria.where(&quot;orderNo&quot;).is(d.getOrderNo())),
+                    new Update().set(&quot;status&quot;, d.getStatus()).set(&quot;amount&quot;, d.getAmount()).setOnInsert(&quot;userId&quot;, d.getUserId()));
+        }
+        BulkWriteResult r = ops.execute();
+        return r.getModifiedCount() + r.getUpserts().size();
+    }
+}
+</code></pre>
+<h3 id="s5-4">5.4 聚合管道：按天统计 GMV Top 用户</h3>
+<pre><code class="language-java">public List&lt;Document&gt; dailyGmv(Instant from, Instant to) {
+    Aggregation agg = Aggregation.newAggregation(
+            Aggregation.match(Criteria.where(&quot;status&quot;).is(&quot;PAID&quot;).and(&quot;createdAt&quot;).gte(from).lt(to)),   // 先过滤，走索引
+            Aggregation.project(&quot;amount&quot;, &quot;userId&quot;)
+                    .and(DateOperators.DateToString.dateOf(&quot;createdAt&quot;).toString(&quot;%Y-%m-%d&quot;)
+                            .withTimezone(DateOperators.Timezone.valueOf(&quot;Asia/Shanghai&quot;))).as(&quot;day&quot;),
+            Aggregation.group(&quot;day&quot;).sum(&quot;amount&quot;).as(&quot;gmv&quot;).count().as(&quot;orders&quot;).addToSet(&quot;userId&quot;).as(&quot;users&quot;),
+            Aggregation.project(&quot;gmv&quot;, &quot;orders&quot;).and(&quot;users&quot;).size().as(&quot;buyers&quot;).and(&quot;_id&quot;).as(&quot;day&quot;),
+            Aggregation.sort(Sort.Direction.ASC, &quot;day&quot;)
+    ).withOptions(AggregationOptions.builder().allowDiskUse(true).build());   // 超过 100MB 内存限制时落盘
+    return mongo.aggregate(agg, &quot;orders&quot;, Document.class).getMappedResults();
+}
+</code></pre>
+<blockquote>
+<p>聚合优化：<code>$match</code> 和 <code>$sort</code> 放最前面才能用索引；<code>$project</code> 尽早裁剪字段；<code>$lookup</code> 的关联字段要有索引。</p>
+</blockquote>
+<h3 id="s5-5">5.5 多文档事务</h3>
+<pre><code class="language-java">@Configuration
+public class MongoTxConfig {
+    @Bean
+    MongoTransactionManager transactionManager(MongoDatabaseFactory f) { return new MongoTransactionManager(f); }
+}
+
+@Service
+@RequiredArgsConstructor
+public class TransferService {
+    private final MongoTemplate mongo;
+
+    /** 副本集才支持事务；驱动遇到 TransientTransactionError 时 Spring 不会自动重试，需要自己包一层 */
+    @Retryable(retryFor = UncategorizedMongoDbException.class, maxAttempts = 3)
+    @Transactional
+    public void transfer(String from, String to, long amount) {
+        UpdateResult r = mongo.updateFirst(
+                Query.query(Criteria.where(&quot;_id&quot;).is(from).and(&quot;balance&quot;).gte(amount)),
+                new Update().inc(&quot;balance&quot;, -amount), &quot;accounts&quot;);
+        if (r.getModifiedCount() == 0) throw new IllegalStateException(&quot;余额不足&quot;);
+        mongo.updateFirst(Query.query(Criteria.where(&quot;_id&quot;).is(to)), new Update().inc(&quot;balance&quot;, amount), &quot;accounts&quot;);
+    }
+}
+</code></pre>
+<h3 id="s5-6">5.6 Change Streams：订阅变更同步到 ES（断点续传）</h3>
+<pre><code class="language-java">@Component
+@RequiredArgsConstructor
+@Slf4j
+public class OrderChangeListener implements ApplicationRunner {
+    private final MongoTemplate mongo;
+    private final StringRedisTemplate redis;          // 保存 resumeToken
+    private static final String TOKEN_KEY = &quot;mongo:resume:orders&quot;;
+
+    @Override
+    public void run(ApplicationArguments args) {
+        Executors.newSingleThreadExecutor(r -&gt; new Thread(r, &quot;order-change-stream&quot;)).submit(this::listen);
+    }
+
+    private void listen() {
+        MongoCollection&lt;Document&gt; coll = mongo.getCollection(&quot;orders&quot;);
+        String saved = redis.opsForValue().get(TOKEN_KEY);
+        ChangeStreamIterable&lt;Document&gt; stream = coll.watch(List.of(
+                        Aggregates.match(Filters.in(&quot;operationType&quot;, List.of(&quot;insert&quot;, &quot;update&quot;, &quot;replace&quot;, &quot;delete&quot;)))))
+                .fullDocument(FullDocument.UPDATE_LOOKUP);    // update 时带上完整的最新文档
+        if (saved != null) stream = stream.resumeAfter(BsonDocument.parse(saved));
+
+        try (MongoChangeStreamCursor&lt;ChangeStreamDocument&lt;Document&gt;&gt; cursor = stream.cursor()) {
+            while (cursor.hasNext()) {
+                ChangeStreamDocument&lt;Document&gt; e = cursor.next();
+                try {
+                    syncToEs(e);                                // 写 ES（幂等：以 orderNo 为 id，带版本号）
+                    redis.opsForValue().set(TOKEN_KEY, e.getResumeToken().toJson());   // 处理成功才保存位点
+                } catch (Exception ex) {
+                    log.error(&quot;sync fail, will resume from last token&quot;, ex);
+                    throw ex;                                   // 退出后由外层重启，从上次 token 继续
+                }
+            }
+        }
+    }
+
+    private void syncToEs(ChangeStreamDocument&lt;Document&gt; e) {
+        log.info(&quot;{} {}&quot;, e.getOperationType(), e.getDocumentKey());
+    }
+}
+</code></pre>
+<h3 id="s5-7">5.7 亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>代码点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ESR 复合索引</td>
+<td>排序走索引、避免内存排序</td>
+</tr>
+<tr>
+<td>嵌入明细和地址</td>
+<td>建模取舍、单文档原子</td>
+</tr>
+<tr>
+<td>游标分页 + <code>_id</code> 兜底</td>
+<td>skip 深分页问题</td>
+</tr>
+<tr>
+<td>条件 <code>updateFirst</code></td>
+<td>不用事务的状态机</td>
+</tr>
+<tr>
+<td><code>findAndModify</code> 计数器</td>
+<td>原子自增</td>
+</tr>
+<tr>
+<td>bulkWrite unordered</td>
+<td>批量写入性能</td>
+</tr>
+<tr>
+<td><code>w=majority</code> + <code>retryWrites</code></td>
+<td>主从切换不丢、自动重试</td>
+</tr>
+<tr>
+<td>Change Streams + resumeToken</td>
+<td>基于 oplog 的 CDC 和断点续传</td>
+</tr>
+<tr>
+<td>关闭 <code>auto-index-creation</code></td>
+<td>生产索引管理</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-6">六、答题模板</h2>
+<ol>
+<li><strong>定位</strong>：文档模型适合什么、和 MySQL 的取舍。</li>
+<li><strong>建模</strong>：嵌入 vs 引用、常见模式、16MB 和无限数组。</li>
+<li><strong>索引</strong>：复合索引 ESR、explain、TTL / 多键 / 2dsphere。</li>
+<li><strong>高可用</strong>：副本集 oplog、选举、读写关注和回滚。</li>
+<li><strong>扩展</strong>：分片架构、分片键三原则、热点问题。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

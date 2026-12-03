@@ -25,8 +25,16 @@ const CATEGORY_TRACK: Record<string, Track> = {
   llm: 'ai',
 };
 
-export function trackOf(category: string | undefined): Track | undefined {
-  return category ? CATEGORY_TRACK[category.trim()] : undefined;
+/** interview-prep 下按文件名归入方向 */
+const PREP_ARCHITECT = new Set(['system-design', 'design-patterns', 'algorithm', 'project-experience']);
+
+export function trackOf(category: string | undefined, slug?: string): Track | undefined {
+  if (!category) return undefined;
+  if (category.trim() === 'interview-prep') {
+    const name = slug?.split('/').pop() ?? '';
+    return PREP_ARCHITECT.has(name) ? 'architect' : 'backend';
+  }
+  return CATEGORY_TRACK[category.trim()];
 }
 
 /**

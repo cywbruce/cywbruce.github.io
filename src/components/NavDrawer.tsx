@@ -16,6 +16,12 @@ function categoryLabel(id: string, t: (key: MessageKey) => string): string {
   if (id === 'interview-lab') {
     return t('category.interview-lab');
   }
+  if (id === 'interview-prep') {
+    return t('category.interview-prep');
+  }
+  if (id === 'huawei-od') {
+    return t('category.huawei-od');
+  }
   return id;
 }
 

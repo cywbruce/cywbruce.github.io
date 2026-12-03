@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/backend" data-discover="true">backend</a></p><h1>后端面试官地图：总览、组卷与定级</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>面向<strong>面试官</strong>。后端题面很广，先定级别和岗位侧重（业务后端 / 中间件 / 基础架构），再从下面的模块里挑 3～4 块，不要一轮全问。</p>
+<h2 id="级别画像">级别画像</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>能独立交付</th>
+<th>定级信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>CRUD、简单接口、按规范写 SQL 和缓存</td>
+<td>概念正确，会用常见 API</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>模块设计、慢 SQL 和缓存问题排查、合理用 MQ 和线程池</td>
+<td>讲得清机制，有真实的坑和解法</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>容量与稳定性、分布式一致性、跨团队技术决策</td>
+<td>讲取舍、能量化指标、有治理手段</td>
+</tr>
+</tbody></table></div>
+<h2 id="60-分钟组卷">60 分钟组卷</h2>
+<ol>
+<li><strong>开场 5 分钟</strong>：项目、职责、最难的一次技术问题</li>
+<li><strong>基础 15 分钟</strong>：Java 或语言基础加一项存储（MySQL / Redis）</li>
+<li><strong>分布式 20 分钟</strong>：MQ、分布式事务、限流熔断，三选二</li>
+<li><strong>排障 / 场景 15 分钟</strong>：CPU 飙高、接口超时、消息积压，选一个</li>
+<li><strong>收尾 5 分钟</strong>：反问，按下面的记录表打勾</li>
+</ol>
+<h2 id="模块-级别追问链">模块 × 级别追问链</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模块</th>
+<th>初级主问</th>
+<th>中级追问</th>
+<th>高级追问</th>
+<th>题库</th>
+<th>手册</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Java 基础与集合</td>
+<td>HashMap 结构</td>
+<td>扩容、树化、并发问题</td>
+<td>容量规划与内存占用</td>
+<td><a href="/posts/java/java-interview/">Java 题</a></td>
+<td>—</td>
+</tr>
+<tr>
+<td>并发</td>
+<td>线程池怎么用</td>
+<td>七个参数与拒绝策略、AQS</td>
+<td>线程池打满的事故复盘</td>
+<td><a href="/posts/java/java-interview/">Java 题</a></td>
+<td><a href="/posts/java/concurrency-handbook/">并发手册</a></td>
+</tr>
+<tr>
+<td>JVM</td>
+<td>堆与栈</td>
+<td>GC 日志、OOM 类型</td>
+<td>G1/ZGC 选型、容器内调优</td>
+<td><a href="/posts/java/java-interview/">Java 题</a></td>
+<td><a href="/posts/java/jvm-handbook/">JVM 手册</a></td>
+</tr>
+<tr>
+<td>Spring</td>
+<td>IoC / DI</td>
+<td>循环依赖、事务失效</td>
+<td>自动配置与扩展点</td>
+<td><a href="/posts/spring/spring-interview/">Spring 题</a></td>
+<td><a href="/posts/spring/spring-handbook/">Spring 手册</a></td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>索引是什么</td>
+<td>最左前缀、MVCC、死锁</td>
+<td>深分页、分库分表</td>
+<td><a href="/posts/mysql/mysql-interview/">MySQL 题</a></td>
+<td><a href="/posts/mysql/mysql-handbook/">数据库手册</a></td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>五种类型</td>
+<td>穿透 / 击穿 / 雪崩、分布式锁</td>
+<td>一致性、热 Key、集群</td>
+<td><a href="/posts/redis/redis-interview/">Redis 题</a></td>
+<td><a href="/posts/redis/redis-handbook/">缓存手册</a></td>
+</tr>
+<tr>
+<td>MQ</td>
+<td>为什么用 MQ</td>
+<td>丢消息、重复、顺序、积压</td>
+<td>事务消息、选型对比</td>
+<td><a href="/posts/mq/mq-interview-map/">MQ 地图</a></td>
+<td><a href="/posts/mq/mq-handbook/">MQ 手册</a></td>
+</tr>
+<tr>
+<td>分布式</td>
+<td>分布式 ID</td>
+<td>CAP、分布式事务、限流</td>
+<td>一致性协议、多活</td>
+<td><a href="/posts/backend/backend-tiered-interview/">后端分级题</a></td>
+<td><a href="/posts/backend/distributed-systems-handbook/">分布式手册</a></td>
+</tr>
+<tr>
+<td>排障</td>
+<td>日志怎么看</td>
+<td>CPU 100%、接口慢</td>
+<td>可观测体系建设</td>
+<td><a href="/posts/backend/backend-tiered-interview/">后端分级题</a></td>
+<td><a href="/posts/java/jvm-handbook/">JVM 手册</a></td>
+</tr>
+</tbody></table></div>
+<p>| 系统设计 | 延迟关单 | 限流器、点赞计数 | 抢红包、分布式缓存 | <a href="/posts/architect/system-design-interview/">系统设计题库</a> | <a href="/posts/architect/design-architecture-handbook/">设计与架构手册</a> |</p>
+<h2 id="子地图">子地图</h2>
+<ul>
+<li><a href="/posts/java/java-interview-map/">Java 面试官地图</a> · <a href="/posts/java/jvm-knowledge-map/">JVM 知识点地图</a></li>
+<li><a href="/posts/spring/spring-interview-map/">Spring 地图</a> · <a href="/posts/mysql/mysql-interview-map/">MySQL 地图</a> · <a href="/posts/redis/redis-interview-map/">Redis 地图</a> · <a href="/posts/mq/mq-interview-map/">MQ 地图</a></li>
+</ul>
+<h2 id="真实面经与模拟">真实面经与模拟</h2>
+<ul>
+<li><a href="/posts/backend/ccb-java-backend-interview/">建设银行 Java 后端面经</a></li>
+<li><a href="/posts/backend/bigtech-java-backend-mock-interview/">大厂 Java 后端模拟面经</a></li>
+</ul>
+<h2 id="记录表">记录表</h2>
+<ul>
+<li><input disabled="" type="checkbox"> 基础概念正确（初级线）</li>
+<li><input disabled="" type="checkbox"> 至少一个模块能讲清机制，有排障案例（中级线）</li>
+<li><input disabled="" type="checkbox"> 能讲分布式取舍，并给出量化指标（高级线）</li>
+<li><input disabled="" type="checkbox"> 回答有结构：现象 → 证据 → 方案 → 验证</li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

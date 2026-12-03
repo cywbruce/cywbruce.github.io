@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>Java 集合框架面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>Java 集合框架（Collection / Map 体系、HashMap 底层、并发容器）</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>集合框架的每一道题，最终都会落到&quot;数据结构选型 + 时间/空间权衡 + 并发安全&quot;这条主线</strong>。只会调 add/put 却讲不清 HashMap 为什么是&quot;数组+链表+红黑树&quot;的人，基本停留在 API 记忆层。
+配套：本题库与 AQS / ThreadLocal / ThreadPoolExecutor 三套共同构成&quot;Java 基础与并发面试定级体系&quot;。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题</a></li>
+<li><a href="#part-2">Part 2：底层原理题（HashMap 核心结构）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（并发与 ConcurrentHashMap）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势：JDK 21+ 集合演进</a></li>
+<li><a href="#part-6">Part 6：能否用集合框架定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对 Java 集合框架的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>Java 集合框架整体上分 <strong>Collection 和 Map 两大体系</strong>：Collection 下又有 List（有序可重复）、Set（无序不可重复）、Queue（队列）三支；Map 是独立的键值对体系，不继承 Collection。</p>
+<p>每一种集合本质都是<strong>一种数据结构 + 一种时间/空间权衡</strong>：ArrayList 是动态数组、LinkedList 是双向链表、HashMap 是哈希表、TreeMap 是红黑树。</p>
+<p>面试最核心的 HashMap，JDK8 底层是 <strong>数组 + 链表 + 红黑树</strong>：用 <code>(n-1) &amp; hash</code> 定位桶，容量保持 <strong>2 的幂</strong> 以便均匀分布和高效扩容；负载因子默认 <strong>0.75</strong>；链表长度到 8 且数组容量≥64 才树化，降到 6 再退回链表。</p>
+<p>线程安全方面，普通集合是 <strong>fail-fast</strong> 的，并发修改会抛 ConcurrentModificationException；要保证并发安全用 <strong>ConcurrentHashMap</strong>（JDK8 用 CAS + synchronized 锁单个桶）或 CopyOnWriteArrayList，而不是 Hashtable / synchronizedMap。</p>
+<p>设计上处处是权衡：为什么负载因子是 0.75、为什么 8 转树/6 退树、为什么容量是 2 的幂，本质都是<strong>在空间占用和查询效率之间取折中</strong>。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 两大体系 / 数据结构选型 / HashMap 数组+链表+红黑树 / 负载因子与 2 的幂 / fail-fast 与并发容器 这几个点，对应入门到高级。能讲清 HashMap 为什么这样设计的，直接往 Part 2 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题</h2>
+<h3 id="q1-java-集合框架的整体体系是怎样的-collection-和-map-有什么区别">Q1. Java 集合框架的整体体系是怎样的？Collection 和 Map 有什么区别？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>Java 集合框架位于 <code>java.util</code> 包，顶层分 <strong>Collection</strong> 和 <strong>Map</strong> 两大根接口。</li>
+<li><strong>Collection</strong> 存储&quot;单一元素&quot;，下分三支：<strong>List</strong>（有序可重复：ArrayList、LinkedList、Vector）、<strong>Set</strong>（无序不可重复：HashSet、LinkedHashSet、TreeSet）、<strong>Queue / Deque</strong>（队列/双端队列：ArrayDeque、PriorityQueue、LinkedList）。</li>
+<li><strong>Map</strong> 存储&quot;键值对（key-value）&quot;，key 唯一、value 可重复，典型 HashMap、LinkedHashMap、TreeMap、ConcurrentHashMap。</li>
+<li>关键区别：<strong>Map 不继承 Collection</strong>，它是另一套独立的顶层接口；Collection 一次 add 加一个元素，Map 的 put 加一对映射。</li>
+</ul>
+<p><strong>追问 1：说几个容易混淆的&quot;集合认知误区&quot;。</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <strong>数组不是集合</strong>：长度固定、可存基本类型和对象；集合只能存对象（基本类型要装箱）且长度可变。② <strong>Map 不实现 Collection</strong>：不能直接用 Iterator 遍历 Map，要转 <code>entrySet()</code> / <code>keySet()</code> / <code>values()</code>。③ <strong>Properties 继承 Hashtable</strong>，是遗留的 Map，常用于配置文件。④ <strong>Vector / Stack / Hashtable</strong> 是 JDK1.0 遗留的同步容器，已不推荐使用。</p>
+</blockquote>
+<p><strong>追问 2：List、Set、Queue 各自适合什么场景？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> List 适合&quot;有顺序、允许重复、按下标访问&quot;的场景（如列表展示）；Set 适合&quot;去重、判存在&quot;的场景（如标签、白名单）；Queue 适合&quot;先进先出/优先级&quot;的场景（如任务队列、BFS）。选型本质是看<strong>是否需要顺序、是否允许重复、访问方式</strong>。</p>
+</blockquote>
+<hr>
+<h3 id="q2-arraylist-和-linkedlist-有什么区别-实际开发怎么选">Q2. ArrayList 和 LinkedList 有什么区别？实际开发怎么选？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>ArrayList</strong>：底层是<strong>动态数组</strong>；随机访问 O(1)（下标定位），尾部增删 O(1)（均摊），中间插入/删除 O(n)（要移动元素）；默认容量 10，扩容 1.5 倍（<code>oldCapacity + (oldCapacity &gt;&gt; 1)</code>）。</li>
+<li><strong>LinkedList</strong>：底层是<strong>双向链表</strong>；随机访问 O(n)（要遍历），头尾增删 O(1)，中间增删理论 O(1) 但需先遍历定位（实际仍是 O(n)）；节点有 prev / next 指针，内存开销大、缓存局部性差。</li>
+<li>实际开发<strong>绝大多数选 ArrayList</strong>：遍历/随机访问远多于中间增删，且连续内存对 CPU 缓存友好。LinkedList 只在明确的&quot;双端队列&quot;场景有价值，但通常 ArrayDeque 更优。</li>
+</ul>
+<p><strong>追问 1：LinkedList 中间插入真的是 O(1) 吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。理论上&quot;已知节点位置&quot;时插入是 O(1)，但 <code>add(index, e)</code> 需要先从头/尾遍历到 index 位置（O(n)），所以整体仍是 O(n)。只有拿到 ListIterator 定位后的插入才是真正的 O(1)。这是很多人答错的陷阱。</p>
+</blockquote>
+<p><strong>追问 2：ArrayList 扩容为什么是 1.5 倍而不是翻倍？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 1.5 倍是<strong>空间和时间折中</strong>：翻倍扩容次数少但更浪费内存；1.5 倍更省空间，代价是扩容稍频繁。源码用 <code>oldCapacity + (oldCapacity &gt;&gt; 1)</code> 位运算实现，高效。相比之下 HashMap 是翻倍，因为要维持 2 的幂。</p>
+</blockquote>
+<p><strong>追问 3：为什么有了 ArrayList 还保留 LinkedList？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> LinkedList 同时实现 <strong>List 和 Deque 双接口</strong>，可作双端队列用；且头尾增删稳定 O(1)、无需扩容。但现代 JDK 中队列场景更推荐 ArrayDeque（数组实现、无节点开销、缓存友好），LinkedList 的使用场景已被大幅压缩。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（HashMap 核心结构）</h2>
+<blockquote>
+<p>这是&quot;会用 Map&quot;和&quot;懂哈希表设计&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-hashmap-的底层数据结构是什么-put-的大致流程是怎样的">Q3. HashMap 的底层数据结构是什么？put 的大致流程是怎样的？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>JDK8 的 HashMap 底层是 <strong>数组（Node[] table）+ 链表 + 红黑树</strong>：<ul>
+<li>数组每个位置叫一个&quot;桶（bucket）&quot;。</li>
+<li>哈希冲突的元素以链表串联；链表过长（≥8 且容量≥64）转成红黑树。</li>
+</ul>
+</li>
+<li>关键字段：<code>table</code>（数组）、<code>size</code>（元素个数）、<code>threshold</code>（扩容阈值 = capacity × loadFactor）、<code>loadFactor</code>（默认 0.75）、<code>DEFAULT_INITIAL_CAPACITY</code>（默认 16）。</li>
+<li><strong>put 流程</strong>：<ol>
+<li>计算 key 的 hash：<code>(h = key.hashCode()) ^ (h &gt;&gt;&gt; 16)</code>，高 16 位与低 16 位异或，让高位也参与寻址，减少冲突。</li>
+<li>若 table 为空，先 resize 初始化（懒加载）。</li>
+<li>用 <code>(n - 1) &amp; hash</code> 定位桶（n 为数组长度）。</li>
+<li>桶为空则直接新建 Node 放入。</li>
+<li>桶非空：先比较首节点 hash 和 key（相同则覆盖 value）；否则遍历链表/红黑树，找到相同 key 则覆盖，没有则<strong>尾插</strong>新节点，插入后若链表长度≥8 则尝试树化。</li>
+<li><code>size++</code>，若 <code>size &gt; threshold</code> 则 resize 扩容。</li>
+</ol>
+</li>
+</ul>
+<p><strong>追问 1：为什么 hash 算法要 <code>h ^ (h &gt;&gt;&gt; 16)</code>？直接用 hashCode 不行吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 因为数组长度 n 通常较小（如 16），<code>(n-1) &amp; hash</code> 只用到 hash 的<strong>低位</strong>。若只依赖低位，高位相同、低位分布集中的 key（如某些自定义 hashCode）会全挤到同一桶，冲突严重。把高 16 位异或到低 16 位，让<strong>高位信息也参与低位寻址</strong>，显著降低冲突。这是&quot;扰动函数&quot;：JDK8 只做一次异或（JDK7 做了 4 次），JDK8 认为一次足够且更高效。</p>
+</blockquote>
+<p><strong>追问 2：为什么用 <code>(n-1) &amp; hash</code> 而不是 <code>hash % n</code>？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 当 n 是 2 的幂时，<code>(n-1) &amp; hash</code> 在数学上等价于 <code>hash % n</code>，但<strong>位运算比取模快得多</strong>。这也是 HashMap 强制容量必须是 2 的幂的原因——构造函数传入非 2 的幂容量会被向上取整到最近的 2 的幂（如传 10 变 16）。</p>
+</blockquote>
+<hr>
+<h3 id="q4-hashmap-为什么要扩容-负载因子为什么是-0-75-扩容时元素如何迁移">Q4. HashMap 为什么要扩容？负载因子为什么是 0.75？扩容时元素如何迁移？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>扩容触发与原因</strong>：当 <code>size &gt; threshold</code>（capacity × loadFactor）时 resize，容量变为 <strong>2 倍</strong>；因为元素越多冲突越严重、查询退化，扩容让元素更分散，维持接近 O(1) 的查找。</li>
+<li><strong>负载因子 0.75 的原因</strong>：这是<strong>空间与时间的折中</strong>。<ul>
+<li>负载因子太大（如 1.0）：数组填得很满才扩容，省空间，但冲突剧增、查询变慢。</li>
+<li>负载因子太小（如 0.5）：冲突少、查询快，但数组大量空闲、频繁扩容浪费空间。</li>
+<li>0.75 是基于<strong>泊松分布</strong>统计的经验值：默认容量 16 下，链表长度达到 8 的概率极低（约千万分之一），能很好平衡冲突与空间。</li>
+</ul>
+</li>
+<li><strong>JDK8 扩容迁移优化</strong>：因为容量是 2 的幂，扩容后元素新位置只有两种可能——<strong>原位置</strong> 或 <strong>原位置 + 旧容量</strong>。判断依据是 <code>(e.hash &amp; oldCap) == 0</code>：为 0 留原位，非 0 移到 <code>oldCap + 原索引</code>。<strong>无需重新计算 hash</strong>，且用尾插法保持链表相对顺序，避免 JDK7 的死循环。</li>
+</ul>
+<p><strong>追问 1：为什么链表转红黑树的阈值是 8，而转回链表的阈值是 6？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① 选 8 是因为泊松分布下链表长度达到 8 的概率极低（约 0.0000006），说明哈希分布已异常，树化是&quot;兜底&quot;。② 红黑树查询 O(log n) 优于链表 O(n)，但<strong>节点内存更大、插入维护成本高</strong>，只在万不得已时树化。③ 转回阈值设为 <strong>6 而非 8</strong>，留出<strong>缓冲区间（7）</strong>，防止长度在 8 附近反复横跳时频繁&quot;树化/退化&quot;造成抖动。④ 还有约束：数组容量 <strong>≥64</strong>（MIN_TREEIFY_CAPACITY）才树化，容量不足时优先扩容。</p>
+</blockquote>
+<p><strong>追问 2：红黑树相比链表好在哪？为什么不用 AVL 树或普通二叉搜索树？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 普通 BST 在有序插入时退化为链表 O(n)；红黑树是<strong>自平衡二叉搜索树</strong>，通过颜色与旋转保持大致平衡，查询稳定 O(log n)。相比 AVL 树（严格平衡），红黑树平衡要求较宽松，<strong>插入/删除旋转次数更少</strong>，更适合 HashMap 这种增删频繁的场景（读多写少才更适合 AVL）。</p>
+</blockquote>
+<p><strong>追问 3：为什么容量必须是 2 的幂？强行用奇数容量会怎样？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 2 的幂保证 <code>(n-1)</code> 二进制全为 1，使 <code>(n-1) &amp; hash</code> 均匀映射到每个桶；也让扩容迁移只需判断一个 bit。若用奇数，n-1 末尾有 0，部分桶永远用不到（分布不均），且无法用位运算等价取模。所以 HashMap 的 <code>tableSizeFor()</code> 会把任意容量向上取整为 2 的幂。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（并发与 ConcurrentHashMap）</h2>
+<blockquote>
+<p><strong>这一部分是全题的题眼</strong>——能否讲清 HashMap 的并发问题与 ConcurrentHashMap 的实现，直接决定 L2 还是 L3/L4。定级主要看这里。</p>
+</blockquote>
+<h3 id="q5-hashmap-在并发场景下有什么问题-为什么会出现死循环和数据丢失">Q5. HashMap 在并发场景下有什么问题？为什么会出现死循环和数据丢失？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>HashMap <strong>不是线程安全的</strong>，并发 put 有两类典型问题（以 JDK7 的 resize 最典型）：<ul>
+<li><strong>死循环（CPU 100%）</strong>：JDK7 扩容用<strong>头插法</strong>迁移链表，会把链表顺序反转。多线程同时扩容、交替操作同一链表时，可能形成<strong>环形链表</strong>，导致 get 遍历时陷入无限循环。</li>
+<li><strong>数据丢失</strong>：多个线程同时 put 到同一桶，或同时触发 resize，可能造成元素覆盖、size 统计错乱、部分节点丢失。</li>
+</ul>
+</li>
+<li>JDK8 改进：迁移改为<strong>尾插法</strong>（保持链表顺序），<strong>修复了死循环</strong>；但 HashMap 依然<strong>不安全</strong>——并发 put 仍可能造成数据覆盖（两线程同时命中空桶，后写覆盖先写）。并发场景绝不能用 HashMap。</li>
+</ul>
+<p><strong>追问 1：JDK8 修复了死循环，是不是就能在并发下安全使用了？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。死循环只是 resize 头插法的特定问题，JDK8 改成尾插法消除了它，但<strong>数据覆盖、可见性、size 不准确</strong>依然存在。例如两个线程同时判断某 bucket 为空并插入，就会互相覆盖。JDK8 的改进只是&quot;不会死循环&quot;，不等于&quot;线程安全&quot;，并发必须用 ConcurrentHashMap 或外部加锁。</p>
+</blockquote>
+<p><strong>追问 2：HashMap 的哪些操作在并发下特别危险？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① put 触发的 resize（JDK7 死循环）；② 同时 put 相同/不同 key 导致覆盖或链表断裂；③ put 与 get 并发，get 可能读到扩容中途的不完整状态；④ 迭代时其他线程修改，抛 ConcurrentModificationException（fail-fast）。根源都是 HashMap 没有任何同步/可见性保障。</p>
+</blockquote>
+<hr>
+<h3 id="q6-concurrenthashmap-在-jdk7-和-jdk8-的实现有什么本质区别-为什么放弃分段锁">Q6. ConcurrentHashMap 在 JDK7 和 JDK8 的实现有什么本质区别？为什么放弃分段锁？</h3>
+<p><strong>标准答案：</strong> （能讲清演进动机是 L3+ 的标志）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>对比维度</th>
+<th>JDK7 ConcurrentHashMap</th>
+<th>JDK8 ConcurrentHashMap</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>底层结构</td>
+<td>Segment[] 分段数组 + HashEntry 链表</td>
+<td>Node[] 数组 + 链表 + 红黑树（同 HashMap）</td>
+</tr>
+<tr>
+<td>加锁方式</td>
+<td><strong>分段锁（Segment 继承 ReentrantLock）</strong></td>
+<td><strong>CAS + synchronized 锁单个桶的首节点</strong></td>
+</tr>
+<tr>
+<td>锁粒度</td>
+<td>一个 Segment（默认 16 段，锁一段含多个桶）</td>
+<td>一个桶（首节点），粒度更细</td>
+</tr>
+<tr>
+<td>并发度</td>
+<td>固定为 Segment 数（默认 16，运行时不可改）</td>
+<td>约等于数组长度，更高</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>JDK7 实现</strong>：把数据分成若干 Segment，每个 Segment 是一把独立锁，不同 Segment 可并发写；同一 Segment 内写要竞争锁。</li>
+<li><strong>JDK8 实现</strong>：彻底去掉 Segment，结构向 HashMap 看齐；put 时若桶为空用 <strong>CAS</strong> 无锁插入，桶非空则对<strong>首节点 synchronized</strong> 加锁后操作。</li>
+</ul>
+<p><strong>为什么放弃分段锁？</strong></p>
+<ol>
+<li><strong>锁粒度更细</strong>：分段锁锁住一整段（多个桶），JDK8 细化到单个桶，并发冲突概率大幅降低。</li>
+<li><strong>结构与 HashMap 统一</strong>：省去 Segment 额外层级，代码更简洁、内存占用更低（不用为每个 Segment 建数组）。</li>
+<li><strong>synchronized 已足够快</strong>：JDK6 后 JVM 对 synchronized 做了大量优化（偏向锁、轻量级锁、自适应自旋、锁粗化/消除），在细粒度短临界区场景性能不输 ReentrantLock，且无需手动管理锁。</li>
+</ol>
+<p><strong>追问 1：ConcurrentHashMap 的 put 流程具体是怎样的？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① key/value 为 null 直接 NPE（不允许 null）；② 计算 hash，table 为空则 CAS 设置 sizeCtl 初始化数组；③ 定位桶，桶为空则用 CAS 把新 Node 放入（无锁）；④ 桶非空且首节点 hash = -1（ForwardingNode，正在扩容）则协助扩容；⑤ 否则 synchronized 锁首节点，遍历链表/红黑树，找到相同 key 覆盖，否则尾插，链表过长则树化；⑥ 最后 <code>addCount</code> 更新计数并检查扩容。</p>
+</blockquote>
+<p><strong>追问 2：为什么 ConcurrentHashMap 的 key 和 value 都不允许为 null？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 并发场景下 null 会造成<strong>语义二义性</strong>：get(key) 返回 null 时，无法区分&quot;key 不存在&quot;还是&quot;value 本身就是 null&quot;（<code>containsKey</code> 在并发下也无法原子判断）。为避免歧义，ConcurrentHashMap 直接禁止 null key/value。HashMap 则允许一个 null key 和多个 null value，因为单线程下语义可控。</p>
+</blockquote>
+<hr>
+<h3 id="q7-concurrenthashmap-如何扩容-size-是怎么统计的">Q7. ConcurrentHashMap 如何扩容？size() 是怎么统计的？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>多线程协同扩容（transfer）</strong>：<ul>
+<li>一个线程触发扩容时，先把 table 扩容为 2 倍并开始迁移；迁移中的桶放一个 <strong>ForwardingNode（hash = -1）</strong> 作为标记。</li>
+<li>其他线程 put 时若发现首节点是 ForwardingNode，会<strong>加入协助迁移</strong>而非阻塞等待。</li>
+<li>迁移任务按桶区间切分（通过 <code>transferIndex</code> CAS 分配），每个线程领取一段（stride，默认 16）逐段迁移，全部完成才切换新 table。</li>
+<li>好处：把扩容这个重操作<strong>分摊给多个并发线程</strong>，避免单线程扩容成为瓶颈。</li>
+</ul>
+</li>
+<li><strong>size 统计</strong>：<ul>
+<li>JDK7：每个 Segment 有独立 count，全局 size 是各段 count 之和；为保证准确，统计时会多次尝试（比较 modCount 是否变化，变了就重来）。</li>
+<li>JDK8：用 <strong>baseCount + CounterCell[]</strong>（类似 <strong>LongAdder</strong> 的分段计数思想）。并发更新先 CAS 累加 baseCount，失败则随机落到某个 CounterCell 里 CAS 累加；<code>size()</code> 返回 baseCount 与所有 CounterCell 的和。高并发下比单一计数器竞争小、更准确高效。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问 1：什么是 ForwardingNode？它起什么作用？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ForwardingNode 是扩容时放在<strong>已迁移桶</strong>上的特殊节点，hash 固定为 -1，内部持有新 table 引用。作用有二：① <strong>标记</strong>该桶已迁移完成；② 其他线程 get 到它会转发到新 table 查找，put 到它会<strong>主动协助扩容</strong>。这是实现多线程协同扩容的关键机制。</p>
+</blockquote>
+<p><strong>追问 2：size() 返回的值是绝对精确的吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 高并发下 size() 返回的是<strong>近似准确值</strong>——统计瞬间可能有线程继续 put/remove，baseCount 与 CounterCell 可能在读取时变化。它不保证强一致，但对&quot;监控、容量估算&quot;完全够用。若需强一致全局快照就要加全局锁、牺牲并发性，而 ConcurrentHashMap 的设计目标本就不是强一致 size。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题</h2>
+<h3 id="q8-hashset-linkedhashmap-treemap-的底层是什么-有什么区别-如何用-list-去重">Q8. HashSet、LinkedHashMap、TreeMap 的底层是什么？有什么区别？如何用 List 去重？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>HashSet</strong>：底层是 <strong>HashMap</strong>，元素作 key、value 是固定 <code>PRESENT</code> 对象；无序、允许 null、线程不安全，靠 hashCode + equals 判重。</li>
+<li><strong>LinkedHashMap</strong>：继承 HashMap，额外维护<strong>双向链表</strong>记录顺序；默认插入顺序，<code>accessOrder=true</code> 则按访问顺序（get 也调整），可重写 <code>removeEldestEntry</code> 实现 <strong>LRU 缓存</strong>。</li>
+<li><strong>TreeMap</strong>：底层<strong>红黑树</strong>，按 key 自然排序（Comparable）或 Comparator 排序，查询/增删 O(log n)，实现 SortedMap / NavigableMap，支持 firstKey、lastKey、subMap、floorKey 等导航方法。</li>
+<li><strong>三者选型</strong>：快且无序用 HashSet/HashMap；保持插入/访问顺序用 LinkedHashMap；按 key 排序或范围查询用 TreeMap。</li>
+</ul>
+<p><strong>追问 1：HashSet 如何保证元素不重复？为什么重写 equals 必须重写 hashCode？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> HashSet 借 HashMap 的 key 机制去重：先算 hash 定位桶，再用 equals 比较。若只重写 equals 不重写 hashCode，两个&quot;相等&quot;对象会因 hashCode 不同而落到不同桶，导致 HashSet 认为是不同元素而重复存入。所以 <strong>equals 相等的对象必须有相同 hashCode</strong>，这是 Java 对象契约，也是哈希集合正确工作的前提。</p>
+</blockquote>
+<p><strong>追问 2：List 去重有哪些方法？各自特点？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① <code>new ArrayList&lt;&gt;(new HashSet&lt;&gt;(list))</code>：简单但不保序；② <code>new LinkedHashSet&lt;&gt;(list)</code>：<strong>保序去重</strong>，最常用；③ <code>new TreeSet&lt;&gt;(list)</code>：去重且排序（元素须可比较）；④ Java 8 Stream：<code>list.stream().distinct().collect(toList())</code>：保序、声明式，底层也是 LinkedHashSet 思想。去重都依赖元素 equals/hashCode 正确实现。</p>
+</blockquote>
+<hr>
+<h3 id="q9-fail-fast-和-fail-safe-有什么区别-遍历时删除元素怎么才安全">Q9. fail-fast 和 fail-safe 有什么区别？遍历时删除元素怎么才安全？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>fail-fast（快速失败）</strong>：<ul>
+<li>代表：ArrayList、HashMap 等<strong>普通集合</strong>。</li>
+<li>迭代器持有 <code>expectedModCount</code>，遍历时若检测到 <code>modCount != expectedModCount</code>（集合被结构性修改：增删），立即抛 <strong>ConcurrentModificationException</strong>。</li>
+<li>注意：它是 <strong>best-effort（尽力而为）</strong>，不保证一定抛出，不能依赖它做正确性保证，只用于&quot;尽早暴露 bug&quot;。</li>
+</ul>
+</li>
+<li><strong>fail-safe（安全失败）</strong>：<ul>
+<li>代表：ConcurrentHashMap、CopyOnWriteArrayList 等<strong>并发容器</strong>。</li>
+<li>遍历基于<strong>快照或弱一致性视图</strong>，遍历期间集合被修改<strong>不抛异常</strong>；迭代器可能看不到最新修改（弱一致性），但不会 fail-fast。</li>
+</ul>
+</li>
+<li><strong>遍历时安全删除</strong>：<ul>
+<li>用 <code>Iterator.remove()</code>（会同步更新 expectedModCount，不抛异常）；</li>
+<li>Java 8+ 用 <code>collection.removeIf(predicate)</code>；</li>
+<li>或用 Stream 过滤生成<strong>新集合</strong>，而非在原集合上改；</li>
+<li>并发场景用 ConcurrentHashMap 的 <code>keySet().remove()</code> / CopyOnWriteArrayList。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问 1：为什么 foreach 里直接 list.remove() 会抛异常，而 Iterator.remove() 不会？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> foreach 底层就是用 Iterator 遍历，但删除调用的是<strong>集合自身的 remove()</strong>，它只改 modCount，不改 Iterator 的 expectedModCount，于是下次迭代检测到不一致就抛 ConcurrentModificationException。而 <code>Iterator.remove()</code> 删除后会<strong>同步把 expectedModCount 更新为新的 modCount</strong>，两者保持一致，所以安全。</p>
+</blockquote>
+<p><strong>追问 2：fail-safe 的&quot;弱一致性&quot;具体指什么？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 指迭代器反映的是<strong>创建那一刻（或某中间状态）的快照</strong>，遍历中其他线程的修改<strong>可见性不保证</strong>——可能看到也可能看不到最新值，但不抛异常。如 ConcurrentHashMap 迭代器是弱一致的，CopyOnWriteArrayList 基于不可变数组快照（遍历时完全看不到后续修改）。这是用&quot;一致性强度&quot;换&quot;并发遍历不中断&quot;的权衡。</p>
+</blockquote>
+<hr>
+<h3 id="q10-collections-工具类常用的方法有哪些-hashmap-有哪些线程安全的替代方案">Q10. Collections 工具类常用的方法有哪些？HashMap 有哪些线程安全的替代方案？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>Collections 工具类</strong>（注意与 Collection 接口区分：Collection 是接口，Collections 是工具类）：<ul>
+<li>排序/查找：<code>sort</code>、<code>reverse</code>、<code>shuffle</code>、<code>binarySearch</code>、<code>rotate</code>、<code>swap</code>、<code>max/min</code>、<code>fill</code>、<code>copy</code>。</li>
+<li>不可变视图：<code>unmodifiableList/Set/Map</code>（只读包装，修改抛 UnsupportedOperationException）。</li>
+<li>同步包装：<code>synchronizedList/Map/Set</code>（每个方法加 synchronized，全表锁，性能差）；单例/空集合：<code>singletonList</code>、<code>emptyList</code>、<code>nCopies</code>。</li>
+</ul>
+</li>
+<li><strong>HashMap 的线程安全替代方案</strong>（按推荐度）：<ol>
+<li><strong>ConcurrentHashMap</strong>（首选）：CAS + synchronized 单桶锁，并发度高，适合高并发读写。</li>
+<li><strong>Collections.synchronizedMap(new HashMap&lt;&gt;())</strong>：所有方法 synchronized 串行化，简单但性能低。</li>
+<li><strong>Hashtable</strong>：遗留类，全表 synchronized，不允许 null key/value，已不推荐。</li>
+<li><strong>外部显式加锁</strong>：用 <code>synchronized</code> / <code>ReentrantLock</code> 包住 HashMap 操作，灵活但须自己保证所有访问路径都加锁。</li>
+</ol>
+</li>
+</ul>
+<p><strong>追问 1：Collections.synchronizedMap 和 ConcurrentHashMap 性能差距为什么这么大？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> synchronizedMap 对<strong>整个 Map 加一把全局锁</strong>，所有读写互斥串行，并发度 = 1；ConcurrentHashMap 把锁粒度细化到<strong>单个桶</strong>（JDK8 甚至 CAS 无锁读/插空桶），不同桶可并发读写，并发度≈数组长度。锁粒度决定了二者在高并发下的性能鸿沟。</p>
+</blockquote>
+<p><strong>追问 2：Collections.unmodifiableList 返回的集合&quot;真的&quot;不可变吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 它返回的是<strong>不可修改的视图（包装）</strong>，不是副本：对包装对象 add/remove/set 抛异常，但若<strong>原集合被外部改动，视图会看到变化</strong>。所以不是严格不可变。真正的不可变集合是 JDK9+ 的 <code>List.of</code> / <code>Set.of</code> / <code>Map.of</code>，自身不可变且拒绝 null。这是&quot;视图只读&quot;与&quot;对象不可变&quot;的区别。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势-jdk-21-集合演进">Part 5：2026 新趋势：JDK 21+ 集合演进</h2>
+<blockquote>
+<p>加分题，考察候选人的技术视野。</p>
+</blockquote>
+<h3 id="q11-jdk-21-在集合框架上有哪些重要演进-虚拟线程下用-concurrenthashmap-要注意什么">Q11. JDK 21 在集合框架上有哪些重要演进？虚拟线程下用 ConcurrentHashMap 要注意什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>JEP 431：Sequenced Collections（序列集合）</strong> —— JDK 21 正式引入，是集合框架多年最大的一次 API 演进：<ul>
+<li>新增三个接口：<strong>SequencedCollection</strong>、<strong>SequencedSet</strong>、<strong>SequencedMap</strong>，统一表达&quot;有明确顺序&quot;的集合。</li>
+<li><code>List</code>、<code>Deque</code> 实现 SequencedCollection；<code>LinkedHashSet</code> 实现 SequencedSet；<code>LinkedHashMap</code> 实现 SequencedMap。</li>
+<li>新增统一方法：<code>reversed()</code>（逆序视图）、<code>getFirst()</code>/<code>getLast()</code>、<code>addFirst()</code>/<code>addLast()</code>、<code>removeFirst()</code>/<code>removeLast()</code>。以前 List 用 get(0)/get(size-1)、Deque 用 peekFirst/peekLast，现在有了统一语义。</li>
+</ul>
+</li>
+<li><strong>不可变集合（Immutable Collections）</strong>：<ul>
+<li>JDK9 引入 <code>List.of()</code> / <code>Set.of()</code> / <code>Map.of()</code> / <code>Map.ofEntries()</code>，JDK21 继续完善；<strong>真正不可变</strong>、拒绝 null、防拷贝安全，是 <code>Collections.unmodifiableXxx</code>（仅视图）的更优替代。</li>
+<li>配合 SequencedCollection，<code>reversed()</code> 对不可变序列集合也返回不可变逆序视图，函数式风格更完整。</li>
+</ul>
+</li>
+<li><strong>虚拟线程（JEP 444，JDK21 正式）下 ConcurrentHashMap 的注意点</strong>：<ul>
+<li>ConcurrentHashMap 对桶的写用 <strong>synchronized</strong>（平台级 monitor）。虚拟线程在 synchronized 块内发生阻塞/竞争时可能 <strong>pin 住载体线程（carrier thread）</strong>，使其无法调度其他虚拟线程，削弱可扩展性（该 pinning 问题在 JDK24 的 <strong>JEP 491</strong> 中已大幅解决）。</li>
+<li>大量虚拟线程同时竞争**热点 key（同一桶）**会退化为串行，成为瓶颈。应尽量让 key 分散、缩短临界区，或把热点状态用 <code>LongAdder</code> / <code>Atomic</code> / ThreadLocal 分片转移，而不是靠 ConcurrentHashMap 扛热点写。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问 1：SequencedCollection 的 reversed() 返回的是新集合还是视图？修改原集合会怎样？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 返回的是<strong>逆序视图（view）</strong>，不是副本。对视图的修改会反映到原集合，反之亦然（若原集合可变），如 <code>list.reversed().add(x)</code> 等价于在原 list 头部插入 x。对不可变集合，reversed() 返回不可变逆序视图。注意：不要在遍历原集合时通过逆序视图修改它，仍会触发 fail-fast。</p>
+</blockquote>
+<p><strong>追问 2：虚拟线程时代，为什么&quot;热点桶竞争&quot;比传统线程池更值得关注？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 传统线程池线程数有限（如 200），竞争规模有上限；虚拟线程可瞬间创建上百万个，一旦大量虚拟线程争抢 ConcurrentHashMap 同一个桶（synchronized），就会形成严重串行点和 carrier pinning，把高并发系统&quot;压扁&quot;成串行瓶颈。所以虚拟线程下更强调<strong>减少共享可变状态、打散热点 key</strong>，这正是无共享设计在虚拟线程时代更受重视的原因。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用集合框架定级-如何定级">Part 6：能否用集合框架定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，集合框架是 Java 基础里区分度最高的探针之一</strong>——它天然分层：会用 API → 知道底层数据结构 → 懂 HashMap 扩容/hash 设计 → 懂并发容器实现 → 懂体系演进与选型。集合人人都会用，但<strong>真正讲清&quot;为什么这样设计&quot;的人极少</strong>，正好用来拉开差距。但要注意：HashMap 源码较深，对初中级候选人不要一上来就问源码，否则只会考出背诵。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>会用 List/Set/Map 常用 API，知道 ArrayList 是数组、HashMap 存键值对；说不清底层与扩容</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>知道 HashMap 是数组+链表+红黑树、负载因子 0.75、2 的幂、简单扩容过程</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>能讲清 hash 扰动、扩容迁移、8/6 树化阈值、HashMap 并发死循环、ConcurrentHashMap JDK7/8 差异</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>能说清协同扩容 transfer、size 计数、fail-fast/fail-safe 本质、并发容器选型与生产踩坑</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>理解 JDK21 SequencedCollection 等演进、不可变集合、虚拟线程下并发容器的取舍与体系化选型</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;Collection/Map 两大体系 + HashMap 数组+链表+红黑树 + 负载因子&quot;→ 至少 L2；只知道&quot;HashMap 存键值对、List 有 ArrayList/LinkedList&quot;→ 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探。</strong> 重点追问&quot;为什么&quot;：</p>
+<ul>
+<li>为什么负载因子是 0.75 而不是 1？（空间/时间折中 + 泊松分布）</li>
+<li>为什么容量是 2 的幂？（均匀寻址 + 高效扩容迁移）</li>
+<li>为什么 8 转树、6 退树？（防抖动缓冲带）</li>
+<li>为什么 ConcurrentHashMap 弃用分段锁？（锁粒度 + synchronized 优化）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否结合生产经历讲出 HashMap 并发踩坑、ConcurrentHashMap 选型、fail-fast 异常的实战案例。</li>
+<li><strong>抽象能力</strong>：能否把 HashMap / HashSet / LinkedHashMap / ConcurrentHashMap 统一到&quot;哈希表 + 链表/树 + 不同并发策略&quot;的框架下理解——这是理解集合设计思想的关键。</li>
+<li><strong>权衡能力</strong>：能否讲清负载因子、树化阈值、锁粒度、fail-fast vs fail-safe 背后的时间/空间/并发取舍。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位难度调整追问深度——业务开发问到 Part 3/4 足够，基础架构/中间件团队才需要 Part 5 的演进与虚拟线程理解。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到源码级</strong>——HashMap 源码（红黑树、transfer）复杂，很多优秀中级工程师没背源码但理解设计思想。区分&quot;理解设计&quot;和&quot;背过源码&quot;，前者更有价值。</li>
+<li><strong>把&quot;HashMap 并发问题 + ConcurrentHashMap 实现&quot;作为 L3/L4 分水岭</strong>：能讲清 JDK7 死循环成因、JDK8 CAS+synchronized、协同扩容的人，一定是真懂并发容器。</li>
+<li><strong>警惕&quot;背结论不懂原理&quot;</strong>：能背&quot;负载因子 0.75、8 转树&quot;但说不出为什么的，最多 L2。一定要追&quot;为什么&quot;。</li>
+<li><strong>结合岗位</strong>：CRUD 业务开发问到 Part 2/3 即可；高并发/中间件/基础架构岗位才需要 Part 4/5 的深度。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>集合框架两大体系？→（Collection：List/Set/Queue；Map 独立）</li>
+<li>ArrayList vs LinkedList？→（动态数组 O(1) 随机访问 vs 双向链表；实际多选 ArrayList）</li>
+<li>HashMap 底层结构？→（数组+链表+红黑树；<code>(n-1)&amp;hash</code> 定位）</li>
+<li>hash 算法与 2 的幂？→（<code>h^(h&gt;&gt;&gt;16)</code> 扰动；2 的幂便于均匀寻址与扩容）</li>
+<li>负载因子与树化？→（0.75 折中；8 转树/6 退树防抖动；容量≥64 才树化）</li>
+<li>扩容迁移？→（2 倍扩容；<code>(e.hash &amp; oldCap)==0</code> 决定原位或 +oldCap，无需重算 hash）</li>
+<li>HashMap 并发问题？→（JDK7 头插法死循环；JDK8 尾插法修死循环但仍数据覆盖不安全）</li>
+<li>ConcurrentHashMap JDK7 vs JDK8？→（分段锁 vs CAS+synchronized 单桶；弃用分段锁因粒度粗、synchronized 优化）</li>
+<li>协同扩容与 size？→（ForwardingNode 标记 + 多线程协助迁移；baseCount+CounterCell 类 LongAdder）</li>
+<li>HashSet/LinkedHashMap/TreeMap？→（HashMap 包装 / 双向链表保序或 LRU / 红黑树排序）</li>
+<li>fail-fast vs fail-safe？→（普通集合抛 CME / 并发容器弱一致；用 Iterator.remove 安全删除）</li>
+<li>线程安全替代方案？→（ConcurrentHashMap 首选 &gt; synchronizedMap &gt; Hashtable）</li>
+<li>JDK21 新趋势？→（JEP431 SequencedCollection、不可变集合、虚拟线程下热点桶 pinning 与 JEP491）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–8 问 → L3</li>
+<li>答到第 9–12 问 + 能讲清并发选型 → L4</li>
+<li>答到第 13 问 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;HashMap 是线程安全的&quot;、说不清&quot;为什么容量是 2 的幂 / 负载因子 0.75&quot;、认为&quot;JDK8 HashMap 修了死循环就能并发用&quot;、把 fail-fast 说成&quot;一定会抛异常&quot; → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 JDK 源码（HashMap / ConcurrentHashMap / ArrayList）、《Java 并发编程实战》、JEP 431（JDK21 Sequenced Collections）、JEP 444（虚拟线程）、JEP 491（JDK24 synchronized 无 pinning）及 2026 年 Java 面试趋势资料。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

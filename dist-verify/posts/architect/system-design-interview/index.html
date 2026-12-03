@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/architect" data-discover="true">architect</a></p><h1>系统设计场景题库（统一答题框架 + 高频 10 题 + 已有题索引）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>面向<strong>面试官和候选人</strong>。系统设计题没有标准答案，考的是<strong>思考过程</strong>：澄清需求、估算容量、给出方案、讲清取舍。下面先给出统一的答题框架，再给出 10 道高频题。站内其他文章里已有的系统设计题，统一索引在文末。</p>
+<hr>
+<h2 id="统一答题框架">统一答题框架（七步，约 40 分钟）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>时间</th>
+<th>要做什么</th>
+<th>面试官在看</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1. 需求澄清</td>
+<td>5 分钟</td>
+<td>功能需求（核心 2–3 个）、非功能需求（QPS、延迟、一致性、可用性）</td>
+<td>会不会主动问，会不会砍范围</td>
+</tr>
+<tr>
+<td>2. 容量估算</td>
+<td>3 分钟</td>
+<td>DAU → QPS（峰值按平均的 3–10 倍）、存储量、带宽</td>
+<td>数量级对不对</td>
+</tr>
+<tr>
+<td>3. 接口设计</td>
+<td>3 分钟</td>
+<td>2–4 个核心 API</td>
+<td>抽象是否清晰</td>
+</tr>
+<tr>
+<td>4. 数据模型</td>
+<td>5 分钟</td>
+<td>表结构和 Key 设计、选什么存储</td>
+<td>存储选型的理由</td>
+</tr>
+<tr>
+<td>5. 架构图</td>
+<td>10 分钟</td>
+<td>接入层 → 服务 → 缓存 / MQ → 存储</td>
+<td>分层是否合理</td>
+</tr>
+<tr>
+<td>6. 深挖瓶颈</td>
+<td>10 分钟</td>
+<td>热点、一致性、并发、故障</td>
+<td><strong>最能定级</strong></td>
+</tr>
+<tr>
+<td>7. 扩展与演进</td>
+<td>4 分钟</td>
+<td>10 倍流量怎么办、监控告警、灰度发布</td>
+<td>有没有工程落地经验</td>
+</tr>
+</tbody></table></div>
+<p><strong>常用估算：</strong> 一天约 10 万秒；1 亿 DAU、每人每天 10 次请求，平均约 1 万 QPS，峰值约 5 万；单台 Redis 约 10 万 QPS；单个 MySQL 实例约几千 TPS。</p>
+<p><strong>定级：</strong></p>
+<ul>
+<li>初级：能画出一个可用的架构图</li>
+<li>中级：能估算容量、说出瓶颈和对应方案</li>
+<li>高级：能讲取舍、故障演练、成本和演进路线</li>
+</ul>
+<hr>
+<h2 id="sec-1">一、流量与稳定性</h2>
+<h3 id="q1">1. 设计一个分布式限流器（中级～高级）</h3>
+<p><strong>主问：</strong> 设计一个限流组件，给开放平台的每个 API Key 做每秒和每天的调用配额，单机和集群都要支持。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>算法选择：</strong></li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>算法</th>
+<th>特点</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>固定窗口</td>
+<td>实现简单，窗口边界处可能放过 2 倍流量</td>
+<td>粗粒度的每日配额</td>
+</tr>
+<tr>
+<td>滑动窗口（日志或分桶）</td>
+<td>平滑，但比固定窗口耗内存</td>
+<td>按秒精确限流</td>
+</tr>
+<tr>
+<td>令牌桶</td>
+<td>允许一定的突发流量，平均速率受控</td>
+<td>API 限流（<strong>最常用</strong>）</td>
+</tr>
+<tr>
+<td>漏桶</td>
+<td>输出速率恒定，起整形作用</td>
+<td>保护下游</td>
+</tr>
+</tbody></table></div>
+<ol start="2">
+<li><strong>分布式实现：</strong> 在 Redis 里用 Lua 脚本，保证「读取令牌、计算、扣减」是原子操作。</li>
+</ol>
+<pre><code class="language-lua">-- KEYS[1]=桶 key  ARGV: rate, capacity, now(ms), cost
+local b = redis.call(&#39;HMGET&#39;, KEYS[1], &#39;tokens&#39;, &#39;ts&#39;)
+local tokens = tonumber(b[1]) or tonumber(ARGV[2])
+local ts = tonumber(b[2]) or tonumber(ARGV[3])
+tokens = math.min(tonumber(ARGV[2]), tokens + (tonumber(ARGV[3]) - ts) * tonumber(ARGV[1]) / 1000)
+local ok = tokens &gt;= tonumber(ARGV[4])
+if ok then tokens = tokens - tonumber(ARGV[4]) end
+redis.call(&#39;HMSET&#39;, KEYS[1], &#39;tokens&#39;, tokens, &#39;ts&#39;, ARGV[3])
+redis.call(&#39;PEXPIRE&#39;, KEYS[1], 60000)
+return ok and 1 or 0
+</code></pre>
+<ol start="3">
+<li><strong>分层部署：</strong> 网关层做全局限流（Redis）；服务内部做单机兜底（Guava RateLimiter / Sentinel），防止 Redis 故障时整体失控。</li>
+<li><strong>配置：</strong> 配额存在配置中心，可以热更新；被限流时返回 429，带上 <code>Retry-After</code> 和剩余配额头。</li>
+<li><strong>Redis 故障时：</strong> 降级成单机限流（按集群节点数平分配额），不能直接全部放行，也不能全部拒绝。</li>
+</ol>
+<p><strong>追问：</strong></p>
+<ol>
+<li>每次请求都访问 Redis 太慢了，怎么办？（本地预取一批令牌，用完再取；精度换性能）</li>
+<li>多机房怎么限流？（各机房按配额比例分别限流，或者异步汇总；接受一定误差）</li>
+<li>限流、熔断、降级分别在什么时候触发？</li>
+</ol>
+<h3 id="q2">2. 订单 30 分钟未支付自动关单（中级）</h3>
+<p><strong>主问：</strong> 每天 1000 万订单，下单后 30 分钟没付款要自动关闭，并释放库存。怎么设计？</p>
+<p><strong>参考答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>定时任务扫表</td>
+<td>简单、可靠</td>
+<td>有延迟；数据量大时扫表压力大（需要建 <code>status + create_time</code> 索引并分片扫描）</td>
+</tr>
+<tr>
+<td>MQ 延迟消息（RocketMQ 5.x 任意延迟 / RabbitMQ 延迟插件）</td>
+<td>准时，和业务解耦</td>
+<td>依赖 MQ 的可靠性；海量延迟消息有存储压力</td>
+</tr>
+<tr>
+<td>Redis ZSet（score 存过期时间）</td>
+<td>轻量</td>
+<td>要自己处理可靠性和多实例争抢</td>
+</tr>
+<tr>
+<td>时间轮（Netty HashedWheelTimer）</td>
+<td>单机性能高</td>
+<td>进程内存储，重启会丢，需要持久化</td>
+</tr>
+</tbody></table></div>
+<p><strong>推荐做法：</strong> 主方案用 MQ 延迟消息，<strong>加上定时扫表兜底</strong>（每 5 分钟扫一次已超时但还没关单的订单）。</p>
+<ul>
+<li><strong>关单要幂等，并防止和支付并发：</strong> <code>UPDATE orders SET status = &#39;CLOSED&#39; WHERE id = ? AND status = &#39;UNPAID&#39;</code>，影响行数为 1 才去释放库存。</li>
+<li><strong>支付回调晚到（订单已关闭）：</strong> 走自动退款流程，或者人工处理。</li>
+</ul>
+<p><strong>追问：</strong> 用户在第 29 分 59 秒付款，同时关单消息到达，会怎样？（两边都用条件更新，只有一个能成功；输的一方要么退款，要么忽略）</p>
+<hr>
+<h2 id="sec-2">二、交易与营销</h2>
+<h3 id="q3">3. 设计抢红包（高级）</h3>
+<p><strong>主问：</strong> 设计微信群抢红包：发一个 100 元、20 个的拼手气红包，群里几百人同时抢。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>拆包算法：</strong> 二倍均值法，每次随机金额范围是 <code>[0.01, 剩余金额 / 剩余个数 × 2]</code>，最后一个人拿剩下的全部，保证总额正确、金额以分为单位。拆包可以<strong>发红包时预先拆好</strong>，存进 Redis List，也可以抢的时候实时计算。</li>
+<li><strong>抢红包分两步：</strong><ul>
+<li>「抢」：Redis 原子操作。用 Lua 判断这个用户是否已经抢过（Set），没抢过就 <code>LPOP</code> 一个金额。这一步只决定有没有抢到，很快。</li>
+<li>「拆」：异步落库。发 MQ 消息，在数据库里记一条领取记录（<code>红包 ID + 用户 ID</code> 唯一索引保证幂等），然后给用户加余额。</li>
+</ul>
+</li>
+<li><strong>数据库：</strong> 红包表、领取明细表，按红包 ID 分库分表。</li>
+<li><strong>过期退款：</strong> 24 小时没被领完，用延迟消息触发退款。</li>
+<li><strong>对账：</strong> 每个红包的领取总额加上退款要等于发出金额。</li>
+</ol>
+<p><strong>追问：</strong></p>
+<ol>
+<li>Redis 抢成功了，但落库失败怎么办？（MQ 重试加幂等；最终靠对账补偿）</li>
+<li>为什么不直接用数据库行锁扣减？（几百人并发抢同一行，锁竞争严重；Redis 做第一道闸）</li>
+<li>一个红包会有多大的并发？（单个群人数有限，单红包并发不高；真正的压力在春节这类大量红包同时发、同时抢的总量）</li>
+</ol>
+<h3 id="q4">4. 设计优惠券系统（中高级）</h3>
+<p><strong>主问：</strong> 设计一个优惠券系统，支持领券、用券、发券（营销活动定向发放），大促时要能抗住领券高峰。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>模型：</strong> 券模板（面额、门槛、有效期、总量、每人限领数）加用户券（状态：未使用、已锁定、已使用、已过期）。</li>
+<li><strong>领券（高并发）：</strong><ul>
+<li>Redis 预减库存，用 Lua 同时校验每人限领数；</li>
+<li>通过 MQ 异步写入用户券表，用 <code>用户 ID + 模板 ID + 序号</code> 做唯一约束；</li>
+<li>热门券的库存可以拆成多个分片 Key，分散热点。</li>
+</ul>
+</li>
+<li><strong>用券（强一致）：</strong> 下单时先锁定券（状态改成 LOCKED，条件更新），支付成功后改为已使用，取消订单时解锁。这个流程要和订单事务保持一致，用 TCC 或者本地消息表。</li>
+<li><strong>批量定向发券：</strong> 任务分片，通过 MQ 削峰写入，保证幂等，支持暂停和重跑。</li>
+<li><strong>查询「我的券」：</strong> 用户券表按用户 ID 分表；下单页计算「可用券」时做本地计算和缓存。</li>
+</ol>
+<p><strong>追问：</strong> 多张券怎么叠加计算最优价格？（规则引擎；先过滤可叠加的组合，再枚举或贪心求最优，数量多时限制枚举规模）</p>
+<h3 id="q5">5. 点赞与计数系统（中级）</h3>
+<p><strong>主问：</strong> 设计一个点赞系统：能点赞和取消，显示点赞数，判断「我是否点过赞」，热门内容一秒有上万次点赞。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>存储：</strong><ul>
+<li>点赞关系：<code>(user_id, item_id)</code> 唯一。数据库做持久化；Redis 用 Set 或 Bitmap 判断「是否点过」。</li>
+<li>计数：Redis <code>INCR</code>，异步合并后写回数据库。</li>
+</ul>
+</li>
+<li><strong>写入路径：</strong> 先写 Redis 的关系和计数，再发 MQ，由消费者批量落库。合并写入的方式是：一段时间内同一内容的计数变化累加后，一次更新数据库。</li>
+<li><strong>热点内容：</strong><ul>
+<li>计数拆成多个分片 Key（<code>count:{item}:{0..N}</code>），读的时候求和；</li>
+<li>也可以在本地内存聚合 1 秒再写入 Redis。</li>
+</ul>
+</li>
+<li><strong>一致性：</strong> 计数允许短暂不准，追求最终一致；定期用数据库里的关系数据校准计数。</li>
+<li><strong>冷数据：</strong> 时间久的点赞关系只保留在数据库里，查询时回源，避免 Redis 内存无限增长。</li>
+</ol>
+<p><strong>追问：</strong> 「点赞列表按时间倒序分页」怎么做？（ZSet，score 存时间戳；大 V 内容的列表要按时间分段存储）</p>
+<hr>
+<h2 id="sec-3">三、位置、消息与存储</h2>
+<h3 id="q6">6. 附近的人 / 附近的店（中级～高级）</h3>
+<p><strong>主问：</strong> 设计「附近 3 公里的商家」，按距离排序，商家有 1000 万家。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>地理编码：</strong> <strong>GeoHash</strong> 把经纬度编码成字符串，前缀越长精度越高（6 位约 1.2km × 0.6km）。查询时取当前所在格子加周围 8 个格子，消除边界问题，再精确计算距离过滤。</li>
+<li><strong>实现选择：</strong><ul>
+<li>Redis GEO（<code>GEOADD</code> / <code>GEOSEARCH</code>），底层是 ZSet 加 GeoHash，适合中等规模；</li>
+<li>Elasticsearch 的 <code>geo_distance</code> 查询，能同时按类目、评分等条件过滤；</li>
+<li>MySQL 8 或 PostGIS 的空间索引。</li>
+</ul>
+</li>
+<li><strong>规模：</strong> 1000 万商家按城市分片，热门城市单独部署。</li>
+<li><strong>动态位置（附近的人）：</strong> 用户位置更新很频繁，只存在 Redis 里，设置 TTL，定期上报；还要考虑隐私（模糊化处理、用户可以关闭）。</li>
+</ol>
+<p><strong>追问：</strong> 为什么 GeoHash 要查周围 8 个格子？（目标可能就在旁边的格子里，物理距离很近，但编码前缀不同）</p>
+<h3 id="q7">7. 消息推送与通知中心（中高级）</h3>
+<p><strong>主问：</strong> 设计一个统一的通知中心，业务方调用一个接口，就能通过站内信、App 推送、短信、邮件发出通知。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>架构：</strong> 接入 API（做鉴权、模板校验、频控）→ MQ（按优先级分 Topic：验证码高、营销低）→ 各渠道的发送服务 → 第三方通道（APNs / 厂商推送 / 短信商）→ 回执服务。</li>
+<li><strong>模板与路由：</strong> 按模板配置渠道顺序，比如先发推送，失败或未读再降级为短信；用户可以设置免打扰时段，退订后不再发送。</li>
+<li><strong>频控和去重：</strong> 同一用户同一类通知每天限制次数；业务方传入 <code>bizId</code> 做幂等，避免重复发送。</li>
+<li><strong>可靠性：</strong> 发送失败按退避策略重试；一个短信商挂了，自动切换到备用通道；通过回执统计到达率。</li>
+<li><strong>站内信：</strong> 写扩散（给每个用户写一份）还是读扩散（存一份全员公告，用户拉取时合并），按发送对象的规模选择。</li>
+</ol>
+<p><strong>追问：</strong> 一次给 1 亿用户推送营销消息，怎么做？（任务按用户分片，限速发送，错峰；推送通道本身有速率限制）</p>
+<h3 id="q8">8. 网盘与大文件上传（高级）</h3>
+<p><strong>主问：</strong> 设计一个网盘，支持 GB 级大文件上传、断点续传、秒传和分享。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>上传流程：</strong><ul>
+<li>客户端计算文件哈希（大文件可以抽样计算哈希加快速度）；</li>
+<li>服务端按哈希查询，<strong>已存在就秒传</strong>，只新增一条用户和文件的引用记录；</li>
+<li>不存在则分片上传（比如 5MB 一片），并发上传，服务端记录已收到的分片，<strong>中断后可以续传</strong>；</li>
+<li>全部分片到齐后合并，再校验整体哈希。</li>
+</ul>
+</li>
+<li><strong>存储：</strong> 文件内容放对象存储（S3 / OSS / MinIO），客户端用预签名 URL 直接上传，不经过应用服务器；元数据（目录树、文件和哈希的映射、引用计数）放数据库。</li>
+<li><strong>去重与删除：</strong> 相同内容只存一份，靠引用计数管理；用户删除文件只减少引用，引用为 0 时延迟物理删除。</li>
+<li><strong>下载：</strong> CDN 加速，支持 Range 断点下载。</li>
+<li><strong>分享：</strong> 生成带随机 token 的链接，可以设置提取码和过期时间，下载接口限流。</li>
+</ol>
+<p><strong>追问：</strong> 秒传有什么安全问题？（攻击者只要知道哈希就能「秒传」得到别人的文件。解决办法：服务端随机抽取文件的几段内容做挑战校验，证明客户端确实拥有这个文件）</p>
+<h3 id="q9">9. 设计一个分布式缓存（高级）</h3>
+<p><strong>主问：</strong> 如果让你从零设计一个类似 Redis Cluster 的分布式 KV 缓存，核心要解决哪些问题？</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>数据分片：</strong><ul>
+<li>一致性哈希加虚拟节点，扩缩容时只迁移少量数据；</li>
+<li>或者固定哈希槽（Redis 是 16384 个槽），通过槽来迁移数据。</li>
+</ul>
+</li>
+<li><strong>路由：</strong> 客户端缓存路由表，访问到错误节点时，节点返回重定向（MOVED / ASK），客户端更新路由；也可以用代理层（Codis / Twemproxy 模式）。</li>
+<li><strong>复制与高可用：</strong> 主从异步复制；用 Gossip 协议探测故障，多数节点确认后由从节点升级为主节点；异步复制在切换时可能丢失少量写入，要接受。</li>
+<li><strong>内存管理：</strong> 淘汰策略（近似 LRU / LFU）；过期删除用惰性删除加定期抽样删除。</li>
+<li><strong>热点与大 Key：</strong> 客户端本地缓存热点数据，热点 Key 加副本分散读；发现大 Key 后拆分。</li>
+<li><strong>持久化（可选）：</strong> 快照加追加日志。</li>
+</ol>
+<p><strong>追问：</strong> 一致性哈希和哈希槽怎么选？（哈希槽的迁移粒度可控，运维更直观；一致性哈希不需要中心化的元数据）</p>
+<h3 id="q10">10. 搜索联想（输入提示）（中级～高级）</h3>
+<p><strong>主问：</strong> 设计搜索框的输入联想：用户每输入一个字符，就在 100ms 内返回 10 个热门补全词。</p>
+<p><strong>参考答案：</strong></p>
+<ol>
+<li><strong>数据：</strong> 从搜索日志离线统计词频（按天，并对时间做衰减），过滤敏感词，生成候选词库。</li>
+<li><strong>结构：</strong><ul>
+<li><strong>前缀树（Trie）</strong>，每个节点预先存好 Top-K 热门词，查询复杂度是 O(前缀长度)；</li>
+<li>简化方案：Redis ZSet，按前缀分 Key（<code>sug:{prefix}</code>），存 Top-K；</li>
+<li>或者 Elasticsearch 的 Completion Suggester。</li>
+</ul>
+</li>
+<li><strong>加速：</strong><ul>
+<li>前端做防抖，并缓存已经查过的前缀；</li>
+<li>CDN 和浏览器缓存短前缀的结果，因为短前缀请求量最大、结果最稳定；</li>
+<li>服务端把热门前缀放在本地内存。</li>
+</ul>
+</li>
+<li><strong>更新：</strong> 离线全量构建，加上实时热词的增量合并（比如热搜事件）；新版本构建好后替换旧版本，不影响线上服务。</li>
+<li><strong>个性化：</strong> 先召回通用热词，再结合用户历史做重排，同时控制延迟。</li>
+</ol>
+<p><strong>追问：</strong> 中文怎么做拼音联想？（候选词库额外存拼音全拼和首字母的映射）</p>
+<hr>
+<h2 id="sec-4">四、站内已有系统设计题索引</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>题目</th>
+<th>级别</th>
+<th>位置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>短链系统</td>
+<td>中级</td>
+<td><a href="/posts/architect/architect-tiered-interview/#q5">架构师分级题 · 5</a></td>
+</tr>
+<tr>
+<td>秒杀系统</td>
+<td>高级</td>
+<td><a href="/posts/architect/architect-tiered-interview/#q6">架构师分级题 · 6</a> · <a href="/posts/architect/design-architecture-handbook/#sec-6">手册 · 秒杀全链路</a></td>
+</tr>
+<tr>
+<td>Feed 流</td>
+<td>高级</td>
+<td><a href="/posts/architect/architect-tiered-interview/#q7">架构师分级题 · 7</a></td>
+</tr>
+<tr>
+<td>IM 消息系统</td>
+<td>高级</td>
+<td><a href="/posts/architect/architect-tiered-interview/#q8">架构师分级题 · 8</a></td>
+</tr>
+<tr>
+<td>异地多活</td>
+<td>高级</td>
+<td><a href="/posts/architect/architect-tiered-interview/#q9">架构师分级题 · 9</a></td>
+</tr>
+<tr>
+<td>支付系统</td>
+<td>高级</td>
+<td><a href="/posts/architect/architect-mock-interview/#q3">架构师模拟面经 · 3</a></td>
+</tr>
+<tr>
+<td>分布式任务调度</td>
+<td>高级</td>
+<td><a href="/posts/architect/architect-mock-interview/#q4">架构师模拟面经 · 4</a></td>
+</tr>
+<tr>
+<td>配置中心</td>
+<td>中高级</td>
+<td><a href="/posts/architect/architect-mock-interview/#q5">架构师模拟面经 · 5</a></td>
+</tr>
+<tr>
+<td>库存超卖</td>
+<td>中高级</td>
+<td><a href="/posts/backend/bigtech-java-backend-mock-interview/#q5">大厂后端模拟面经 · 5</a> · <a href="/posts/mysql/mysql-interview/#q13">MySQL 题 · 13</a></td>
+</tr>
+<tr>
+<td>排行榜</td>
+<td>中级</td>
+<td><a href="/posts/backend/bigtech-java-backend-mock-interview/#q6">大厂后端模拟面经 · 6</a></td>
+</tr>
+<tr>
+<td>分布式 ID</td>
+<td>中级</td>
+<td><a href="/posts/backend/backend-tiered-interview/#q6">后端分级题 · 6</a></td>
+</tr>
+<tr>
+<td>接口幂等</td>
+<td>中级</td>
+<td><a href="/posts/backend/backend-tiered-interview/#q4">后端分级题 · 4</a></td>
+</tr>
+<tr>
+<td>订单 / 支付 / 库存系统要点</td>
+<td>中高级</td>
+<td><a href="/posts/architect/design-architecture-handbook/#sec-7">设计与架构手册 · 电商</a></td>
+</tr>
+<tr>
+<td>前端场景题（搜索、大文件上传、监控等）</td>
+<td>初级～高级</td>
+<td><a href="/posts/react/scenario-interview/">前端场景题题库</a></td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-5">五、面试官组卷</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>推荐题目</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>中级</td>
+<td>延迟关单、点赞计数、短链、排行榜、限流器（只讲单机）</td>
+</tr>
+<tr>
+<td>中高级</td>
+<td>优惠券、通知中心、附近的人、配置中心</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>抢红包、网盘、分布式缓存、秒杀、IM、Feed、支付</td>
+</tr>
+</tbody></table></div>
+<p>每场只考 <strong>1 道</strong>，用满 40 分钟，大部分时间留给第 6 步「深挖瓶颈」，这一步最能看出级别。</p>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">系统设计入门模块（primer）</a></li>
+<li><a href="/posts/architect/architect-interview-map/">架构师面试官地图</a></li>
+<li><a href="/posts/architect/design-architecture-handbook/">设计与架构深度手册</a></li>
+<li><a href="/posts/backend/distributed-systems-handbook/">分布式系统深度手册</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

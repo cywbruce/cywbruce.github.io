@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/system-design" data-discover="true">system-design</a></p><h1>系统设计基础知识（primer 精讲）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>每个主题都按三部分来写：<strong>是什么、怎么做、优缺点</strong>。没有放之四海皆准的方案，面试时一定要说出取舍。内容整理自 <a href="https://github.com/donnemartin/system-design-primer/blob/master/README-zh-Hans.md">system-design-primer</a>，并补充了国内常用技术的对照。</p>
+<hr>
+<h2 id="sec-1">一、性能与可扩展性</h2>
+<ul>
+<li><strong>性能问题：</strong> 单个用户访问就很慢。</li>
+<li><strong>可扩展性问题：</strong> 单个用户访问很快，但用户一多就变慢。</li>
+</ul>
+<p><strong>可扩展的定义：</strong> 增加资源后，性能能<strong>按比例</strong>提升。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>说明</th>
+<th>局限</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>垂直扩展（Scale Up）</td>
+<td>换更强的机器</td>
+<td>有上限，单点故障，成本陡增</td>
+</tr>
+<tr>
+<td>水平扩展（Scale Out）</td>
+<td>加更多的机器</td>
+<td>要求服务<strong>无状态</strong>，引入了分布式复杂度</td>
+</tr>
+</tbody></table></div>
+<p><strong>水平扩展的前提：</strong> 会话、文件、缓存这类状态要从应用服务器上移出去，放到 Redis、对象存储、数据库里。</p>
+<h2 id="sec-2">二、延迟与吞吐</h2>
+<ul>
+<li><strong>延迟：</strong> 完成一次操作需要的时间。</li>
+<li><strong>吞吐：</strong> 单位时间内完成的操作数。</li>
+<li><strong>目标：</strong> 在可接受的延迟范围内，尽量提高吞吐。</li>
+</ul>
+<p>两者经常要互相让步。比如批量处理能提高吞吐，但单条数据的延迟会变高（Kafka 的 <code>linger.ms</code> 就是这个取舍）。</p>
+<h2 id="sec-3">三、可用性与一致性</h2>
+<h3 id="s3-1">3.1 CAP 定理</h3>
+<p>分布式系统最多只能<strong>同时满足以下两项</strong>：</p>
+<ul>
+<li><strong>C 一致性：</strong> 每次读到的都是最新写入的数据，或者报错</li>
+<li><strong>A 可用性：</strong> 每个请求都能得到响应，但不保证是最新数据</li>
+<li><strong>P 分区容错：</strong> 网络分区时系统仍然能运行</li>
+</ul>
+<p><strong>网络分区一定会发生，所以实际上是在 CP 和 AP 之间选：</strong></p>
+<ul>
+<li><strong>CP：</strong> 分区期间宁可报错或等待，也不返回旧数据，适合对原子读写有要求的业务（如 ZooKeeper、etcd、HBase）</li>
+<li><strong>AP：</strong> 分区期间返回可能过期的数据，分区恢复后再收敛，适合可以接受最终一致的业务（如 Cassandra、Eureka、DNS）</li>
+</ul>
+<p><strong>国内面试常见补充：</strong> BASE 理论（基本可用、软状态、最终一致）；PACELC 理论：没有分区时，也要在延迟（L）和一致性（C）之间取舍。</p>
+<h3 id="s3-2">3.2 一致性模式</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>写入后读取</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>弱一致</td>
+<td>可能读不到</td>
+<td>实时音视频、游戏状态、Memcached</td>
+</tr>
+<tr>
+<td>最终一致</td>
+<td>一段时间后能读到（通常是毫秒级），数据异步复制</td>
+<td>DNS、邮件、大多数 NoSQL</td>
+</tr>
+<tr>
+<td>强一致</td>
+<td>立刻能读到，数据同步复制</td>
+<td>关系数据库事务、文件系统</td>
+</tr>
+</tbody></table></div>
+<h3 id="s3-3">3.3 可用性模式</h3>
+<p><strong>故障转移：</strong></p>
+<ul>
+<li><strong>主备（Active-Passive）：</strong> 主节点和备节点之间发心跳，心跳中断后备节点接管服务 IP。备节点可以是热备（一直在运行）或冷备（需要启动），冷备的切换时间更长。</li>
+<li><strong>双活（Active-Active）：</strong> 两个节点同时承担流量，靠 DNS 或负载均衡分流。</li>
+<li><strong>缺点：</strong> 需要更多硬件；切换前如果有数据没复制过去，就会丢失。</li>
+</ul>
+<p><strong>复制：</strong> 主从复制、主主复制，详见第八节。</p>
+<p><strong>可用性的计算：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>可用性</th>
+<th>每年停机时间</th>
+<th>每月停机时间</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>99.9%（3 个 9）</td>
+<td>8 小时 45 分</td>
+<td>43 分 49 秒</td>
+</tr>
+<tr>
+<td>99.99%（4 个 9）</td>
+<td>52 分 36 秒</td>
+<td>4 分 23 秒</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>串联：</strong> 两个组件串联时，总可用性等于两者相乘，比单个组件低。比如 99.9% × 99.9% = 99.8%。</li>
+<li><strong>并联：</strong> 两个组件互为备份时，总可用性 = 1 − (1 − A)²，比单个组件高。比如两个 99.9% 并联，得到 99.9999%。</li>
+</ul>
+<h2 id="sec-4">四、DNS</h2>
+<p>把域名解析成 IP，结果会在各级缓存（浏览器、操作系统、运营商）里保存一段时间（TTL）。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>记录类型</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>域名 → IPv4</td>
+</tr>
+<tr>
+<td>CNAME</td>
+<td>域名 → 另一个域名（CDN 接入常用）</td>
+</tr>
+<tr>
+<td>MX</td>
+<td>邮件服务器</td>
+</tr>
+<tr>
+<td>NS</td>
+<td>指定这个域名由哪台 DNS 服务器解析</td>
+</tr>
+</tbody></table></div>
+<p><strong>流量调度：</strong> 加权轮询、按延迟就近解析、按地理位置解析（智能 DNS，国内常用来区分电信和联通线路）。</p>
+<p><strong>缺点：</strong></p>
+<ul>
+<li>解析本身有延迟（可以靠缓存缓解）；</li>
+<li>TTL 导致切换生效慢，故障时不能立刻摘除节点；</li>
+<li>可能被 DDoS 攻击，或者遭到 DNS 劫持（可以用 HTTPDNS 防劫持）。</li>
+</ul>
+<h2 id="sec-5">五、CDN</h2>
+<p>全球分布的边缘节点缓存静态资源（HTML、CSS、JS、图片、视频），用户从最近的节点获取，<strong>源站压力也会大幅降低</strong>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>原理</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>推送式 CDN</td>
+<td>内容更新时主动推送到 CDN，由你控制过期时间</td>
+<td>流量小、内容更新少</td>
+</tr>
+<tr>
+<td>拉取式 CDN</td>
+<td>用户第一次请求时，CDN 回源拉取并缓存，到 TTL 过期</td>
+<td>流量大，<strong>最常用</strong></td>
+</tr>
+</tbody></table></div>
+<p><strong>缺点：</strong> 按流量计费，成本不低；TTL 内的内容可能是旧的（用 URL 带版本号或主动刷新解决）；需要改写静态资源的 URL，指向 CDN 域名。</p>
+<h2 id="sec-6">六、负载均衡与反向代理</h2>
+<h3 id="s6-1">6.1 负载均衡</h3>
+<p><strong>作用：</strong> 把请求分发给多台服务器，自动摘除不健康的节点；还可以做 SSL 卸载、会话保持。</p>
+<p><strong>分发算法：</strong> 随机、轮询、加权轮询、最少连接、按会话或 Cookie 保持、四层或七层哈希（一致性哈希）。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层次</th>
+<th>依据</th>
+<th>特点</th>
+<th>国内常用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>四层（传输层）</td>
+<td>IP 和端口</td>
+<td>只转发数据包，不解析内容，<strong>性能高</strong></td>
+<td>LVS、云厂商的 SLB/NLB、F5</td>
+</tr>
+<tr>
+<td>七层（应用层）</td>
+<td>HTTP 头、URL、Cookie</td>
+<td>能按路径路由、改写请求，功能更灵活，性能稍低</td>
+<td>Nginx、HAProxy、Envoy、云 ALB</td>
+</tr>
+</tbody></table></div>
+<p><strong>常见组合：</strong> LVS（四层）在前，Nginx（七层）在后，再到应用服务器。</p>
+<p><strong>缺点：</strong> 负载均衡器自己可能成为瓶颈或单点，需要主备或集群部署（比如 Keepalived 加虚拟 IP）。</p>
+<h3 id="s6-2">6.2 反向代理</h3>
+<p>把后端服务集中暴露成一个统一入口：</p>
+<ul>
+<li><strong>安全：</strong> 隐藏后端的地址，限制连接数；</li>
+<li><strong>扩展：</strong> 后端可以随意扩缩容；</li>
+<li><strong>功能：</strong> SSL 终止、压缩、静态文件缓存、直接返回静态资源。</li>
+</ul>
+<p><strong>和负载均衡的区别：</strong> 只有一台后端服务器时，反向代理也有意义；负载均衡要有多台后端才有意义。Nginx 两者都能做。</p>
+<p><strong>缺点：</strong> 增加了一层复杂度，自身也可能成为单点。</p>
+<h2 id="sec-7">七、应用层与微服务</h2>
+<ul>
+<li><strong>Web 层和应用层分离：</strong> 两者可以独立扩展，比如读接口和写接口分开部署。</li>
+<li><strong>微服务：</strong> 一组可以独立部署的小服务，每个服务负责一个业务能力，通过 HTTP 或 RPC 通信。</li>
+<li><strong>服务发现：</strong> Consul、etcd、ZooKeeper、Nacos、Eureka，配合健康检查使用。</li>
+<li><strong>缺点：</strong> 部署和运维复杂度大幅增加；分布式事务、链路追踪、接口版本管理都要单独处理。</li>
+</ul>
+<p>站内详细内容：<a href="/posts/architect/design-architecture-handbook/#sec-3">设计与架构手册 · 微服务</a></p>
+<h2 id="sec-8">八、数据库</h2>
+<h3 id="s8-1">8.1 关系数据库的扩展手段</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>手段</th>
+<th>做法</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>主从复制</strong></td>
+<td>主库负责写，复制到从库，从库负责读</td>
+<td>读能力可以扩展；主库挂了可以把从库提为主库</td>
+<td>复制有延迟，可能读到旧数据；写能力扩展不了；从库太多时复制压力大</td>
+</tr>
+<tr>
+<td><strong>主主复制</strong></td>
+<td>两个主库都能写，互相复制</td>
+<td>写的高可用</td>
+<td>需要处理冲突；ID 生成、一致性都更复杂；通常是松散一致</td>
+</tr>
+<tr>
+<td><strong>联合（按功能拆库）</strong></td>
+<td>用户库、商品库、订单库分开</td>
+<td>每个库更小，缓存命中率高；可以并行写</td>
+<td>跨库关联查询要在应用层处理</td>
+</tr>
+<tr>
+<td><strong>分片</strong></td>
+<td>同一张表按 Key 拆到多个库（按用户 ID 哈希、按范围）</td>
+<td>读写都能扩展；单个分片故障影响范围小</td>
+<td>跨分片查询难；数据倾斜；扩容要迁移数据；运维复杂</td>
+</tr>
+<tr>
+<td><strong>反范式</strong></td>
+<td>冗余字段，减少关联查询</td>
+<td>读得快</td>
+<td>写入要更新多处；存在不一致的风险</td>
+</tr>
+<tr>
+<td><strong>SQL 调优</strong></td>
+<td>合适的数据类型、索引、避免全表扫描、分区、慢查询分析</td>
+<td>成本低</td>
+<td>需要持续投入</td>
+</tr>
+</tbody></table></div>
+<p><strong>扩展的顺序：</strong> SQL 调优和索引 → 加缓存 → 读写分离 → 按功能拆库 → 分片。每一步都会让复杂度上一个台阶，<strong>不要过早分片</strong>。</p>
+<p>站内详细内容：<a href="/posts/mysql/mysql-handbook/">数据库手册</a> · <a href="/posts/mysql/mysql-interview/">MySQL 题</a></p>
+<h3 id="s8-2">8.2 NoSQL</h3>
+<p>NoSQL 大多遵循 <strong>BASE</strong> 而不是 ACID，优先保证可用性。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>模型</th>
+<th>适合</th>
+<th>代表</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>键值</td>
+<td>Key → Value，O(1) 读写</td>
+<td>缓存、会话、计数器</td>
+<td>Redis、Memcached、DynamoDB</td>
+</tr>
+<tr>
+<td>文档</td>
+<td>Key → JSON/BSON 文档，可以按字段查询</td>
+<td>结构经常变化的业务对象</td>
+<td>MongoDB、Couchbase、Elasticsearch</td>
+</tr>
+<tr>
+<td>宽列</td>
+<td>行键 → 列族 → 列，按时间戳多版本</td>
+<td>海量写入、时间序列</td>
+<td>HBase、Cassandra、Bigtable</td>
+</tr>
+<tr>
+<td>图</td>
+<td>节点和边</td>
+<td>社交关系、推荐、风控</td>
+<td>Neo4j、JanusGraph</td>
+</tr>
+</tbody></table></div>
+<h3 id="s8-3">8.3 SQL 还是 NoSQL</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>选 SQL</th>
+<th>选 NoSQL</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>数据结构化、关系明确</td>
+<td>半结构化数据、结构经常变化</td>
+</tr>
+<tr>
+<td>需要复杂关联查询和事务</td>
+<td>不需要关联查询</td>
+</tr>
+<tr>
+<td>一致性要求高</td>
+<td>能接受最终一致</td>
+</tr>
+<tr>
+<td>生态成熟、人员好招</td>
+<td>海量写入或超低延迟（TB 到 PB 级、每秒数十万次）</td>
+</tr>
+</tbody></table></div>
+<p><strong>适合 NoSQL 的数据：</strong> 埋点和日志、排行榜、临时数据（购物车、会话）、元数据和配置、高频访问的 KV 表。</p>
+<p><strong>实际情况：</strong> 大多数系统是<strong>混合使用</strong>：核心交易数据放 MySQL，缓存放 Redis，搜索放 Elasticsearch，日志放 ClickHouse 或 HBase。</p>
+<h2 id="sec-9">九、缓存</h2>
+<h3 id="s9-1">9.1 缓存层级</h3>
+<p>客户端（浏览器、App）→ CDN → Web 服务器（反向代理缓存）→ 应用内（本地缓存，如 Caffeine）→ 分布式缓存（Redis）→ 数据库自身的缓存（Buffer Pool）</p>
+<p><strong>缓存的粒度：</strong></p>
+<ul>
+<li><strong>缓存查询结果：</strong> 简单，但失效难以精确控制。</li>
+<li><strong>缓存对象：</strong> 推荐。数据变化时只需要让对应的对象失效，也可以异步预热。</li>
+</ul>
+<h3 id="s9-2">9.2 四种更新模式</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模式</th>
+<th>读</th>
+<th>写</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>旁路缓存（Cache-Aside）</strong></td>
+<td>先查缓存，没有就查数据库，再回填缓存</td>
+<td>先写数据库，再<strong>删除</strong>缓存</td>
+<td>只缓存被访问的数据；缓存挂了还能降级查数据库</td>
+<td>第一次读一定不命中；短暂不一致</td>
+</tr>
+<tr>
+<td><strong>直写（Write-Through）</strong></td>
+<td>直接读缓存</td>
+<td>写缓存，由缓存同步写数据库</td>
+<td>缓存始终是最新的</td>
+<td>写入慢；写进去的数据可能从来没人读</td>
+</tr>
+<tr>
+<td><strong>回写（Write-Behind）</strong></td>
+<td>直接读缓存</td>
+<td>只写缓存，异步批量写数据库</td>
+<td>写入非常快</td>
+<td>缓存宕机会丢数据；实现复杂</td>
+</tr>
+<tr>
+<td><strong>提前刷新（Refresh-Ahead）</strong></td>
+<td>在数据过期前自动刷新热点数据</td>
+<td>—</td>
+<td>热点数据读取延迟低</td>
+<td>预测不准会浪费资源</td>
+</tr>
+</tbody></table></div>
+<p><strong>国内面试最常问的是旁路缓存的一致性</strong>，比如延迟双删、订阅 binlog 删除缓存，详见 <a href="/posts/redis/redis-interview/#q6">Redis 题 · 缓存一致性</a>。</p>
+<p><strong>缓存的通用缺点：</strong> 一致性问题；增加了一个组件；缓存失效策略难设计；还有穿透、击穿、雪崩问题，详见<a href="/posts/redis/redis-handbook/">缓存手册</a>。</p>
+<h2 id="sec-10">十、异步</h2>
+<ul>
+<li><strong>消息队列：</strong> 接收、保存、投递消息，生产者和消费者解耦（Kafka、RocketMQ、RabbitMQ）。</li>
+<li><strong>任务队列：</strong> 接收任务和数据，执行完返回结果，支持调度和重试（Celery、XXL-Job，以及基于 MQ 实现的任务系统）。</li>
+<li><strong>用户体验：</strong> 耗时操作先返回「处理中」，完成后再通知用户。</li>
+</ul>
+<p><strong>背压（Back Pressure）：</strong> 队列无限增长会耗尽内存，处理延迟也会越来越高。所以<strong>要限制队列长度</strong>，队列满了就拒绝或者让生产者等待（比如返回 HTTP 503，客户端指数退避重试）。线程池的有界队列加拒绝策略也是同样的思路。</p>
+<p><strong>缺点：</strong> 简单的同步调用加上异步，反而会增加延迟和复杂度。</p>
+<p>站内详细内容：<a href="/posts/mq/mq-handbook/">MQ 手册</a></p>
+<h2 id="sec-11">十一、通信</h2>
+<h3 id="s11-1">11.1 HTTP 方法</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>用途</th>
+<th>幂等</th>
+<th>安全（只读）</th>
+<th>可缓存</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td>读取</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>POST</td>
+<td>创建、执行操作</td>
+<td>❌</td>
+<td>❌</td>
+<td>一般不缓存</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td>整体创建或替换</td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td>部分更新</td>
+<td>❌（取决于实现）</td>
+<td>❌</td>
+<td>❌</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td>删除</td>
+<td>✅</td>
+<td>❌</td>
+<td>❌</td>
+</tr>
+</tbody></table></div>
+<h3 id="s11-2">11.2 TCP 与 UDP</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>TCP</th>
+<th>UDP</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>连接</td>
+<td>三次握手建立连接</td>
+<td>无连接</td>
+</tr>
+<tr>
+<td>可靠性</td>
+<td>有序、重传、流量控制、拥塞控制</td>
+<td>不保证</td>
+</tr>
+<tr>
+<td>开销</td>
+<td>头部大，有连接状态</td>
+<td>头部小</td>
+</tr>
+<tr>
+<td>适用</td>
+<td>Web、数据库、文件传输</td>
+<td>音视频、游戏、DNS、QUIC（HTTP/3 在 UDP 之上实现了可靠传输）</td>
+</tr>
+</tbody></table></div>
+<h3 id="s11-3">11.3 RPC 与 REST</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>RPC（gRPC、Dubbo、Thrift）</th>
+<th>REST</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>抽象</td>
+<td>调用远程方法（动词）</td>
+<td>操作资源（名词 + HTTP 方法）</td>
+</tr>
+<tr>
+<td>协议</td>
+<td>二进制（Protobuf），通常走 HTTP/2</td>
+<td>JSON + HTTP</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>高</td>
+<td>中</td>
+</tr>
+<tr>
+<td>耦合</td>
+<td>客户端和服务端强耦合（共享 IDL）</td>
+<td>松耦合，可以被缓存</td>
+</tr>
+<tr>
+<td>适用</td>
+<td>内部服务之间调用</td>
+<td>对外开放的 API、浏览器</td>
+</tr>
+</tbody></table></div>
+<p><strong>国内常见做法：</strong> 对外用 REST 或 GraphQL，内部用 gRPC 或 Dubbo。</p>
+<h2 id="sec-12">十二、安全</h2>
+<ul>
+<li>传输和存储都要加密（HTTPS / TLS，敏感字段加密存储）</li>
+<li>所有用户输入都要校验和转义，防止 XSS 和 SQL 注入；SQL 一律参数化</li>
+<li>最小权限原则</li>
+<li>详细内容：<a href="/posts/react/market-hot-questions/">前端市场高频题 · XSS/CSRF</a> · <a href="/posts/ai/ai-engineer-tiered-interview/#q13">AI 安全</a></li>
+</ul>
+<hr>
+<h2 id="速记-系统设计常用取舍">速记：系统设计常用取舍</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>取舍</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>性能 vs 可扩展性</td>
+<td>单机很快，不代表能扩展</td>
+</tr>
+<tr>
+<td>延迟 vs 吞吐</td>
+<td>批量处理能提高吞吐，但会增加延迟</td>
+</tr>
+<tr>
+<td>一致性 vs 可用性</td>
+<td>分区时 CAP 只能选一个</td>
+</tr>
+<tr>
+<td>范式 vs 反范式</td>
+<td>写入方便 vs 读取快</td>
+</tr>
+<tr>
+<td>SQL vs NoSQL</td>
+<td>关系和事务 vs 规模和灵活</td>
+</tr>
+<tr>
+<td>同步 vs 异步</td>
+<td>简单 vs 解耦和削峰</td>
+</tr>
+<tr>
+<td>推 vs 拉</td>
+<td>实时 vs 可控（CDN、Feed、MQ 都有这个取舍）</td>
+</tr>
+</tbody></table></div>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/system-design/overview/">系统设计入门导读</a></li>
+<li><a href="/posts/system-design/estimation/">估算与延迟数字</a></li>
+<li><a href="/posts/system-design/design-questions/">系统设计题（primer 版）</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

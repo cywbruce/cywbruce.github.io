@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>浏览器原理与前端性能面试题库（含追问链与定级指南）</h1><time dateTime="2026-11-20">2026-11-20</time><div class="post-body"><blockquote>
+<p>适用场景：面试官用一套递进问题，把候选人对 <strong>浏览器渲染机制与前端性能</strong> 的真实深度&quot;问出来&quot;。
+核心原则：<strong>浏览器题最终都会落到&quot;多进程架构 → 渲染流水线 → 事件循环 → 缓存 → 可量化性能&quot;这条主线</strong>。只会调 API、背&quot;重排重绘&quot;定义，却讲不清一次点击为何卡顿的人，基本停留在记忆层。
+配套：本题库与《计算机网络-面试题库》互补——网络题聚焦 TCP/HTTP 协议原理，本题聚焦浏览器侧渲染、执行与性能，避免重复。</p>
+</blockquote>
+<hr>
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#part-0">Part 0：30 秒标准总答（判断候选人是否入门）</a></li>
+<li><a href="#part-1">Part 1：基础认知题（架构与重排重绘）</a></li>
+<li><a href="#part-2">Part 2：底层原理题（渲染流水线、合成、事件循环、缓存）</a></li>
+<li><a href="#part-3">Part 3：核心区分度题（题眼，定级主战场）</a></li>
+<li><a href="#part-4">Part 4：实战与陷阱题（性能指标、调优、安全）</a></li>
+<li><a href="#part-5">Part 5：2026 新趋势（INP、View Transitions、Speculation Rules）</a></li>
+<li><a href="#part-6">Part 6：能否用它定级？如何定级</a></li>
+<li><a href="#part-7">附录：面试官速查表</a></li>
+</ul>
+<hr>
+<p><a id="part-0"></a></p>
+<h2 id="part-0-30-秒标准总答">Part 0：30 秒标准总答</h2>
+<p><strong>Q：谈谈你对浏览器工作原理与前端性能优化的理解。</strong></p>
+<p><strong>标准答法（30 秒，涵盖五个得分点）：</strong></p>
+<blockquote>
+<p>现代浏览器是<strong>多进程架构</strong>——浏览器进程统筹 UI，每个标签页有独立的<strong>渲染进程</strong>（含主线程、合成线程等），还有 GPU 进程、网络进程；<strong>站点隔离</strong>让不同站点跑在独立进程里，兼顾安全与稳定。</p>
+<p>页面呈现走一条<strong>渲染流水线</strong>：解析 HTML/CSS → DOM/CSSOM → Render Tree → Layout → Paint → <strong>Composite</strong> 上屏；改几何属性会<strong>重排</strong>，只改外观会<strong>重绘</strong>，而 transform/opacity 可只在合成层由 GPU 处理。</p>
+<p>JS 执行靠<strong>事件循环</strong>协调：同步任务入调用栈，回调分宏/微任务，每轮宏任务后清空微任务，渲染前执行 requestAnimationFrame。</p>
+<p>性能上，<strong>缓存</strong>分强缓存（Cache-Control）与协商缓存（ETag/Last-Modified），配合 Service Worker、内存/磁盘缓存减少网络；V8 用<strong>解释执行 + JIT</strong>、隐藏类与内联缓存加速。</p>
+<p>体验看 <strong>Core Web Vitals</strong>：LCP（加载）、INP（交互，已取代 FID）、CLS（视觉稳定），优化围绕拆长任务、减少重排、预加载与图片优化展开。</p>
+</blockquote>
+<p><strong>评分要点：</strong> 多进程 / 渲染流水线 / 事件循环 / 缓存 / Core Web Vitals 五点对应入门到高级。能讲清&quot;重排重绘区别 + 微任务时序&quot;的直接往 Part 2/3 追问。</p>
+<hr>
+<p><a id="part-1"></a></p>
+<h2 id="part-1-基础认知题">Part 1：基础认知题（架构与重排重绘）</h2>
+<h3 id="q1-浏览器有哪些主要进程与线程-多进程架构的优缺点-什么是站点隔离">Q1. 浏览器有哪些主要进程与线程？多进程架构的优缺点？什么是站点隔离？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>浏览器进程</strong>：地址栏、书签、前进后退、子进程管理；<strong>渲染进程</strong>：每标签页一个，含<strong>主线程</strong>（DOM/样式/布局/JS/事件）、<strong>合成线程</strong>、光栅线程、IO 线程；<strong>GPU 进程</strong>：GPU 命令与合成；<strong>网络进程</strong>：请求与缓存。</li>
+<li><strong>优点</strong>：故障隔离（一页崩溃不影响其他）、安全隔离（沙箱）、利用多核；<strong>缺点</strong>：<strong>内存开销大</strong>（每进程独占基础内存）、进程间通信成本。</li>
+<li><strong>站点隔离</strong>：让<strong>不同站点</strong>（含跨站 iframe）运行在不同渲染进程，防止同进程内互相读内存，主要防御 <strong>Spectre</strong> 侧信道攻击。</li>
+</ul>
+<p><strong>追问 1：渲染进程里主线程与合成线程如何分工？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 主线程负责解析、执行 JS、样式计算、Layout、Paint 和事件分发；合成线程负责图层光栅化后交 GPU 合成。<strong>合成线程可在主线程被 JS 阻塞时继续处理滚动合成</strong>（合成器滚动不卡的原因），但 JS 在主线程，长任务仍会让交互卡顿。</p>
+</blockquote>
+<p><strong>追问 2：既然内存开销大，为何不退回单进程？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 现代网页复杂且不可信，稳定性与安全性收益远大于内存成本；优化方向是<strong>按站点复用/合并进程</strong>缓解内存，而非退回单进程。</p>
+</blockquote>
+<hr>
+<h3 id="q2-什么是重排-reflow-与重绘-repaint-何时触发-render-tree-与-dom-有何不同">Q2. 什么是重排（reflow）与重绘（repaint）？何时触发？Render Tree 与 DOM 有何不同？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>重排</strong>：元素<strong>几何属性</strong>（尺寸/位置/结构）变化，重新计算布局。触发：增删/移动 DOM、改 width/height/padding/font-size/position、窗口 resize、字体加载、<strong>读取</strong> <code>offsetWidth</code>/<code>scrollTop</code>/<code>getBoundingClientRect()</code>（强制同步布局）。</li>
+<li><strong>重绘</strong>：只改<strong>外观</strong>（color/background-color/box-shadow/visibility），重新绘制像素，不重算布局。</li>
+<li>关系：<strong>重排一定重绘，重绘不一定重排</strong>；重排成本远高于重绘。</li>
+<li><strong>Render Tree</strong>：DOM + CSSOM 合成，只含<strong>可见节点</strong>及其计算样式，是 DOM 的可见子集。</li>
+</ul>
+<p><strong>追问 1：<code>display:none</code> 与 <code>visibility:hidden</code> 区别？<code>&lt;script&gt;</code> 为何阻塞解析，defer/async 区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>display:none</code> <strong>不进入 Render Tree</strong>、不占位；<code>visibility:hidden</code> <strong>进入</strong>、占位但不可见，改回只重绘不重排。<code>&lt;script&gt;</code> 可能改 DOM/CSSOM，故暂停解析先执行；<code>defer</code> 异步下载、HTML 解析完后按顺序执行，<code>async</code> 下载完立即执行、不保证顺序。</p>
+</blockquote>
+<p><strong>追问 2：什么是&quot;强制同步布局&quot;（layout thrashing）？如何避免？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 循环中交替&quot;写样式 → 读几何属性&quot;，读操作迫使浏览器立即重排以返回准确值，引发反复重排。避免：<strong>读写分离</strong>（先批量读、再批量写）、缓存几何值、用 rAF 集中处理、用 transform 代替布局属性动画。</p>
+</blockquote>
+<hr>
+<p><a id="part-2"></a></p>
+<h2 id="part-2-底层原理题">Part 2：底层原理题（渲染流水线、合成、事件循环、缓存）</h2>
+<blockquote>
+<p>&quot;会调 API&quot;与&quot;懂浏览器内核&quot;的分水岭，L2→L3 的关键。</p>
+</blockquote>
+<h3 id="q3-详细讲从-dom-到像素的渲染流水线及每层产物">Q3. 详细讲从 DOM 到像素的渲染流水线及每层产物。</h3>
+<p><strong>标准答案：</strong>（能完整讲下来基本 L3）</p>
+<pre><code>HTML/CSS 源码 → Parse → DOM Tree + CSSOM
+   ├─ Style Calculation → Render Tree（可见节点+计算样式）
+   ├─ Layout（重排：算几何）→ Layout Tree
+   ├─ Layerize（分层）→ Layer Tree（图层树）
+   ├─ Paint（生成绘制指令）→ Display List
+   └─ Raster（光栅化，可 GPU 加速）→ Composite（GPU 合成）→ 屏幕像素
+</code></pre>
+<ul>
+<li><strong>Style Calculation</strong>：DOM/CSSOM 匹配，算每节点最终样式；<strong>Layout</strong>：从根计算几何；<strong>Layerize</strong>：按层叠上下文、<code>will-change</code>、3D transform 分层；<strong>Paint</strong>：生成绘制指令；<strong>Raster + Composite</strong>：图层位图化并由 GPU 合成上屏。</li>
+</ul>
+<p><strong>追问 1：为什么要分层？越多越好吗？Paint 和 Raster 有何区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 分层让独立变化区域<strong>不必整体重绘</strong>，便于 GPU 并行合成；但图层过多会<strong>显存上涨、纹理上传与合成开销增大</strong>（层爆炸）。Paint 是<strong>生成绘制指令</strong>（主线程），Raster 是<strong>把指令转成像素位图</strong>（可由合成/光栅线程或 GPU 完成，不阻塞主线程）。</p>
+</blockquote>
+<hr>
+<h3 id="q4-为什么-transform-opacity-不触发重排重绘-什么是图层提升与-层爆炸">Q4. 为什么 transform / opacity 不触发重排重绘？什么是图层提升与&quot;层爆炸&quot;？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li>元素被提升到<strong>独立合成层</strong>后，改 <code>transform</code>/<code>opacity</code> 只改变图层的<strong>合成变换参数</strong>，不涉及布局与绘制，由合成线程/GPU 直接重合成，故不触发重排重绘——这类属性称&quot;<strong>只影响合成的属性</strong>&quot;。</li>
+<li>对比：<code>left</code>/<code>width</code> 触发 Layout，<code>background-color</code> 触发 Paint。</li>
+<li><strong>图层提升方式</strong>：<code>transform: translateZ(0)</code>、<code>will-change: transform/opacity</code>、3D transform、<code>position:fixed</code>、<code>&lt;video&gt;</code>、<code>&lt;canvas&gt;</code> 及层叠上下文隐式提升。</li>
+<li><strong>层爆炸</strong>：过度提升致图层激增，<strong>显存与合成管理成本反超收益</strong>，内存上涨、掉帧；应精准提升、动画结束即移除。</li>
+</ul>
+<p><strong>追问 1：<code>will-change</code> 为何不能滥用、要&quot;用完即弃&quot;？GPU 加速一定更快吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> <code>will-change</code> 会让浏览器<strong>提前建层并常驻</strong>，长期挂大量元素持续占显存，动画结束应移除。GPU 加速适合大规模像素/合成运算，但小元素、简单动画收益有限，CPU→GPU 传输也有成本，需实测。</p>
+</blockquote>
+<hr>
+<h3 id="q5-讲清浏览器事件循环完整流程-promise-then-与-settimeout-顺序-及-node-与浏览器的差异">Q5. 讲清浏览器事件循环完整流程，Promise.then 与 setTimeout 顺序，及 Node 与浏览器的差异。</h3>
+<p><strong>标准答案：</strong>（题眼，定级重点）</p>
+<ul>
+<li><strong>调用栈</strong>执行同步代码；异步回调入<strong>宏任务队列</strong>（script、setTimeout、I/O、UI 事件）或<strong>微任务队列</strong>（Promise.then/catch/finally、MutationObserver、queueMicrotask）。</li>
+</ul>
+<p><strong>一轮循环（tick）：</strong></p>
+<ol>
+<li>从宏任务队列取<strong>一个</strong>执行（整段 <code>&lt;script&gt;</code> 即第一个宏任务）；</li>
+<li>产生的微任务入微任务队列，宏任务入宏任务队列；</li>
+<li>当前宏任务结束，<strong>清空微任务队列</strong>（微任务中新产生的微任务也在本轮执行完）；</li>
+<li>判断渲染：执行 <strong>rAF 回调</strong> → Layout → Paint → Composite；</li>
+<li>取下一个宏任务。</li>
+</ol>
+<p><strong>顺序结论</strong>：同轮内 <strong>Promise.then（微）先于 setTimeout（宏）</strong>。</p>
+<pre><code class="language-js">console.log(&#39;1&#39;);                                  // 同步
+setTimeout(() =&gt; console.log(&#39;4&#39;), 0);            // 宏 → 下一轮
+Promise.resolve().then(() =&gt; console.log(&#39;3&#39;));   // 微 → 本轮清空
+console.log(&#39;2&#39;);                                  // 同步 → 输出 1 2 3 4
+</code></pre>
+<p><strong>Node 差异（简要）</strong>：基于 libuv 的<strong>阶段</strong>（timers → pending callbacks → poll → check → close callbacks）；<code>setImmediate</code> 在 check 阶段，<code>process.nextTick</code> 优先级<strong>高于微任务</strong>；Node 11+ 微任务时机已与浏览器趋同。</p>
+<p><strong>追问 1：微任务里不断套微任务会怎样？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 微任务必须<strong>本轮全部清空</strong>，若递归产生微任务会<strong>阻塞宏任务与渲染</strong>，页面卡死——这是微任务高优先级的代价。</p>
+</blockquote>
+<p><strong>追问 2：为何 <code>process.nextTick</code> 可能造成 Node I/O 饥饿？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 它在阶段之间<strong>全部清空</strong>，递归调用会无限占用事件循环，I/O 回调永不执行；应把重计算放到 <code>setImmediate</code>。</p>
+</blockquote>
+<hr>
+<h3 id="q6-强缓存与协商缓存是什么-缓存位置有哪些-用户行为如何影响缓存">Q6. 强缓存与协商缓存是什么？缓存位置有哪些？用户行为如何影响缓存？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>强缓存</strong>：不发请求直接用本地。<code>Cache-Control</code>（HTTP/1.1，优先）：<code>max-age</code>、<code>no-cache</code>（走协商）、<code>no-store</code>、<code>public/private</code>；<code>Expires</code>（HTTP/1.0，绝对时间，已被取代）。</li>
+<li><strong>协商缓存</strong>：带条件头问服务器，未变返回 <strong>304 Not Modified</strong>。<code>ETag</code>/<code>If-None-Match</code>（精度高）优先级高于 <code>Last-Modified</code>/<code>If-Modified-Since</code>（秒级）。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>缓存位置（查找优先级）</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Service Worker</strong></td>
+<td>开发者可控，可离线、精细策略，最高优先级</td>
+</tr>
+<tr>
+<td><strong>Memory Cache</strong></td>
+<td>内存，最快，进程结束失效，缓存小资源/当前页</td>
+</tr>
+<tr>
+<td><strong>Disk Cache</strong></td>
+<td>磁盘，持久、容量大，读取稍慢</td>
+</tr>
+<tr>
+<td><strong>Push Cache</strong></td>
+<td>HTTP/2 推送，生命周期短</td>
+</tr>
+<tr>
+<td>网络请求</td>
+<td>以上未命中才发起</td>
+</tr>
+</tbody></table></div>
+<p><strong>追问 1：<code>from memory cache</code> 与 <code>from disk cache</code> 区别？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 前者从内存读、<strong>最快但关闭标签即失效</strong>；后者从磁盘读、<strong>持久但稍慢</strong>。同会话刷新多命中内存，重开浏览器/新标签多命中磁盘。</p>
+</blockquote>
+<p><strong>追问 2：F5、Ctrl+F5、地址栏回车的缓存行为？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 地址栏回车/新开页面：<strong>强缓存有效</strong>；F5：强缓存失效（带 <code>max-age=0</code>）、<strong>协商缓存仍生效</strong>，可能 304；Ctrl+F5：强/协商缓存<strong>都失效</strong>（<code>no-cache</code> 且不发条件头），返回 200 全量；前进后退多从 bfcache/内存缓存恢复。</p>
+</blockquote>
+<hr>
+<p><a id="part-3"></a></p>
+<h2 id="part-3-核心区分度题">Part 3：核心区分度题（题眼，定级主战场）</h2>
+<blockquote>
+<p>全题的题眼——rAF 时序、V8 与 GC 直接决定 L3 还是 L4/L5。</p>
+</blockquote>
+<h3 id="q7-mutationobserver-requestanimationframe-async-await-在事件循环里的时机">Q7. MutationObserver、requestAnimationFrame、async/await 在事件循环里的时机？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>MutationObserver</strong>：监听 DOM 变化的<strong>微任务</strong>，DOM 变动后、渲染前<strong>批量异步触发</strong>（回调为变动记录数组），避免同步监听的性能问题。</li>
+<li><strong>rAF</strong>：<strong>每次渲染前</strong>执行，与刷新率同步（60Hz≈16.7ms/帧）；后台标签<strong>自动暂停</strong>，适合逐帧动画。</li>
+<li><strong>async/await</strong>：<code>await</code> 后表达式<strong>同步执行</strong>，<code>await</code> 把后续代码包装成 <strong>Promise.then 微任务</strong>让出执行权，故其后代码在本轮微任务阶段恢复。</li>
+</ul>
+<pre><code class="language-js">async function f() { console.log(&#39;A&#39;); await 0; console.log(&#39;B&#39;); } f(); console.log(&#39;C&#39;); // A → C → B
+</code></pre>
+<p><strong>追问：rAF 与 setTimeout(fn,16) 做动画哪个更稳？<code>queueMicrotask</code> 与 Promise.then 有区别吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> rAF 更稳——setTimeout 延迟不精确（受事件循环拥堵影响），易与刷新率不同步致掉帧；rAF 对齐绘制节奏且后台暂停。两者都是微任务、时机一致；<code>queueMicrotask</code> 更轻量、语义直接，Promise.then 会创建 Promise 对象有额外开销。</p>
+</blockquote>
+<hr>
+<h3 id="q8-长任务-long-task-为何卡顿-如何排查与拆解">Q8. 长任务（Long Task）为何卡顿？如何排查与拆解？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>长任务</strong>：主线程执行超 <strong>50ms</strong> 的任务，独占主线程，使微任务、用户回调、rAF、Layout/Paint 全部推迟，表现为<strong>点击无响应、掉帧、卡住</strong>。</li>
+<li>与流水线关联：JS 卡在&quot;执行&quot;阶段，渲染流水线拿不到主线程就无法产新帧。</li>
+<li><strong>排查</strong>：DevTools <strong>Performance 火焰图</strong>定位耗时函数；<strong>PerformanceObserver</strong> 监听 <code>longtask</code> 上报；Lighthouse 的 <strong>TBT</strong> 量化阻塞。</li>
+<li><strong>拆解</strong>：切块后用 <code>setTimeout(0)</code>/<code>queueMicrotask</code>/<code>scheduler.yield()</code> <strong>让出主线程</strong>；纯计算移入 <strong>Web Worker</strong>；高频事件<strong>防抖/节流</strong>；虚拟列表减 DOM。</li>
+</ul>
+<p><strong>追问：INP 与长任务是何关系？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> INP 衡量&quot;交互到下一帧绘制&quot;的延迟，长任务是其变差的<strong>主因</strong>——交互回调被阻塞，输入延迟与处理时间变长；优化 INP 核心就是拆长任务、减主线程工作。</p>
+</blockquote>
+<hr>
+<h3 id="q9-v8-如何执行-js-解释执行-jit-隐藏类-内联缓存各解决什么问题">Q9. V8 如何执行 JS？解释执行、JIT、隐藏类、内联缓存各解决什么问题？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>解析→字节码→执行</strong>：Parser 生成 AST，<strong>Ignition 解释器</strong>编译为字节码执行。</li>
+<li><strong>JIT</strong>：运行时统计热点，由 <strong>TurboFan</strong> 编译成机器码加速；假设失效则 <strong>deopt</strong> 退回字节码。&quot;解释执行 + JIT&quot;兼顾启动与峰值性能。</li>
+<li><strong>隐藏类（Hidden Class/Map）</strong>：记录对象<strong>属性布局（形状）</strong>，形状相同者共享，属性可按固定偏移定位；<strong>动态增删属性会改变隐藏类</strong>拖慢访问。</li>
+<li><strong>内联缓存（IC）</strong>：缓存&quot;隐藏类 → 属性位置&quot;结果供下次直接命中；调用点分<strong>单态（最快）→ 多态 → 巨态（最慢）</strong>。</li>
+</ul>
+<p><strong>追问 1：如何&quot;迎合&quot;隐藏类与 IC？为何不全编译机器码？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 构造函数里<strong>按固定顺序一次性声明所有属性</strong>，不事后 <code>delete</code>/新增，同类对象属性与顺序一致，保持单态。不全量编译是因机器码<strong>启动慢、耗内存</strong>；解释器立即执行 + JIT 只编热点，是启动与效率的最优折中。</p>
+</blockquote>
+<hr>
+<h3 id="q10-v8-垃圾回收机制-常见内存泄漏与排查">Q10. V8 垃圾回收机制？常见内存泄漏与排查？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>分代回收</strong>：<strong>新生代</strong>存活短，用 <strong>Scavenge（复制算法，From/To 半区）</strong>；<strong>老生代</strong>存活久，用<strong>标记-清除 + 标记-整理</strong>，配合<strong>增量/并发标记</strong>减少 STW 停顿。</li>
+<li><strong>常见泄漏</strong>：① 意外全局变量；② 未清理的 <code>setInterval</code>；③ 未移除的事件监听；④ 闭包持有大对象/DOM；⑤ 已移除 DOM 仍被 JS 引用（<strong>游离 DOM</strong>）。</li>
+<li><strong>排查</strong>：DevTools <strong>Memory 面板</strong>拍 Heap Snapshot 并<strong>对比</strong>看增长，用 <strong>Retainers 保留树</strong>找引用链；<strong>Allocation timeline</strong> 定位分配点；Performance Monitor 看 JS Heap 是否持续上升不回落。</li>
+</ul>
+<p><strong>追问 1：有闭包就一定泄漏吗？如何避免监听器泄漏？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不是。闭包会<strong>延长引用变量生命周期</strong>，只有&quot;被长期持有 + 引用大对象&quot;才泄漏。避免：销毁时 <code>removeEventListener</code>、用 <code>AbortController.signal</code> 统一注销、优先事件委托、不用匿名函数注册。</p>
+</blockquote>
+<hr>
+<p><a id="part-4"></a></p>
+<h2 id="part-4-实战与陷阱题">Part 4：实战与陷阱题（性能指标、调优、安全）</h2>
+<h3 id="q11-什么是-core-web-vitals-lcp-inp-cls-衡量什么-达标线-如何优化">Q11. 什么是 Core Web Vitals？LCP/INP/CLS 衡量什么、达标线、如何优化？</h3>
+<p><strong>标准答案：</strong> 以真实体验为中心，取<strong>字段数据（CrUX/RUM）第 75 百分位</strong>评估：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th>含义</th>
+<th>Good 线</th>
+<th>优化方向</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>LCP</strong></td>
+<td>最大内容元素渲染完成时间</td>
+<td>≤ 2.5s</td>
+<td>优化 TTFB、preload 关键资源、WebP/AVIF + 响应式、内联关键 CSS、去阻塞 JS</td>
+</tr>
+<tr>
+<td><strong>INP</strong></td>
+<td>交互到下一帧绘制延迟（取较高分位）</td>
+<td>≤ 200ms</td>
+<td>拆长任务、减 JS、yield、缩小 DOM 更新、防抖</td>
+</tr>
+<tr>
+<td><strong>CLS</strong></td>
+<td>累积意外布局偏移</td>
+<td>≤ 0.1</td>
+<td>图片/广告位预留尺寸、字体 font-display + size-adjust、不向顶部动态插入、用 transform 动画</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>INP 已于 2024-03-12 取代 FID</strong>（见 Part 5）；辅助指标：TTFB、FCP、TBT、Speed Index。</li>
+</ul>
+<p><strong>追问 1：实验室数据（Lighthouse）与字段数据（CrUX/RUM）区别？CLS 隐蔽成因？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> Lighthouse 是<strong>实验室数据</strong>（固定环境、可复现、便于定位）；CrUX/RUM 是<strong>字段数据</strong>（真实用户分布，CWV 达标以此为准）。二者互补。CLS 成因：无尺寸图片/视频、字体加载回流（FOUT）、异步 banner/广告、顶部插入内容——对策为预留尺寸、<code>aspect-ratio</code>、字体回退度量匹配。</p>
+</blockquote>
+<hr>
+<h3 id="q12-首屏优化有哪些手段-如何用-performance-api-lighthouse-rum-建监控闭环">Q12. 首屏优化有哪些手段？如何用 Performance API / Lighthouse / RUM 建监控闭环？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>传输</strong>：CDN、HTTP/2/3、Gzip/Brotli、<code>preconnect</code>、DNS 预解析。</li>
+<li><strong>资源</strong>：<code>preload</code> 关键资源、懒加载 + WebP/AVIF + <code>srcset</code>、代码分割/按需加载、Tree Shaking。</li>
+<li><strong>渲染</strong>：关键 CSS 内联、JS <code>defer/async</code>、SSR/SSG、骨架屏、减少重排；<strong>缓存</strong>：强/协商缓存 + Service Worker。</li>
+<li><strong>监控</strong>：<strong>Performance API</strong>（<code>getEntriesByType(&#39;navigation&#39;)</code> 看各阶段；<code>PerformanceObserver</code> 监听 <code>longtask</code>、<code>largest-contentful-paint</code>、<code>layout-shift</code>）；<strong>Lighthouse</strong> 本地/CI 跑分给建议；<strong>RUM</strong>（<code>web-vitals.js</code> 采集 LCP/INP/CLS 上报，按分位数分析）。</li>
+</ul>
+<p><strong>追问：首屏白屏长，按什么顺序排查？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ① Network 看 TTFB（服务器/CDN）；② 关键资源 waterfall（JS/CSS 是否阻塞、串行）；③ Coverage（无用 JS/CSS 占比）；④ Performance 火焰图（长任务、强制同步布局）；⑤ 是否缺 SSR/骨架屏导致内容需等 JS 执行才出现。</p>
+</blockquote>
+<hr>
+<h3 id="q13-xss-csrf-原理与防御-csp-同源策略-cors-点击劫持各解决什么">Q13. XSS、CSRF 原理与防御？CSP、同源策略、CORS、点击劫持各解决什么？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>XSS</strong>：恶意脚本注入执行（存储/反射/DOM 型）。防御：输入校验 + <strong>输出编码转义</strong>、<code>textContent</code> 代替 <code>innerHTML</code>、<strong>HttpOnly Cookie</strong>、<strong>CSP</strong>、框架默认转义。</li>
+<li><strong>CSRF</strong>：诱导已登录用户跨站发请求，利用 Cookie 自动携带。防御：<strong>CSRF Token</strong>、<strong>SameSite Cookie</strong>、校验 Origin/Referer、不用 GET 改状态、二次确认。</li>
+<li><strong>CSP</strong>：HTTP 头限制可加载资源源与脚本执行，是防 XSS 的纵深防御，支持违规上报。</li>
+<li><strong>同源策略</strong>：协议+域名+端口三者相同才同源，限制跨源 DOM/Cookie/存储/XHR，是安全基石。</li>
+<li><strong>CORS</strong>：同源策略的&quot;受控放宽&quot;，服务端 <code>Access-Control-Allow-Origin/Methods/Headers/Credentials</code> 放行；带凭证不能为 <code>*</code>；非简单请求先发 <strong>OPTIONS 预检</strong>。</li>
+<li><strong>点击劫持</strong>：透明 iframe 覆盖诱导点击，防御 <code>X-Frame-Options</code> 或 CSP <code>frame-ancestors</code>。</li>
+</ul>
+<p><strong>追问 1：CSP 能完全阻止 XSS 吗？token 防 CSRF 为何不放 Cookie？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 不能替代输出编码，但通过限制脚本源、禁 <code>unsafe-inline</code>/<code>eval</code> 显著降低危害，是纵深防御一层。CSRF Token 放<strong>参数或自定义头</strong>，跨站攻击者受同源策略限制读不到；放 Cookie 会自动携带而失效（SameSite Cookie 另论）。</p>
+</blockquote>
+<hr>
+<p><a id="part-5"></a></p>
+<h2 id="part-5-2026-新趋势">Part 5：2026 新趋势（加分题）</h2>
+<blockquote>
+<p>考察技术视野，细节以官方发布为准。</p>
+</blockquote>
+<h3 id="q14-inp-取代-fid-的细节-对前端监控的影响">Q14. INP 取代 FID 的细节？对前端监控的影响？</h3>
+<p><strong>标准答案：</strong></p>
+<ul>
+<li><strong>时间线</strong>：2022 年 INP 作为实验指标；<strong>2024-03-12 正式成为 Core Web Vitals 响应性指标，取代 FID</strong>；Chrome 工具中 FID 逐步弃用（约 2024-09 从 CrUX/PSI 等 API 移除）。</li>
+<li><strong>原因</strong>：FID 只测<strong>首次输入延迟</strong>，不覆盖后续交互与<strong>处理时间 + 下一帧绘制</strong>；INP 观测会话中<strong>几乎所有交互</strong>并取较高分位，更全面。</li>
+<li><strong>影响</strong>：RUM 从 FID 迁到 INP（如 <code>web-vitals.js</code> 的 <code>onINP</code>）；优化重点从&quot;缩短首次输入延迟&quot;转向&quot;<strong>减少长任务、缩小渲染更新</strong>&quot;的全局响应性治理。</li>
+</ul>
+<p><strong>追问：INP 的 good 阈值？如何统计？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> ≤ 200ms 为 good，按<strong>字段数据第 75 百分位</strong>评估；INP 取交互中较高值（大样本约 p98），偶发严重卡顿也会拉高分。</p>
+</blockquote>
+<hr>
+<h3 id="q15-谈谈-view-transitions-api-与-speculation-rules-api-对前端的意义">Q15. 谈谈 View Transitions API 与 Speculation Rules API 对前端的意义。</h3>
+<p><strong>标准答案：</strong>（保守表述，注意支持差异）</p>
+<ul>
+<li><strong>View Transitions API</strong>：让页面切换有<strong>原生过渡动画</strong>。同文档用 <code>document.startViewTransition()</code>；跨文档用 CSS <code>@view-transition { navigation: auto; }</code> + <code>view-transition-name</code>，目标让 <strong>MPA 也有 SPA 般顺滑切换</strong>、减少为动画引入的 JS 框架。支持度需谨慎：同文档过渡已成 Baseline，<strong>跨文档在 Chromium 系（Chrome/Edge 126+）、较新 Safari 可用，Firefox 仍在推进</strong>，以 caniuse/MDN 当前状态为准。</li>
+<li><strong>Speculation Rules API</strong>：用 <code>&lt;script type=&quot;speculationrules&quot;&gt;</code> 的 JSON 规则声明**预取（prefetch）/预渲染（prerender）**后续页面，点击近乎瞬时，改善 LCP/INP；用 <code>eagerness</code> 控制触发时机。<ul>
+<li>注意：目前<strong>主要是 Chromium 系支持</strong>；预渲染<strong>会执行脚本</strong>，需用 <code>document.prerendering</code>/<code>prerenderingchange</code> 避免重复埋点；排除有副作用 URL（退出登录/加购）；Save-Data/省电/低内存时浏览器会禁用。</li>
+</ul>
+</li>
+</ul>
+<p><strong>追问：这些 API 会带来性能&quot;反噬&quot;吗？</strong></p>
+<blockquote>
+<p><strong>答案：</strong> 会。预渲染消耗<strong>额外内存与带宽</strong>，过度预渲染浪费资源甚至拖慢当前页。应只对高概率目标、用 <code>moderate</code> 等温和策略启用，并配合 Chrome 并发限制（FIFO 队列）。</p>
+</blockquote>
+<hr>
+<p><a id="part-6"></a></p>
+<h2 id="part-6-能否用它定级-如何定级">Part 6：能否用它定级？如何定级？</h2>
+<h3 id="结论先行">结论先行</h3>
+<p><strong>可以，浏览器与前端性能题区分度很高</strong>——天然分层：知道重排重绘/微任务 → 懂渲染流水线 → 讲清事件循环时序与 V8/GC → 做性能指标监控与调优 → 跟进新 Web API。但知识点广，<strong>对初级易&quot;背八股&quot;</strong>：招初中级问到 Part 1/2 即可，强问 V8/合成层细节只会考背诵。</p>
+<hr>
+<h3 id="定级标准">定级标准</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>典型年限</th>
+<th>能达到的深度</th>
+<th>关键判据</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>初级（L1）</strong></td>
+<td>0–2 年</td>
+<td>Part 0 + Part 1</td>
+<td>知道多进程、重排重绘、缓存名词；说不清流水线与事件循环</td>
+</tr>
+<tr>
+<td><strong>中级（L2）</strong></td>
+<td>2–5 年</td>
+<td>Part 2</td>
+<td>讲清渲染流水线、合成层、微任务先于宏任务、缓存位置与用户行为</td>
+</tr>
+<tr>
+<td><strong>中高级（L3）</strong></td>
+<td>5–8 年</td>
+<td>Part 3</td>
+<td>讲清 rAF/MutationObserver/async 时序、V8 执行与隐藏类、GC 与泄漏排查</td>
+</tr>
+<tr>
+<td><strong>高级（L4）</strong></td>
+<td>8 年+</td>
+<td>Part 4</td>
+<td>掌握 CWV 优化、长任务排查、内存泄漏实战、XSS/CSRF 体系化防御</td>
+</tr>
+<tr>
+<td><strong>资深/架构（L5）</strong></td>
+<td>10 年+</td>
+<td>Part 5</td>
+<td>理解 INP 演进与 View Transitions/Speculation Rules 取舍，能把性能纳入工程体系</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3 id="定级操作方法">定级操作方法</h3>
+<p><strong>第一步：Part 0 摸底。</strong> 能说出&quot;多进程 + 渲染流水线 + 事件循环 + 缓存 + CWV&quot;→ 至少 L2；只背名词 → 从 Part 1 问起。</p>
+<p><strong>第二步：沿追问链下探，重点追问&quot;为什么&quot;：</strong></p>
+<ul>
+<li>为什么 transform/opacity 不重排？（合成层只改变换参数）</li>
+<li>为什么微任务要本轮清空？（语义连续性，代价是可能饿死渲染）</li>
+<li>为什么 INP 取代 FID？（覆盖全流程交互而非仅首次输入）</li>
+<li>为什么预渲染不是越多越好？（内存/带宽反噬）</li>
+</ul>
+<p><strong>第三步：三类信号防背题。</strong></p>
+<ol>
+<li><strong>真实性</strong>：能否讲真实调优/排障经历（&quot;火焰图定位到强制同步布局&quot; / &quot;Heap Snapshot 发现游离 DOM&quot; / &quot;LCP 从 4s 优化到 2s&quot;）。</li>
+<li><strong>抽象能力</strong>：能否统一为主线——<strong>架构决定渲染方式，渲染流水线决定瓶颈，事件循环决定响应性，缓存与指标决定优化闭环</strong>。</li>
+<li><strong>权衡能力</strong>：能否讲清&quot;什么场景不该用&quot;——不是所有动画都该 GPU 加速、不是所有页面都该预渲染。</li>
+</ol>
+<p><strong>第四步：按最深层级定级，不按正确率。</strong> 结合岗位调深度（业务前端问到 Part 3/4 足够；性能/架构团队才需 Part 4 全线 + Part 5）。</p>
+<hr>
+<h3 id="面试官避坑提醒">面试官避坑提醒</h3>
+<ul>
+<li><strong>不要对所有人问到 V8/合成层源码级</strong>——区分&quot;理解设计&quot;与&quot;背过名词&quot;。</li>
+<li><strong>把&quot;能讲出真实性能数字与排查过程&quot;作为 L4 分水岭</strong>：只背 CWV 定义、说不出一次真实优化的压到 L3。</li>
+<li><strong>注意与网络题的边界</strong>：TCP 握手、TLS、HTTP 版本差异放网络题库问，本题聚焦渲染/执行/性能。</li>
+<li><strong>2026 新趋势保守追问</strong>：浏览器支持度变化快，考察&quot;是否关注演进&quot;即可，不纠结实验 API 细节。</li>
+</ul>
+<hr>
+<p><a id="part-7"></a></p>
+<h2 id="附录-面试官速查表">附录：面试官速查表（一页纸）</h2>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>浏览器有哪些进程/线程？站点隔离解决什么？→（多进程隔离；防侧信道）</li>
+<li>从 URL 到像素的流水线？→（DOM/CSSOM→Render Tree→Layout→Paint→Composite）</li>
+<li>重排 vs 重绘？强制同步布局？→（几何变=重排，外观变=重绘；读写分离）</li>
+<li>为何 transform/opacity 不重排？层爆炸？→（合成层只改变换；过度提升反噬）</li>
+<li>事件循环一轮流程？微任务为何本轮清空？→（宏→微→渲染；语义连续）</li>
+<li>Promise.then vs setTimeout？rAF 时机？async/await？Node 差异？→（微先宏后；rAF 渲染前；await=微任务；nextTick 优先）</li>
+<li>V8 如何执行？隐藏类/内联缓存？GC 分代？→（解释+JIT；稳定形状；新生代/老生代）</li>
+<li>常见内存泄漏与排查？→（闭包/定时器/监听/游离 DOM；Heap Snapshot 对比）</li>
+<li>强/协商缓存？缓存位置？F5/Ctrl+F5？→（Cache-Control/ETag；SW&gt;Memory&gt;Disk&gt;Push）</li>
+<li>Core Web Vitals 三项与达标线？INP 为何取代 FID？→（LCP 2.5s/INP 200ms/CLS 0.1）</li>
+<li>长任务如何排查拆解？→（火焰图/PerformanceObserver；yield/Worker）</li>
+<li>XSS/CSRF/CSP/CORS/点击劫持？→（编码转义/Token/白名单/受控放宽/frame-ancestors）</li>
+<li>2026 新趋势？→（INP 上位；View Transitions；Speculation Rules 预渲染）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–9 问 → L3</li>
+<li>答到第 10–12 问 + 有真实调优/排障经历 → L4</li>
+<li>答到第 13 问 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;重绘一定重排&quot;、&quot;setTimeout 比 Promise.then 先执行&quot;、&quot;强缓存会发请求问服务器&quot;、&quot;GPU 加速一定更快&quot;、&quot;INP 就是 FID 的别名&quot;、&quot;CORS 是为了防 XSS&quot; → 无论年限，最高 L2。</p>
+<hr>
+<p><em>资料整理于 2026-11-19，参考 Chrome 开发者文档（web.dev / developer.chrome.com）、MDN Web Docs、Google Core Web Vitals 官方说明（INP 于 2024-03-12 取代 FID）、V8 官方博客、web-vitals.js 文档及 2026 年前端面试趋势资料。View Transitions / Speculation Rules 等新 API 的浏览器支持以 caniuse/MDN 当前状态为准；题目与答案基于公开技术资料整理，用于面试评估参考。</em></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

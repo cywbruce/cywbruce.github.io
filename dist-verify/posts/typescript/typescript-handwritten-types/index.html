@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/typescript" data-discover="true">typescript</a></p><h1>TypeScript 手写工具类型 20 题（附答案与追问）</h1><time dateTime="2026-11-05">2026-11-05</time><div class="post-body"><p>先记住四个积木，所有题都是它们的组合：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>积木</th>
+<th>语法</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>映射类型</td>
+<td><code>{ [K in keyof T]: ... }</code></td>
+<td>遍历键，可加减 <code>?</code> / <code>readonly</code>，可用 <code>as</code> 重映射键</td>
+</tr>
+<tr>
+<td>条件类型</td>
+<td><code>T extends U ? X : Y</code></td>
+<td>类型层面的 if</td>
+</tr>
+<tr>
+<td><code>infer</code></td>
+<td><code>T extends Promise&lt;infer R&gt; ? R : never</code></td>
+<td>在条件类型里「解构」出一部分类型</td>
+</tr>
+<tr>
+<td>递归</td>
+<td>类型引用自身</td>
+<td>处理嵌套 / 元组 / 字符串</td>
+</tr>
+</tbody></table></div>
+<p><strong>分布式条件类型</strong>：当 <code>T</code> 是<strong>裸类型参数</strong>且传入联合时，条件类型会对每个成员分别计算再合并。用 <code>[T] extends [U]</code> 可以关掉分布。</p>
+<pre><code class="language-ts">type ToArr&lt;T&gt; = T extends any ? T[] : never
+type A = ToArr&lt;string | number&gt; // string[] | number[]（分布）
+
+type ToArr2&lt;T&gt; = [T] extends [any] ? T[] : never
+type B = ToArr2&lt;string | number&gt; // (string | number)[]（不分布）
+</code></pre>
+<hr>
+<h2 id="sec-1">一、映射类型（初 / 中级）</h2>
+<h3 id="q1">1. MyPartial / MyRequired / MyReadonly（初级）</h3>
+<p><strong>主问：</strong> 手写 <code>Partial</code>、<code>Required</code>、<code>Readonly</code>，并说明 <code>-?</code> 的作用。</p>
+<pre><code class="language-ts">type MyPartial&lt;T&gt; = { [K in keyof T]?: T[K] }
+type MyRequired&lt;T&gt; = { [K in keyof T]-?: T[K] }   // -? 去掉可选
+type MyReadonly&lt;T&gt; = { readonly [K in keyof T]: T[K] }
+type Mutable&lt;T&gt; = { -readonly [K in keyof T]: T[K] }
+</code></pre>
+<p><strong>追问：</strong> <code>-?</code> 去掉可选后，<code>T[K]</code> 里的 <code>undefined</code> 也会被去掉吗？（会：同态映射配合 <code>-?</code> 时会把可选带来的 <code>undefined</code> 一起去掉；但开了 <code>exactOptionalPropertyTypes</code> 以后行为会有差异）</p>
+<h3 id="q2">2. MyPick（初级）</h3>
+<p><strong>主问：</strong> 手写 <code>Pick&lt;T, K&gt;</code>，并说明为什么要写 <code>K extends keyof T</code>。</p>
+<pre><code class="language-ts">type MyPick&lt;T, K extends keyof T&gt; = { [P in K]: T[P] }
+</code></pre>
+<p><strong>要点：</strong> <code>K extends keyof T</code> 是约束，防止传入不存在的键。</p>
+<h3 id="q3">3. MyRecord（初级）</h3>
+<p><strong>主问：</strong> 手写 <code>Record&lt;K, V&gt;</code>，<code>keyof any</code> 是什么？</p>
+<pre><code class="language-ts">type MyRecord&lt;K extends keyof any, V&gt; = { [P in K]: V }
+</code></pre>
+<p><strong>追问：</strong> <code>keyof any</code> 是什么？（<code>string | number | symbol</code>）</p>
+<h3 id="q4">4. MyExclude / MyExtract（中级）</h3>
+<p><strong>主问：</strong> 手写 <code>Exclude</code> / <code>Extract</code>，并解释为什么依赖分布式条件类型。</p>
+<pre><code class="language-ts">type MyExclude&lt;T, U&gt; = T extends U ? never : T
+type MyExtract&lt;T, U&gt; = T extends U ? T : never
+</code></pre>
+<p><strong>要点：</strong> <code>never</code> 在联合里会被吸收，所以分布后再合并，就相当于做了过滤。</p>
+<h3 id="q5">5. MyOmit（中级）</h3>
+<p><strong>主问：</strong> 手写 <code>Omit</code>，对比「Pick + Exclude」和「键重映射」两种写法。</p>
+<pre><code class="language-ts">type MyOmit&lt;T, K extends keyof any&gt; = MyPick&lt;T, MyExclude&lt;keyof T, K&gt;&gt;
+// 或用键重映射
+type MyOmit2&lt;T, K&gt; = { [P in keyof T as P extends K ? never : P]: T[P] }
+</code></pre>
+<p><strong>追问：</strong> 官方 <code>Omit</code> 的 <code>K</code> 为什么是 <code>keyof any</code> 而不是 <code>keyof T</code>？（为了灵活，代价是写错键不报错。团队可以封装一个 <code>StrictOmit&lt;T, K extends keyof T&gt;</code>）</p>
+<h3 id="q6">6. 按值类型筛选键：PickByType（中级）</h3>
+<p><strong>主问：</strong> 写一个 <code>PickByType&lt;T, V&gt;</code>，只保留值类型可赋给 <code>V</code> 的键。</p>
+<pre><code class="language-ts">type PickByType&lt;T, V&gt; = {
+  [K in keyof T as T[K] extends V ? K : never]: T[K]
+}
+type S = PickByType&lt;{ a: string; b: number; c: string }, string&gt; // { a; c }
+</code></pre>
+<h3 id="q7">7. 部分可选：PartialBy（中级）</h3>
+<p><strong>主问：</strong> 写一个 <code>PartialBy&lt;T, K&gt;</code>，只让部分键变成可选，并说明 <code>Simplify</code> 的用途。</p>
+<pre><code class="language-ts">type Simplify&lt;T&gt; = { [K in keyof T]: T[K] } &amp; {}
+type PartialBy&lt;T, K extends keyof T&gt; = Simplify&lt;
+  Omit&lt;T, K&gt; &amp; Partial&lt;Pick&lt;T, K&gt;&gt;
+&gt;
+</code></pre>
+<p><strong>要点：</strong> <code>Simplify</code> 把交叉类型「拍平」，让 IDE 悬停时显示可读的结构。这是<strong>类型可读性</strong>的常用技巧。</p>
+<hr>
+<h2 id="sec-2">二、infer 解构（中级）</h2>
+<h3 id="q8">8. MyReturnType / MyParameters（中级）</h3>
+<p><strong>主问：</strong> 用手写 <code>ReturnType</code> / <code>Parameters</code>，说明 <code>infer</code> 的位置。</p>
+<pre><code class="language-ts">type MyReturnType&lt;T extends (...args: any) =&gt; any&gt; =
+  T extends (...args: any) =&gt; infer R ? R : never
+
+type MyParameters&lt;T extends (...args: any) =&gt; any&gt; =
+  T extends (...args: infer P) =&gt; any ? P : never
+</code></pre>
+<p><strong>追问：</strong> 重载函数取 <code>ReturnType</code> 得到的是哪个签名？（<strong>最后一个</strong>重载签名）</p>
+<h3 id="q9">9. MyAwaited（中级）</h3>
+<p><strong>主问：</strong> 手写 <code>Awaited</code>：递归解开嵌套 Promise / thenable。</p>
+<pre><code class="language-ts">type MyAwaited&lt;T&gt; =
+  T extends null | undefined ? T :
+  T extends object &amp; { then(onfulfilled: infer F, ...args: any): any }
+    ? F extends (value: infer V, ...args: any) =&gt; any
+      ? MyAwaited&lt;V&gt;
+      : never
+    : T
+</code></pre>
+<p>简化版（面试时够用）：</p>
+<pre><code class="language-ts">type UnwrapPromise&lt;T&gt; = T extends Promise&lt;infer R&gt; ? UnwrapPromise&lt;R&gt; : T
+</code></pre>
+<p><strong>追问：</strong> 官方实现为什么按 <code>then</code> 匹配，而不是直接匹配 <code>Promise</code>？（为了兼容任意 thenable）</p>
+<h3 id="q10">10. 元组首尾：First / Last / Pop（中级）</h3>
+<p><strong>主问：</strong> 用 <code>infer</code> 实现元组的 <code>First</code> / <code>Last</code> / <code>Pop</code>。</p>
+<pre><code class="language-ts">type First&lt;T extends readonly any[]&gt; = T extends [infer F, ...any[]] ? F : never
+type Last&lt;T extends readonly any[]&gt; = T extends [...any[], infer L] ? L : never
+type Pop&lt;T extends readonly any[]&gt; = T extends [...infer R, any] ? R : []
+</code></pre>
+<h3 id="q11">11. 数组元素类型 / 元组转联合（初级）</h3>
+<p><strong>主问：</strong> 如何从数组 / <code>as const</code> 元组推导元素联合类型？</p>
+<pre><code class="language-ts">type ElementOf&lt;T&gt; = T extends readonly (infer E)[] ? E : never
+type TupleToUnion&lt;T extends readonly any[]&gt; = T[number]
+
+const roles = [&#39;admin&#39;, &#39;user&#39;] as const
+type Role = (typeof roles)[number] // &#39;admin&#39; | &#39;user&#39;
+</code></pre>
+<p><strong>要点：</strong> <code>as const</code> 加 <code>[number]</code> 是「从运行时数组派生类型」的标准写法，类型和值共用一份来源。</p>
+<hr>
+<h2 id="sec-3">三、递归与深层（中 / 高级）</h2>
+<h3 id="q12">12. DeepReadonly / DeepPartial（高级）</h3>
+<p><strong>主问：</strong> 手写 <code>DeepReadonly</code>，并说明为什么要先排除函数。</p>
+<pre><code class="language-ts">type DeepReadonly&lt;T&gt; = T extends (...args: any) =&gt; any
+  ? T
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly&lt;T[K]&gt; }
+    : T
+</code></pre>
+<p><strong>追问：</strong> 为什么要先排除函数？（函数也是 <code>object</code>，不排除的话会被映射坏掉）</p>
+<h3 id="q13">13. 拍平数组：Flatten（高级）</h3>
+<p><strong>主问：</strong> 手写递归类型 <code>Flatten</code>，把嵌套数组拍平。</p>
+<pre><code class="language-ts">type Flatten&lt;T extends any[]&gt; = T extends [infer F, ...infer R]
+  ? F extends any[] ? [...Flatten&lt;F&gt;, ...Flatten&lt;R&gt;] : [F, ...Flatten&lt;R&gt;]
+  : []
+</code></pre>
+<h3 id="q14">14. 路径：Paths（高级）</h3>
+<p><strong>主问：</strong> 写一个 <code>Paths&lt;T&gt;</code>，生成对象路径联合（表单 / i18n 键），并谈深度限制。</p>
+<pre><code class="language-ts">type Paths&lt;T&gt; = T extends object
+  ? { [K in keyof T &amp; string]: K | `${K}.${Paths&lt;T[K]&gt;}` }[keyof T &amp; string]
+  : never
+
+type P = Paths&lt;{ user: { name: string; age: number } }&gt;
+// &#39;user&#39; | &#39;user.name&#39; | &#39;user.age&#39;
+</code></pre>
+<p><strong>追问：</strong> 深度很大的对象会怎样？（触发「类型实例化过深」，或者让检查变慢。可以加深度计数器做限制）</p>
+<hr>
+<h2 id="sec-4">四、模板字面量（中 / 高级）</h2>
+<h3 id="q15">15. 事件名：<code>on${Capitalize}</code>（中级）</h3>
+<p><strong>主问：</strong> 用模板字面量 + 键重映射，把 <code>{ change; close }</code> 变成 <code>onChange</code> / <code>onClose</code> 事件处理器类型。</p>
+<pre><code class="language-ts">type EventHandlers&lt;T&gt; = {
+  [K in keyof T &amp; string as `on${Capitalize&lt;K&gt;}`]: (v: T[K]) =&gt; void
+}
+type H = EventHandlers&lt;{ change: string; close: void }&gt;
+// { onChange: (v: string) =&gt; void; onClose: (v: void) =&gt; void }
+</code></pre>
+<h3 id="q16">16. 路由参数提取（高级）</h3>
+<p><strong>主问：</strong> 从路由字符串 <code>&#39;/user/:id/post/:pid&#39;</code> 推断出参数对象类型。</p>
+<pre><code class="language-ts">type RouteParams&lt;S extends string&gt; =
+  S extends `${string}:${infer P}/${infer Rest}`
+    ? { [K in P | keyof RouteParams&lt;Rest&gt;]: string }
+    : S extends `${string}:${infer P}`
+      ? { [K in P]: string }
+      : {}
+
+type R = RouteParams&lt;&#39;/user/:id/post/:pid&#39;&gt; // { id: string; pid: string }
+</code></pre>
+<h3 id="q17">17. Trim / CamelCase（高级）</h3>
+<p><strong>主问：</strong> 用模板字面量递归实现 <code>TrimLeft</code> / <code>CamelCase</code>。</p>
+<pre><code class="language-ts">type TrimLeft&lt;S extends string&gt; = S extends ` ${infer R}` ? TrimLeft&lt;R&gt; : S
+type CamelCase&lt;S extends string&gt; =
+  S extends `${infer H}_${infer T}` ? `${H}${CamelCase&lt;Capitalize&lt;T&gt;&gt;}` : S
+type C = CamelCase&lt;&#39;user_first_name&#39;&gt; // &#39;userFirstName&#39;
+</code></pre>
+<hr>
+<h2 id="sec-5">五、高级技巧</h2>
+<h3 id="q18">18. UnionToIntersection（高级）</h3>
+<p><strong>主问：</strong> 手写 <code>UnionToIntersection</code>，并讲清为什么能在逆变位置推断出交叉。</p>
+<pre><code class="language-ts">type UnionToIntersection&lt;U&gt; =
+  (U extends any ? (x: U) =&gt; void : never) extends (x: infer I) =&gt; void
+    ? I
+    : never
+</code></pre>
+<p><strong>原理：</strong> 先分布，得到函数联合 <code>((x: A) =&gt; void) | ((x: B) =&gt; void)</code>；在<strong>参数（逆变）位置</strong>做 <code>infer</code> 时，TS 会推断出交叉类型 <code>A &amp; B</code>。能讲清楚协变和逆变，就是高级信号。</p>
+<h3 id="q19">19. IsAny / IsNever / Equal（高级）</h3>
+<p><strong>主问：</strong> 手写 <code>IsNever</code> / <code>IsAny</code> / <code>Equal</code>，说明为什么 <code>IsNever</code> 必须包一层元组。</p>
+<pre><code class="language-ts">type IsNever&lt;T&gt; = [T] extends [never] ? true : false // 必须包一层，否则分布成 never
+type IsAny&lt;T&gt; = 0 extends 1 &amp; T ? true : false        // any 会吞掉交叉
+type Equal&lt;X, Y&gt; =
+  (&lt;T&gt;() =&gt; T extends X ? 1 : 2) extends (&lt;T&gt;() =&gt; T extends Y ? 1 : 2)
+    ? true : false
+</code></pre>
+<p><strong>追问：</strong> <code>IsNever&lt;never&gt;</code> 不包 <code>[]</code> 会得到什么？（<code>never</code>：空联合分布之后结果还是空）</p>
+<h3 id="q20">20. 品牌类型（高级）</h3>
+<p><strong>主问：</strong> 如何用品牌类型避免 <code>UserId</code> / <code>OrderId</code> 混用？成本边界在哪？</p>
+<pre><code class="language-ts">type Brand&lt;T, B extends string&gt; = T &amp; { readonly __brand: B }
+type UserId = Brand&lt;string, &#39;UserId&#39;&gt;
+type OrderId = Brand&lt;string, &#39;OrderId&#39;&gt;
+
+const toUserId = (s: string) =&gt; s as UserId
+declare function getUser(id: UserId): void
+getUser(toUserId(&#39;u1&#39;))     // ✅
+// getUser(&#39;u1&#39; as OrderId) // ❌
+</code></pre>
+<p><strong>要点：</strong> TS 是结构类型，品牌字段可以在编译期模拟名义类型，防止把 ID、金额这类值传混。</p>
+<hr>
+<h2 id="面试官速查">面试官速查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>应能写出</th>
+<th>定级信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>1–3、11</td>
+<td>会用映射类型和 <code>keyof</code></td>
+</tr>
+<tr>
+<td>中级</td>
+<td>4–10、15</td>
+<td>理解分布式、<code>infer</code>、键重映射</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>12–14、16–20</td>
+<td>递归、逆变推断、讲得清<strong>什么时候不该这么写</strong></td>
+</tr>
+</tbody></table></div>
+<p><strong>加分回答：</strong> 「业务代码里我优先用官方工具类型加可辨识联合。复杂类型只放在 SDK 或基础库里，配上 <code>expectTypeOf</code> 做类型测试，同时控制递归深度，避免拖慢 IDE。」</p>
+<h2 id="相关文章">相关文章</h2>
+<ul>
+<li><a href="/posts/typescript/typescript-interview/">TypeScript 面试提纲</a></li>
+<li><a href="/posts/typescript/typescript-engineering/">TypeScript 工程化：tsconfig、声明文件与编译链</a></li>
+<li><a href="/posts/typescript/ts-js-deep-water/">TS/JS 深水区</a></li>
+</ul>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

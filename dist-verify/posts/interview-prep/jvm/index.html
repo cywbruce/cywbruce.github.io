@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>JVM 面试题库：原理 + 实验环境 + 线上排查场景 + 代码演示</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 JDK 17 / 21 为准。JVM 没有&quot;集群&quot;，第三部分改为 docker-compose 搭一个可观测的排查实验环境。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、内存结构</h2>
+<h3 id="q1">1. JVM 运行时数据区有哪些？</h3>
+<p><strong>主问：</strong> JVM 运行时数据区有哪些？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>区域</th>
+<th>线程私有？</th>
+<th>存什么</th>
+<th>会 OOM 吗</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>程序计数器</td>
+<td>是</td>
+<td>当前字节码行号</td>
+<td>唯一不会</td>
+</tr>
+<tr>
+<td>虚拟机栈</td>
+<td>是</td>
+<td>栈帧：局部变量表、操作数栈、动态链接、返回地址</td>
+<td>StackOverflowError / OOM</td>
+</tr>
+<tr>
+<td>本地方法栈</td>
+<td>是</td>
+<td>native 方法</td>
+<td>同上</td>
+</tr>
+<tr>
+<td>堆</td>
+<td>否</td>
+<td>对象实例、数组（字符串常量池、静态变量在 7 之后也在堆）</td>
+<td>OOM: Java heap space</td>
+</tr>
+<tr>
+<td>元空间（方法区）</td>
+<td>否</td>
+<td>类元数据、方法字节码、运行时常量池</td>
+<td>OOM: Metaspace</td>
+</tr>
+<tr>
+<td>直接内存</td>
+<td>否</td>
+<td>NIO DirectByteBuffer、Netty</td>
+<td>OOM: Direct buffer memory</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：永久代为什么换成元空间？</strong> 永久代大小固定难调优，动态生成类（反射、CGLIB、JSP）容易 OOM；元空间用本地内存，默认只受物理内存限制（生产要设 <code>-XX:MaxMetaspaceSize</code>）；也便于和 JRockit 合并。</li>
+<li><strong>追问：对象一定分配在堆上吗？</strong> 不一定。逃逸分析发现对象不逃逸出方法时，可以<strong>标量替换</strong>（拆成局部变量放栈上）；同步消除（不逃逸的锁去掉）。</li>
+<li><strong>追问：Java 进程内存 = 堆吗？</strong> 不是。还包括元空间、线程栈（每个默认 1MB）、直接内存、Code Cache、GC 自身数据结构、JNI。容器里设置 <code>-Xmx</code> 等于容器内存会被 OOM Killer 杀掉，一般堆设为容器内存的 60%~75%（<code>-XX:MaxRAMPercentage=70</code>）。</li>
+</ul>
+<h3 id="q2">2. 对象的创建过程和内存布局？</h3>
+<p><strong>主问：</strong> 对象的创建过程和内存布局？
+<strong>创建</strong>：类加载检查 → 分配内存（指针碰撞 / 空闲列表；并发用 CAS 或 <strong>TLAB</strong> 线程本地分配缓冲）→ 零值初始化 → 设置对象头 → 执行 <code>&lt;init&gt;</code> 构造方法。
+<strong>布局</strong>：对象头（Mark Word 8 字节：哈希、GC 年龄、锁状态；类型指针 4 字节压缩）+ 实例数据 + 对齐填充（8 字节对齐）。</p>
+<ul>
+<li><strong>追问：<code>new Object()</code> 占多少字节？</strong> 开启指针压缩：Mark Word 8 + 类型指针 4 = 12，对齐到 16 字节。</li>
+<li><strong>追问：为什么 GC 年龄最大 15？</strong> Mark Word 里分代年龄只有 4 位。</li>
+<li><strong>追问：堆超过 32GB 为什么指针压缩失效？</strong> 压缩指针 32 位 × 8 字节对齐 = 最大寻址 32GB；所以堆设 31GB 往往比 33GB 可用空间更大。</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、垃圾回收</h2>
+<h3 id="q3">3. 怎么判断对象可以回收？</h3>
+<p><strong>主问：</strong> 怎么判断对象可以回收？</p>
+<ul>
+<li>引用计数：无法解决循环引用，JVM 不用。</li>
+<li><strong>可达性分析</strong>：从 GC Roots 出发，不可达的对象可回收。GC Roots 包括：栈中局部变量引用、静态变量、常量、JNI 引用、同步锁持有的对象、活跃线程。</li>
+<li><strong>四种引用</strong>：强引用（不回收）、软引用（内存不足才回收，适合缓存）、弱引用（下次 GC 就回收，ThreadLocalMap 的 key、WeakHashMap）、虚引用（跟踪回收，管理堆外内存 Cleaner）。</li>
+<li><strong>追问：ThreadLocal 内存泄漏？</strong> ThreadLocalMap 的 Entry key 是弱引用，value 是强引用；ThreadLocal 被回收后 key 为 null，value 还被线程强引用，线程池线程不会结束就一直泄漏。用完一定 <code>remove()</code>。</li>
+</ul>
+<h3 id="q4">4. 垃圾回收算法？</h3>
+<p><strong>主问：</strong> 垃圾回收算法？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>算法</th>
+<th>优点</th>
+<th>缺点</th>
+<th>用在</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>标记-清除</td>
+<td>简单</td>
+<td>碎片</td>
+<td>CMS 老年代</td>
+</tr>
+<tr>
+<td>标记-复制</td>
+<td>无碎片、快</td>
+<td>浪费一半空间</td>
+<td>新生代（Eden:S0:S1 = 8:1:1）</td>
+</tr>
+<tr>
+<td>标记-整理</td>
+<td>无碎片</td>
+<td>移动对象慢</td>
+<td>老年代</td>
+</tr>
+<tr>
+<td>分代收集</td>
+<td>新生代朝生夕死用复制，老年代用标记整理</td>
+<td></td>
+<td>大部分收集器</td>
+</tr>
+</tbody></table></div>
+<h3 id="q5">5. 对象什么时候进入老年代？</h3>
+<p><strong>主问：</strong> 对象什么时候进入老年代？</p>
+<ol>
+<li>年龄达到阈值（<code>MaxTenuringThreshold</code>，默认 15）。</li>
+<li>大对象直接进老年代（<code>PretenureSizeThreshold</code>；G1 中超过 Region 一半是 Humongous 对象）。</li>
+<li><strong>动态年龄判断</strong>：Survivor 中某个年龄及以下对象总大小超过 Survivor 一半，大于等于该年龄的直接晋升。</li>
+<li>Minor GC 后 Survivor 放不下，通过<strong>空间分配担保</strong>直接进老年代。</li>
+</ol>
+<ul>
+<li><strong>追问：什么情况触发 Full GC？</strong> 老年代空间不足、元空间不足、<code>System.gc()</code>、晋升失败（promotion failed）、CMS 并发失败（concurrent mode failure）、G1 中混合回收跟不上分配速度（to-space exhausted）。</li>
+</ul>
+<h3 id="q6">6. 常见垃圾收集器？</h3>
+<p><strong>主问：</strong> 常见垃圾收集器？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>收集器</th>
+<th>区域</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Serial / Serial Old</td>
+<td>新 / 老</td>
+<td>单线程，客户端</td>
+</tr>
+<tr>
+<td>Parallel Scavenge / Old</td>
+<td>新 / 老</td>
+<td>吞吐量优先，JDK 8 默认</td>
+</tr>
+<tr>
+<td>CMS</td>
+<td>老</td>
+<td>低停顿，标记清除，JDK 14 移除</td>
+</tr>
+<tr>
+<td><strong>G1</strong></td>
+<td>整堆</td>
+<td>Region 化，可预测停顿，JDK 9+ 默认</td>
+</tr>
+<tr>
+<td><strong>ZGC</strong></td>
+<td>整堆</td>
+<td>停顿 &lt; 1ms，与堆大小无关，JDK 21 支持分代</td>
+</tr>
+<tr>
+<td>Shenandoah</td>
+<td>整堆</td>
+<td>低停顿，RedHat</td>
+</tr>
+</tbody></table></div>
+<h3 id="q7">7. CMS 的过程和问题？</h3>
+<p><strong>主问：</strong> CMS 的过程和问题？
+<strong>过程</strong>：初始标记（STW，只标 GC Roots 直接关联）→ 并发标记 → 重新标记（STW，修正并发期间变动，增量更新）→ 并发清除。
+<strong>问题</strong>：CPU 敏感；浮动垃圾，要预留空间，来不及就 concurrent mode failure 退化为 Serial Old（长停顿）；标记清除产生碎片。</p>
+<h3 id="q8">8. G1 原理？（必问）</h3>
+<p><strong>主问：</strong> G1 原理？（必问）</p>
+<ul>
+<li>堆划分为大小相等的 <strong>Region</strong>（1~32MB），每个 Region 动态扮演 Eden、Survivor、Old、Humongous。</li>
+<li><strong>Remembered Set</strong>：每个 Region 记录&quot;谁引用了我&quot;，回收部分 Region 时不用扫描整堆。</li>
+<li><strong>停顿预测</strong>：根据 <code>-XX:MaxGCPauseMillis</code>（默认 200ms）选择回收价值最高（垃圾最多）的 Region 集合（CSet）——Garbage First 名字来源。</li>
+<li><strong>回收类型</strong>：Young GC → 老年代占用达到 IHOP（默认 45%）启动并发标记（初始标记 → 并发标记 → 最终标记 → 清理）→ Mixed GC（回收年轻代 + 部分老年代）→ 实在不行 Full GC（JDK 10 起并行）。</li>
+<li><strong>追问：三色标记和漏标？</strong> 白（未访问）、灰（自身访问了子引用没扫完）、黑（全部完成）。并发标记时如果&quot;黑对象新增了对白对象的引用，同时灰对象删除了对该白对象的引用&quot;就会漏标导致误回收。CMS 用<strong>增量更新</strong>（记录新增引用，重新标记时以黑为根重扫），G1 用 <strong>SATB 原始快照</strong>（记录被删除的引用，当作存活，可能产生浮动垃圾但更快）。</li>
+<li><strong>追问：G1 调优？</strong> 不要设置 <code>-Xmn</code>（会让停顿目标失效）；调 <code>MaxGCPauseMillis</code>（太小会导致频繁 GC 吞吐下降）；Humongous 对象多就调大 <code>G1HeapRegionSize</code>；Mixed GC 跟不上就降低 <code>InitiatingHeapOccupancyPercent</code>。</li>
+</ul>
+<h3 id="q9">9. ZGC 为什么停顿这么短？</h3>
+<p><strong>主问：</strong> ZGC 为什么停顿这么短？</p>
+<ul>
+<li><strong>染色指针</strong>：把标记信息存在 64 位指针的高位（Marked0、Marked1、Remapped），而不是对象头。</li>
+<li><strong>读屏障</strong>：应用线程读取对象引用时检查指针颜色，如果对象已被移动就修正引用（自愈）。</li>
+<li>标记、转移（复制）、重定位几乎全部并发，STW 只有处理根集合的极短时间，与堆大小无关（支持 TB 级堆）。</li>
+<li>JDK 21 分代 ZGC（<code>-XX:+ZGenerational</code>，JDK 23 起默认分代）降低了分配压力大时的 CPU 开销。</li>
+<li><strong>追问：怎么选收集器？</strong> 堆 &lt; 4GB 吞吐优先用 Parallel；通用服务 G1；对延迟极敏感（交易、网关）或大堆用 ZGC。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、类加载</h2>
+<h3 id="q10">10. 类加载过程？</h3>
+<p><strong>主问：</strong> 类加载过程？
+加载 → 验证 → 准备（静态变量赋零值，<code>static final</code> 常量直接赋值）→ 解析（符号引用转直接引用）→ 初始化（执行 <code>&lt;clinit&gt;</code>，静态变量赋值和静态代码块，JVM 保证线程安全）。</p>
+<ul>
+<li><strong>追问：什么时候触发初始化？</strong> new、访问静态变量或方法、反射、初始化子类先初始化父类、main 类。被动引用不触发：通过子类访问父类静态字段只初始化父类；定义数组 <code>new A[10]</code>；访问编译期常量。</li>
+<li><strong>追问：静态内部类单例为什么线程安全又懒加载？</strong> 外部类加载时不初始化内部类，第一次调用 <code>getInstance()</code> 才初始化，<code>&lt;clinit&gt;</code> 由 JVM 加锁保证只执行一次。</li>
+</ul>
+<h3 id="q11">11. 双亲委派？怎么打破？</h3>
+<p><strong>主问：</strong> 双亲委派？怎么打破？
+<strong>双亲委派</strong>：类加载器收到请求先委托父加载器，父加载不了才自己加载。层级：Bootstrap → Platform（JDK 9 前叫 Extension）→ Application → 自定义。
+<strong>好处</strong>：避免重复加载，保证核心类安全（自己写的 <code>java.lang.String</code> 不会被加载）。
+<strong>打破的例子</strong>：</p>
+<ul>
+<li><strong>SPI（JDBC）</strong>：<code>DriverManager</code> 在 Bootstrap 加载，但驱动实现在 classpath，用线程上下文类加载器（TCCL）反向加载。</li>
+<li><strong>Tomcat</strong>：每个 Web 应用一个 WebAppClassLoader，优先加载自己 <code>WEB-INF</code> 下的类，实现应用之间隔离（不同版本的 Spring）。</li>
+<li><strong>热部署 / OSGi</strong>、<strong>Spring Boot fat jar</strong>（LaunchedURLClassLoader 加载 BOOT-INF/lib）。</li>
+<li><strong>追问：怎么打破？</strong> 自定义类加载器重写 <code>loadClass()</code>（只想遵守双亲委派就重写 <code>findClass()</code>）。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、JIT 与其他</h2>
+<h3 id="q12">12. JIT 即时编译？</h3>
+<p><strong>主问：</strong> JIT 即时编译？</p>
+<ul>
+<li>解释执行 + 热点代码编译成机器码。分层编译：C1（快速编译，少量优化）、C2（激进优化）。方法调用计数器和回边计数器触发。</li>
+<li>优化：方法内联（最重要）、逃逸分析、锁消除、锁粗化、循环展开。</li>
+<li><strong>追问：为什么服务刚启动时 RT 高？</strong> 还在解释执行，JIT 没编译完（&quot;预热&quot;）；可以用流量预热、JDK 的 CDS / AppCDS 加快启动，或 GraalVM Native Image / CRaC。</li>
+</ul>
+<h3 id="q13">13. synchronized 锁升级？</h3>
+<p><strong>主问：</strong> synchronized 锁升级？</p>
+<ul>
+<li>无锁 → 偏向锁（JDK 15 起默认禁用、18 移除相关代码）→ 轻量级锁（CAS 把 Mark Word 复制到栈中的 Lock Record）→ 重量级锁（Monitor，竞争激烈时线程阻塞）。</li>
+<li><strong>追问：和 ReentrantLock 比？</strong> synchronized 是 JVM 实现、自动释放；ReentrantLock 支持可中断、超时、公平锁、多个 Condition。JDK 21 虚拟线程在 synchronized 块里阻塞会 pin 住载体线程（JDK 24 已解决），所以虚拟线程场景推荐 ReentrantLock。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、实验环境：docker-compose 搭建可观测 Java 应用</h2>
+<pre><code class="language-yaml"># docker-compose.yml：Spring Boot 应用 + Prometheus + Grafana（JVM 监控面板）
+services:
+  app:
+    image: eclipse-temurin:21-jre
+    working_dir: /app
+    volumes: [&quot;./target/jvm-lab.jar:/app/app.jar&quot;, &quot;./dumps:/dumps&quot;]
+    command: &gt;
+      java -XX:MaxRAMPercentage=70 -XX:+UseG1GC -XX:MaxGCPauseMillis=200
+      -Xlog:gc*:file=/dumps/gc.log:time,uptime,level,tags:filecount=5,filesize=20m
+      -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps/
+      -XX:+ExitOnOutOfMemoryError
+      -XX:NativeMemoryTracking=summary
+      -Dcom.sun.management.jmxremote.port=9010 -Dcom.sun.management.jmxremote.rmi.port=9010
+      -Dcom.sun.management.jmxremote.authenticate=false -Dcom.sun.management.jmxremote.ssl=false
+      -Djava.rmi.server.hostname=localhost
+      -jar app.jar
+    ports: [&quot;8080:8080&quot;, &quot;9010:9010&quot;]
+    deploy:
+      resources: { limits: { memory: 1g, cpus: &quot;2&quot; } }
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: [&quot;./prometheus.yml:/etc/prometheus/prometheus.yml&quot;]
+    ports: [&quot;9090:9090&quot;]
+  grafana:
+    image: grafana/grafana:latest
+    ports: [&quot;3000:3000&quot;]   # 导入 JVM (Micrometer) 面板 ID 4701
+</code></pre>
+<pre><code class="language-yaml"># prometheus.yml
+scrape_configs:
+  - job_name: app
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: [&quot;app:8080&quot;] }]
+</code></pre>
+<pre><code class="language-bash">docker compose up -d
+docker exec -it &lt;app容器&gt; jcmd 1 GC.heap_info         # JRE 镜像没有 jcmd 时换 eclipse-temurin:21-jdk
+docker exec -it &lt;app容器&gt; jcmd 1 VM.native_memory summary
+# Arthas
+docker exec -it &lt;app容器&gt; sh -c &quot;curl -O https://arthas.aliyun.com/arthas-boot.jar &amp;&amp; java -jar arthas-boot.jar 1&quot;
+</code></pre>
+<blockquote>
+<p>配置要点：容器内用 <code>MaxRAMPercentage</code> 而不是写死 <code>-Xmx</code>；OOM 时自动 dump 并退出（让 K8s 重启，比&quot;半死不活&quot;好）；GC 日志滚动保存。</p>
+</blockquote>
+<hr>
+<h2 id="sec-6">六、线上排查场景题</h2>
+<h3 id="场景1-cpu-飙到-100">场景1：CPU 飙到 100%</h3>
+<p><strong>排查步骤</strong></p>
+<pre><code class="language-bash">top                                  # 找到 Java 进程 PID
+top -Hp &lt;PID&gt;                        # 找到最耗 CPU 的线程 TID
+printf &#39;%x\n&#39; &lt;TID&gt;                  # 转 16 进制
+jstack &lt;PID&gt; | grep -A 30 &lt;nid&gt;      # 找到线程栈
+# 或 Arthas 一条命令：thread -n 3（最忙的 3 个线程）
+</code></pre>
+<p><strong>常见原因</strong>：死循环（HashMap 并发 1.7 环形链表、正则回溯）、频繁 GC（GC 线程占满 CPU，看是不是 <code>GC task thread</code>）、大量计算（序列化大对象、加密）、自旋锁竞争。</p>
+<ul>
+<li><strong>追问：如果是 GC 线程占 CPU？</strong> 转到场景 3 排查 GC。</li>
+<li><strong>追问：正则回溯？</strong> <code>(a+)+b</code> 这类表达式遇到长字符串指数级回溯，改写正则或限制输入长度。</li>
+</ul>
+<h3 id="场景2-oom-了怎么排查">场景2：OOM 了怎么排查？</h3>
+<ol>
+<li>看报错类型：<ul>
+<li><code>Java heap space</code>：堆满，可能内存泄漏或数据量太大；</li>
+<li><code>GC overhead limit exceeded</code>：98% 时间在 GC 只回收不到 2%；</li>
+<li><code>Metaspace</code>：动态生成类太多（CGLIB、Groovy 脚本反复编译、类加载器泄漏）；</li>
+<li><code>Direct buffer memory</code>：Netty 堆外内存没释放；</li>
+<li><code>unable to create native thread</code>：线程太多（检查线程池、<code>ulimit -u</code>）。</li>
+</ul>
+</li>
+<li>拿到 dump（<code>HeapDumpOnOutOfMemoryError</code> 或 <code>jmap -dump:live,format=b,file=heap.hprof &lt;PID&gt;</code>，会 STW，生产慎用）。</li>
+<li>MAT / JProfiler 分析：<strong>Leak Suspects</strong>、<strong>Dominator Tree</strong>（谁占内存最大）、看 GC Roots 引用链（是谁持有它不放）。
+<strong>常见原因</strong>：</li>
+</ol>
+<ul>
+<li>一次查询全表数据到内存（<code>SELECT *</code> 无分页、导出 Excel）；</li>
+<li>本地缓存无上限（<code>static Map</code> 只放不删）；</li>
+<li>ThreadLocal 没 remove；</li>
+<li>大量未关闭的连接、流；</li>
+<li>监听器 / 回调注册后没注销。</li>
+<li><strong>追问：dump 文件 10GB 怎么分析？</strong> MAT 命令行模式 <code>ParseHeapDump.sh heap.hprof org.eclipse.mat.api:suspects</code> 在大内存机器上分析；或者先用 <code>jmap -histo:live</code> 看对象统计（快）。</li>
+</ul>
+<h3 id="场景3-频繁-full-gc-young-gc-停顿长">场景3：频繁 Full GC / Young GC 停顿长</h3>
+<p><strong>排查</strong>：<code>jstat -gcutil &lt;PID&gt; 1000</code> 看各区占用和 GC 次数、耗时；分析 GC 日志（GCEasy 网站）。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>可能原因</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Young GC 频繁</td>
+<td>新生代太小、分配速率高</td>
+<td>调大新生代，减少临时对象</td>
+</tr>
+<tr>
+<td>每次 Young GC 后老年代上涨很快</td>
+<td>过早晋升（Survivor 太小、动态年龄）</td>
+<td>调大 Survivor，看对象存活周期</td>
+</tr>
+<tr>
+<td>Full GC 后老年代降不下来</td>
+<td>内存泄漏</td>
+<td>dump 分析</td>
+</tr>
+<tr>
+<td>Full GC 后能降下来但又很快涨满</td>
+<td>堆太小或有大对象</td>
+<td>扩容、拆分大对象</td>
+</tr>
+<tr>
+<td>元空间触发 Full GC</td>
+<td>Metaspace 太小或类泄漏</td>
+<td>设 <code>MetaspaceSize</code> 初始值</td>
+</tr>
+<tr>
+<td>定时 Full GC</td>
+<td>代码或 RMI 调用 <code>System.gc()</code></td>
+<td><code>-XX:+DisableExplicitGC</code>（注意 NIO 直接内存依赖它回收）</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：Young GC 一次 2 秒？</strong> 存活对象多（复制成本高）、Survivor 放不下走担保、卡表扫描慢（老年代引用新生代多）、或者是 STW 前等待线程到达安全点太久（<code>-Xlog:safepoint</code> 看 time to safepoint，可能是可数循环 int 不放安全点）。</li>
+</ul>
+<h3 id="场景4-接口-rt-突然变慢-但-cpu-和内存都正常">场景4：接口 RT 突然变慢，但 CPU 和内存都正常</h3>
+<ul>
+<li><code>jstack</code> 看大量线程是否 <code>BLOCKED</code>（锁竞争）或 <code>WAITING</code> 在连接池获取连接（<code>HikariPool.getConnection</code>）、HTTP 客户端连接池。</li>
+<li>Arthas <code>trace com.xxx.Service method</code> 看方法内部每一步耗时；<code>watch</code> 看入参返回值。</li>
+<li>常见原因：数据库慢 SQL、连接池满、下游超时没设置（线程全部阻塞在远程调用）、日志同步写磁盘、锁竞争、GC 停顿（看 GC 日志时间点是否吻合）。</li>
+</ul>
+<h3 id="场景5-死锁">场景5：死锁</h3>
+<ul>
+<li><code>jstack &lt;PID&gt;</code> 最后会输出 <code>Found one Java-level deadlock</code>，列出线程互相持有和等待的锁；Arthas <code>thread -b</code>。</li>
+<li>避免：固定加锁顺序、<code>tryLock(timeout)</code>、缩小锁范围。</li>
+</ul>
+<h3 id="场景6-容器里-java-进程被-oomkilled">场景6：容器里 Java 进程被 OOMKilled（没有 Java OOM 日志）</h3>
+<ul>
+<li>说明是进程总内存超过容器限制，被内核杀掉，堆不一定满。</li>
+<li>排查堆外：<code>-XX:NativeMemoryTracking=summary</code> + <code>jcmd &lt;PID&gt; VM.native_memory summary</code> 对比各部分；线程数 × 栈大小；Netty 直接内存；glibc malloc 的 arena 碎片（设置 <code>MALLOC_ARENA_MAX=2</code> 或换 jemalloc）。</li>
+<li>调整：堆占容器内存 60%~75%，限制 <code>MaxDirectMemorySize</code>、<code>MaxMetaspaceSize</code>。</li>
+</ul>
+<h3 id="场景7-服务启动慢-刚发布-rt-抖动">场景7：服务启动慢 / 刚发布 RT 抖动</h3>
+<ul>
+<li>原因：类加载多、JIT 未预热、连接池懒初始化、缓存未加载。</li>
+<li>方案：启动后先做预热请求再接入流量（K8s readiness probe 配合预热接口）、连接池 <code>minimumIdle</code> 预建连接、AppCDS、Spring 的 <code>spring.main.lazy-initialization</code> 要谨慎。</li>
+</ul>
+<h3 id="场景8-jvm-参数怎么设">场景8：JVM 参数怎么设？（给一套 8C16G 的线上配置）</h3>
+<pre><code class="language-bash">-Xms10g -Xmx10g                       # 固定堆大小，避免扩缩容
+-XX:+UseG1GC -XX:MaxGCPauseMillis=100
+-XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=512m
+-XX:MaxDirectMemorySize=1g
+-Xss512k                              # 线程多时减小栈
+-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/data/dump/
+-Xlog:gc*,safepoint:file=/data/logs/gc-%t.log:time,uptime:filecount=10,filesize=50m
+-XX:+ParallelRefProcEnabled
+</code></pre>
+<ul>
+<li><strong>追问：为什么 Xms = Xmx？</strong> 避免堆扩展收缩带来的 Full GC 和停顿；启动时就确认内存可用。</li>
+</ul>
+<hr>
+<h2 id="sec-7">七、代码演示（每段都可以复现一个面试场景）</h2>
+<h3 id="s7-1">7.1 复现堆 OOM + 内存泄漏</h3>
+<pre><code class="language-java">// 启动参数：-Xmx64m -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./dumps
+@RestController
+public class LeakController {
+    // 典型泄漏：static 集合只放不删
+    private static final Map&lt;String, byte[]&gt; CACHE = new HashMap&lt;&gt;();
+
+    @GetMapping(&quot;/leak&quot;)
+    public int leak(@RequestParam(defaultValue = &quot;100&quot;) int n) {
+        for (int i = 0; i &lt; n; i++) CACHE.put(UUID.randomUUID().toString(), new byte[1024 * 100]);
+        return CACHE.size();
+    }
+}
+// 用 MAT 打开 dump：Dominator Tree 第一名是 HashMap，GC Root 路径指向 LeakController.CACHE
+</code></pre>
+<p><strong>修复：有上限、有过期的本地缓存（Caffeine）</strong></p>
+<pre><code class="language-java">Cache&lt;String, byte[]&gt; cache = Caffeine.newBuilder()
+        .maximumWeight(50 * 1024 * 1024)                  // 按字节上限
+        .weigher((String k, byte[] v) -&gt; v.length)
+        .expireAfterWrite(Duration.ofMinutes(10))
+        .recordStats()
+        .build();
+</code></pre>
+<h3 id="s7-2">7.2 复现 CPU 100% 和死锁</h3>
+<pre><code class="language-java">@RestController
+public class TroubleController {
+
+    @GetMapping(&quot;/cpu&quot;)
+    public String cpu() {
+        new Thread(() -&gt; { while (true) { Math.sqrt(Math.random()); } }, &quot;busy-loop&quot;).start();
+        return &quot;started&quot;;   // top -Hp 能看到 busy-loop 线程
+    }
+
+    private final Object a = new Object(), b = new Object();
+
+    @GetMapping(&quot;/deadlock&quot;)
+    public String deadlock() {
+        new Thread(() -&gt; { synchronized (a) { sleep(100); synchronized (b) {} } }, &quot;t1&quot;).start();
+        new Thread(() -&gt; { synchronized (b) { sleep(100); synchronized (a) {} } }, &quot;t2&quot;).start();
+        return &quot;started&quot;;   // jstack 输出 Found one Java-level deadlock；Arthas thread -b
+    }
+
+    private static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) {} }
+}
+</code></pre>
+<h3 id="s7-3">7.3 ThreadLocal 正确用法（线程池里必须 remove）</h3>
+<pre><code class="language-java">public final class UserContext {
+    private static final ThreadLocal&lt;Long&gt; UID = new ThreadLocal&lt;&gt;();
+    public static void set(Long uid) { UID.set(uid); }
+    public static Long get() { return UID.get(); }
+    public static void clear() { UID.remove(); }
+}
+
+@Component
+public class UserContextFilter extends OncePerRequestFilter {
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse resp, FilterChain chain)
+            throws ServletException, IOException {
+        try {
+            UserContext.set(parseUid(req));
+            chain.doFilter(req, resp);
+        } finally {
+            UserContext.clear();   // Tomcat 线程会复用：不清理就会串用户 + 泄漏
+        }
+    }
+    private Long parseUid(HttpServletRequest req) { return 1L; }
+}
+</code></pre>
+<h3 id="s7-4">7.4 堆外内存泄漏演示 + NMT</h3>
+<pre><code class="language-java">// -XX:MaxDirectMemorySize=64m -XX:NativeMemoryTracking=summary
+@GetMapping(&quot;/direct&quot;)
+public long direct() {
+    List&lt;ByteBuffer&gt; keep = DIRECT_HOLDER;            // static List 持有引用
+    keep.add(ByteBuffer.allocateDirect(10 * 1024 * 1024));
+    return keep.size();   // 约 7 次后：OutOfMemoryError: Direct buffer memory
+}
+// jcmd &lt;PID&gt; VM.native_memory summary 看 Internal / Other 增长；堆 dump 里只能看到很小的 DirectByteBuffer 对象
+</code></pre>
+<h3 id="s7-5">7.5 代码里获取 GC 和内存信息（自建监控）</h3>
+<pre><code class="language-java">public final class JvmStats {
+    public static Map&lt;String, Object&gt; snapshot() {
+        Map&lt;String, Object&gt; m = new LinkedHashMap&lt;&gt;();
+        MemoryMXBean mem = ManagementFactory.getMemoryMXBean();
+        m.put(&quot;heapUsedMB&quot;, mem.getHeapMemoryUsage().getUsed() &gt;&gt; 20);
+        m.put(&quot;nonHeapUsedMB&quot;, mem.getNonHeapMemoryUsage().getUsed() &gt;&gt; 20);
+        for (GarbageCollectorMXBean gc : ManagementFactory.getGarbageCollectorMXBeans()) {
+            m.put(gc.getName() + &quot;.count&quot;, gc.getCollectionCount());
+            m.put(gc.getName() + &quot;.timeMs&quot;, gc.getCollectionTime());
+        }
+        ThreadMXBean t = ManagementFactory.getThreadMXBean();
+        m.put(&quot;threads&quot;, t.getThreadCount());
+        long[] dl = t.findDeadlockedThreads();
+        m.put(&quot;deadlocked&quot;, dl == null ? 0 : dl.length);
+        return m;
+    }
+}
+</code></pre>
+<blockquote>
+<p>生产直接用 Micrometer + <code>spring-boot-starter-actuator</code> 暴露 <code>/actuator/prometheus</code>，配合 Grafana 面板。</p>
+</blockquote>
+<h3 id="s7-6">7.6 Arthas 常用命令速查</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>命令</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>dashboard</code></td>
+<td>线程、内存、GC 总览</td>
+</tr>
+<tr>
+<td><code>thread -n 3</code> / <code>thread -b</code></td>
+<td>最忙线程 / 死锁</td>
+</tr>
+<tr>
+<td><code>trace 类 方法 &#39;#cost &gt; 100&#39;</code></td>
+<td>方法内部耗时，只看超过 100ms 的</td>
+</tr>
+<tr>
+<td><code>watch 类 方法 &#39;{params, returnObj, throwExp}&#39; -x 2</code></td>
+<td>看入参、返回值、异常</td>
+</tr>
+<tr>
+<td><code>stack 类 方法</code></td>
+<td>谁调用了这个方法</td>
+</tr>
+<tr>
+<td><code>jad 类</code></td>
+<td>反编译，确认线上代码版本</td>
+</tr>
+<tr>
+<td><code>heapdump /tmp/h.hprof</code></td>
+<td>堆 dump</td>
+</tr>
+<tr>
+<td><code>vmtool --action getInstances --className xxx</code></td>
+<td>获取对象实例（查看缓存内容）</td>
+</tr>
+<tr>
+<td><code>profiler start</code> / <code>stop</code></td>
+<td>火焰图</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-8">八、答题模板（排查类）</h2>
+<ol>
+<li><strong>先止血</strong>：重启 / 扩容 / 摘流量，保留现场（dump、jstack、GC 日志）。</li>
+<li><strong>看指标</strong>：CPU、内存、GC、线程数、RT 在什么时间点异常。</li>
+<li><strong>定位</strong>：top -Hp + jstack、jstat、MAT、Arthas trace。</li>
+<li><strong>根因</strong>：代码（泄漏、死循环、大查询）、配置（堆、池大小）、外部（下游慢）。</li>
+<li><strong>预防</strong>：监控告警、压测、代码规范（ThreadLocal remove、缓存有上限、查询分页）。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

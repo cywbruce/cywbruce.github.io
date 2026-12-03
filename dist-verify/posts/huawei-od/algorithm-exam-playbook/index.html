@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/huawei-od" data-discover="true">huawei-od</a></p><h1>算法考题怎么应对、怎么快速学会：从读题到限时模拟</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>这篇讲的是<strong>怎么应对算法考题、怎么快速学会</strong>，不是题库本身。题库见同栏目另外两篇：<a href="/posts/huawei-od/checklist-50/">50 题刷题清单</a> 和 <a href="/posts/huawei-od/tower-base-01-10/">塔基 1–10 题解</a>。</p>
+<p>和站内<a href="/posts/interview-prep/algorithm/">面试手撕算法题</a>的区别：面试手撕侧重<strong>边写边讲、能被追问</strong>；机考（如华为 OD）侧重<strong>在限定时间内读对题、写对 IO、跑过边界</strong>。同一道题，两种场景的取舍不一样。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、先建立正确认知</h2>
+<p>算法考题考的从来不是「天赋」，而是两件事：</p>
+<ol>
+<li><strong>模式识别</strong> —— 看到题面，能快速归类到某个已知模板（哈希、双指针、二分答案、背包 DP……）。</li>
+<li><strong>边界严谨</strong> —— 读题不漏条件、代码不漏边界、类型不溢出。</li>
+</ol>
+<p>对 Java 开发工程师来说，第二件往往比第一件更致命。业务代码里写错一个边界是线上 bug，机考里直接是 WA（Wrong Answer）。所以<strong>先补写法习惯，再练算法套路</strong>，顺序不能反。</p>
+<p>一个判断标准：如果你能在 20 分钟内把一道中等题的<strong>暴力解</strong>写对、并且说清楚它会超时在哪，你就已经具备了解题的基本能力。优化只是把它换成合适的模板。</p>
+<hr>
+<h2 id="sec-2">二、三层前提知识（按紧急程度补）</h2>
+<h3 id="第一层-机考写法">第一层：机考写法（立刻补）</h3>
+<p>日常写 Controller、Service，输入是框架给的、输出是框架带走的；机考里这两件事全归你自己写。</p>
+<ul>
+<li><strong>裸 IO</strong>：<code>BufferedReader.readLine()</code> + <code>StringTokenizer</code> + <code>StringBuilder</code>。不要假设一行就是一个 token，数字可能跨行；<code>readLine()</code> 返回 <code>null</code> 时要停止。</li>
+<li><strong>集合框架的竞技场用法</strong>：<code>HashMap.getOrDefault</code>、<code>PriorityQueue</code>（默认小根堆）、<code>ArrayDeque</code>、<code>Arrays.sort(arr, comparator)</code>。业务里常用 Stream 和 Lombok，这里要手写。</li>
+<li><strong>字符串</strong>：<code>split</code> 的参数是正则（点号、竖线要转义）、<code>substring</code> 右端点不含、<code>charAt</code> 取 <code>char</code>。</li>
+</ul>
+<h3 id="第二层-边界意识">第二层：边界意识（写代码时带着）</h3>
+<p>这不是知识盲区，是没形成肌肉记忆：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>坑</th>
+<th>正确做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>求和 / 累乘溢出</td>
+<td>先想 <code>long</code>，尤其 <code>1e5 × 2^31</code> 这类量级</td>
+</tr>
+<tr>
+<td>比较器溢出</td>
+<td>用 <code>Integer.compare</code>，别写 <code>a - b</code></td>
+</tr>
+<tr>
+<td>区间端点混淆</td>
+<td>左闭右开 <code>[s, e)</code> 的重叠判断：<code>a.s &lt; b.e &amp;&amp; b.s &lt; a.e</code></td>
+</tr>
+<tr>
+<td>环形处理</td>
+<td>破环用 <code>s + s</code>，下标 <code>j % n</code>，窗口长度不能超过 <code>n</code></td>
+</tr>
+<tr>
+<td>复杂度失控</td>
+<td>1e5 的数据跑 O(n²) 必超时，能识别就够，不用推证明</td>
+</tr>
+</tbody></table></div>
+<h3 id="第三层-算法套路">第三层：算法套路（跟着题解锁）</h3>
+<p>前缀和、滑动窗口、二分答案、堆贪心、回溯、BFS/DFS、背包 DP。这些不用提前啃书，做题时对照题解的「思路」栏就会遇到。</p>
+<hr>
+<h2 id="sec-3">三、六步答题流程（每道题都按这个走）</h2>
+<p><strong>1. 复述题意，确认边界。</strong> 把题面用自己的话说一遍，同时列出：空输入、重复元素、负数、溢出、数据规模。这一步能救掉一半的 WA。</p>
+<p><strong>2. 举例。</strong> 拿题目样例手推一遍，再造一个边界用例。例子能验证你对规则的理解，比反复读题有效。</p>
+<p><strong>3. 先想暴力解，并说明它慢在哪。</strong> 比如「O(n²)，n 到 1e5 会超时，超时在重复计算区间和」——这直接指向前缀和。暴力解是通往正解的桥，不是浪费时间。</p>
+<p><strong>4. 归类选模板。</strong> 问自己三个问题：</p>
+<ul>
+<li>求<strong>区间</strong>统计？→ 前缀和 / 差分</li>
+<li>求<strong>连续</strong>子串/子数组？→ 双指针 / 滑动窗口</li>
+<li>答案是<strong>可验证的某个值</strong>？→ 二分答案（先确认单调性）</li>
+</ul>
+<p><strong>5. 写代码，先骨架后细节。</strong> 先把读入、主循环、输出写完，再填边界。ACM 模式下用统一读入模板，别每次重写。</p>
+<p><strong>6. 自查 + 报复杂度。</strong> 写完走一遍样例和边界用例，主动说出可能的 bug；复杂度用 n 的量级表达。机考没有面试官，但这个过程能让你自己抓错。</p>
+<hr>
+<h2 id="sec-4">四、怎么快速学会：四件事</h2>
+<h3 id="q1">1. 建「模式库」，不要按题号记忆</h3>
+<p>把见过的题按<strong>考点</strong>归档，而不是按题号。每道题只记三行：</p>
+<pre><code class="language-text">题型：滑动窗口
+触发信号：求最长/最短连续子串
+模板：右指针扩展 → while 不满足则收缩左指针 → 更新答案
+</code></pre>
+<p>25 个模板能覆盖绝大多数中档题。题号会忘，触发信号不会。</p>
+<h3 id="q2">2. 一题三刷，间隔递增</h3>
+<ul>
+<li>第 1 遍：看懂题解，<strong>隔 3 天</strong>合上答案重写。</li>
+<li>第 2 遍：能独立写出后，<strong>隔 1 周</strong>再做一次变式（改条件、改数据范围）。</li>
+<li>第 3 遍：考前只看自己的错题本。</li>
+</ul>
+<p>「看懂」和「写出来」之间隔着一层，只有合上答案重写才能验证。</p>
+<h3 id="q3">3. 错题回炉按标签，不按题号</h3>
+<p>错题本里给每道题打考点标签（如 <code>二分答案</code>、<code>左闭右开</code>、<code>long</code>）。复习时按标签重做——同一类错误往往成片出现，补一个标签能救一批题。</p>
+<h3 id="q4">4. 限时模拟</h3>
+<p>刷完一批后，做一次完整限时模拟（如 150 分钟三题）。重点不是做对多少，而是暴露三个问题：</p>
+<ul>
+<li>读题花了多久？（超过 10 分钟说明读题方法有问题）</li>
+<li>有没有卡在一道题上不肯跳？（机考要先拿稳能拿的分）</li>
+<li>有没有因为 IO 或边界丢分？（这是最不该丢的分）</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、四周节奏（可直接照搬）</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>周次</th>
+<th>内容</th>
+<th>题量</th>
+<th>目标</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>第 1 周</td>
+<td>模拟 + 字符串 + 裸 IO</td>
+<td>25</td>
+<td>读题不漏条件，IO 不出错</td>
+</tr>
+<tr>
+<td>第 2 周</td>
+<td>哈希、双指针、滑动窗口、前缀和、排序</td>
+<td>25</td>
+<td>建立模式库前 10 个模板</td>
+</tr>
+<tr>
+<td>第 3 周</td>
+<td>二分答案、贪心、堆、数学、回溯</td>
+<td>25</td>
+<td>学会验证单调性与剪枝</td>
+</tr>
+<tr>
+<td>第 4 周</td>
+<td>DP、图、树、限时模拟</td>
+<td>25</td>
+<td>冲 200 分题，检验节奏</td>
+</tr>
+</tbody></table></div>
+<p>每道题限时 20 分钟：想不出就看题解，看完<strong>隔 3 天重写</strong>。最后一周只复习做过的题，重点是能讲清思路和复杂度。</p>
+<hr>
+<h2 id="sec-6">六、Java 特有的坑（提交前扫一遍）</h2>
+<ul>
+<li><code>int</code> 求和 / 累乘一律先想 <code>long</code>；<code>Math.abs(Integer.MIN_VALUE)</code> 仍是负数。</li>
+<li>排序比较器写清优先级，用 <code>Integer.compare</code>；多个字段要逐个比较，不要合并成一个减法。</li>
+<li><code>String.split</code> 的参数是正则，<code>.</code> 和 <code>|</code> 要转义；<code>substring</code> 右端点不包含。</li>
+<li><code>PriorityQueue</code> 默认小根堆，要大根堆传 <code>Comparator.reverseOrder()</code>。</li>
+<li>数组下标和长度：<code>nums.length - 1</code> 是最后一位下标，别和长度混用。</li>
+<li>读入用 <code>BufferedReader</code> + <code>StringTokenizer</code>，别用 <code>Scanner</code>（大数据会超时）。</li>
+</ul>
+<hr>
+<h2 id="sec-7">七、自检清单</h2>
+<p>准备就绪的标志，不是「刷了多少题」，而是：</p>
+<ul>
+<li><input disabled="" type="checkbox"> 不看模板能默写读入框架；</li>
+<li><input disabled="" type="checkbox"> 拿到题能在 3 分钟内说出它像哪个模板、暴力解慢在哪；</li>
+<li><input disabled="" type="checkbox"> 写代码时自动用 <code>long</code> 和正确的比较器；</li>
+<li><input disabled="" type="checkbox"> 每道错题都有考点标签，且隔 3 天能重写出来；</li>
+<li><input disabled="" type="checkbox"> 做过至少一次完整限时模拟，知道自己在哪一类题上会卡。</li>
+</ul>
+<p>满足前三条就可以开刷；后两条决定你能不能上分。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

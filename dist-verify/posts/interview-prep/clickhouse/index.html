@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-prep" data-discover="true">interview-prep</a></p><h1>ClickHouse 面试题库：原理 + 集群搭建 + 场景设计 + Java 实现</h1><time dateTime="2026-12-03">2026-12-03</time><div class="post-body"><blockquote>
+<p>结构：主问 → 追问 → 答案。以 ClickHouse 24.x 为准。</p>
+</blockquote>
+<hr>
+<h2 id="sec-1">一、基础与原理</h2>
+<h3 id="q1">1. ClickHouse 是什么？为什么这么快？（必问）</h3>
+<p><strong>主问：</strong> ClickHouse 是什么？为什么这么快？（必问）
+<strong>答</strong>：开源的列式 OLAP 数据库，擅长对海量数据做实时聚合分析（亿级数据秒级甚至亚秒级返回）。
+<strong>快的原因</strong>：</p>
+<ol>
+<li><strong>列式存储</strong>：分析查询通常只读少数几列，只读需要的列，IO 大幅减少；同一列数据类型相同，压缩率高（LZ4 / ZSTD，常见 5~10 倍）。</li>
+<li><strong>向量化执行</strong>：按列以批（block，默认 65536 行）为单位处理，利用 CPU SIMD 指令，减少函数调用和分支。</li>
+<li><strong>稀疏索引 + 数据有序</strong>：数据按 <code>ORDER BY</code> 排序存储，主键索引每 8192 行（一个 granule）记录一个标记，内存很小，可以快速跳过大量不相关数据。</li>
+<li><strong>多核并行 + 分布式</strong>：单个查询拆分到多个线程、多个分片并行执行。</li>
+<li><strong>追加写入、后台合并</strong>（LSM 思想）：写入不修改已有数据，批量写入吞吐高。</li>
+<li>大量针对场景优化的算法（多种哈希表、近似计算 <code>uniq</code>、<code>quantile</code>）。</li>
+</ol>
+<ul>
+<li><strong>追问：缺点？</strong> 不支持（高效的）事务；<strong>不适合高频单行写入</strong>（每次写入产生一个 part）、<strong>不适合高频更新删除</strong>（mutation 是重写整个数据片段）；点查询性能一般（稀疏索引）；join 能力较弱（右表要放进内存）；高并发 QPS 不高（单查询会用满多核，官方建议 QPS 在百级）。</li>
+<li><strong>追问：和 MySQL、ES、Doris / StarRocks 比？</strong><div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>ClickHouse</th>
+<th>MySQL</th>
+<th>Elasticsearch</th>
+<th>Doris / StarRocks</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>定位</td>
+<td>OLAP 宽表聚合</td>
+<td>OLTP</td>
+<td>全文检索 + 日志</td>
+<td>OLAP（MPP）</td>
+</tr>
+<tr>
+<td>存储</td>
+<td>列式</td>
+<td>行式</td>
+<td>倒排 + 列式 doc_values</td>
+<td>列式</td>
+</tr>
+<tr>
+<td>写入</td>
+<td>批量高吞吐</td>
+<td>单行事务</td>
+<td>近实时</td>
+<td>批量 / 实时</td>
+</tr>
+<tr>
+<td>更新</td>
+<td>弱</td>
+<td>强</td>
+<td>文档级</td>
+<td>主键模型支持</td>
+</tr>
+<tr>
+<td>join</td>
+<td>弱</td>
+<td>中</td>
+<td>几乎不支持</td>
+<td>强（MPP shuffle）</td>
+</tr>
+<tr>
+<td>并发</td>
+<td>低（百级 QPS）</td>
+<td>高</td>
+<td>中</td>
+<td>较高</td>
+</tr>
+<tr>
+<td>典型</td>
+<td>日志分析、用户行为、监控</td>
+<td>交易</td>
+<td>搜索、日志</td>
+<td>报表、多表关联分析</td>
+</tr>
+</tbody></table></div>
+</li>
+</ul>
+<h3 id="q2">2. MergeTree 存储结构？（必问）</h3>
+<p><strong>主问：</strong> MergeTree 存储结构？（必问）</p>
+<ul>
+<li>每次 INSERT 生成一个新的 <strong>data part</strong>（目录），part 内每列一个数据文件（<code>.bin</code>，压缩块）+ 标记文件（<code>.mrk</code>，granule 到压缩块偏移的映射）+ 主键索引文件（<code>primary.idx</code>）+ 可选分区 minmax、跳数索引。</li>
+<li>后台线程不断把小 part **合并（merge）**成大 part（类似 LSM），合并时按 ORDER BY 重新排序，并执行去重、聚合等引擎逻辑。</li>
+<li><strong>分区（PARTITION BY）</strong>：按月或天分区，一个分区内的 part 才能合并；查询时按分区裁剪；删除旧数据 <code>ALTER TABLE DROP PARTITION</code> 极快。</li>
+<li><strong>追问：为什么不能频繁小批量插入？</strong> 每次插入一个 part，part 太多合并跟不上，报 <code>Too many parts</code>（默认单分区活跃 part 超过 300 拒绝写入）。正确做法：<strong>攒批写入</strong>（每批 1 万 ~ 10 万行，或每秒 1 次）、使用 Buffer 表、开启 <strong>async_insert</strong>（服务端攒批）、通过 Kafka 引擎消费。</li>
+<li><strong>追问：分区越细越好吗？</strong> 不是。分区太多（比如按小时，或按用户 ID）会导致 part 数量爆炸、合并效率低、元数据开销大。一般按月或按天，单分区数据在几十 GB 级别。</li>
+</ul>
+<h3 id="q3">3. 主键 / ORDER BY / 稀疏索引？（必问）</h3>
+<p><strong>主问：</strong> 主键 / ORDER BY / 稀疏索引？（必问）</p>
+<ul>
+<li><code>ORDER BY</code> 决定数据在 part 内的物理排序；<code>PRIMARY KEY</code> 默认等于 ORDER BY（可以是它的前缀），用于生成稀疏索引。<strong>主键不保证唯一！</strong></li>
+<li>稀疏索引：每个 granule（默认 8192 行）记录第一行的主键值；查询时二分查找确定可能包含数据的 granule 范围，只读这些 granule。</li>
+<li><strong>怎么设计 ORDER BY</strong>：把最常用的过滤条件放前面，<strong>基数低的在前、基数高的在后</strong>（低基数在前时，后面列的有序性更好，过滤和压缩都更好），例如 <code>ORDER BY (tenant_id, event_type, toDate(ts), user_id)</code>。</li>
+<li><strong>追问：查询条件不包含 ORDER BY 第一列会怎样？</strong> 无法高效利用主键索引（只能用通用排除算法，效果有限），接近全表扫描。可以用<strong>跳数索引</strong>、<strong>投影（Projection）</strong> 或物化视图按另一种顺序存一份数据。</li>
+<li><strong>追问：跳数索引（Data Skipping Index）？</strong> 在 granule 组上记录统计信息，查询时跳过不可能命中的块：<code>minmax</code>、<code>set(N)</code>、<code>bloom_filter</code>（等值查询高基数列，比如 trace_id）、<code>tokenbf_v1</code> / <code>ngrambf_v1</code>（日志关键词搜索）。</li>
+</ul>
+<h3 id="q4">4. MergeTree 家族引擎？（必问）</h3>
+<p><strong>主问：</strong> MergeTree 家族引擎？（必问）</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>引擎</th>
+<th>作用</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MergeTree</td>
+<td>基础</td>
+<td>明细数据</td>
+</tr>
+<tr>
+<td><strong>ReplacingMergeTree(ver)</strong></td>
+<td>合并时按 ORDER BY 键去重，保留版本最大（或最后插入）的一条</td>
+<td>数据同步（幂等写入）、需要&quot;更新&quot;的维表</td>
+</tr>
+<tr>
+<td><strong>SummingMergeTree</strong></td>
+<td>合并时按 ORDER BY 键对数值列求和</td>
+<td>预聚合计数、累加指标</td>
+</tr>
+<tr>
+<td><strong>AggregatingMergeTree</strong></td>
+<td>存聚合函数的中间状态（<code>-State</code> / <code>-Merge</code>）</td>
+<td>物化视图预聚合（uniq、quantile）</td>
+</tr>
+<tr>
+<td>CollapsingMergeTree / VersionedCollapsingMergeTree</td>
+<td>用 sign（1 / -1）折叠抵消实现更新删除</td>
+<td>状态频繁变化的数据</td>
+</tr>
+<tr>
+<td><strong>Replicated*MergeTree</strong></td>
+<td>副本复制（基于 ZooKeeper / ClickHouse Keeper）</td>
+<td>高可用</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li><strong>追问：ReplacingMergeTree 能保证查询时没有重复吗？</strong>（高频坑）不能。去重只在合并时发生，且只在同一分区内、合并时机不确定。查询要保证结果去重：<code>SELECT ... FINAL</code>（查询时合并，性能下降，新版本已优化）、或 <code>argMax</code> 聚合手动去重、或 <code>GROUP BY</code> 主键。也可以 <code>OPTIMIZE TABLE ... FINAL</code> 强制合并（代价大，不要频繁执行）。</li>
+<li><strong>追问：SummingMergeTree 查询时为什么还要 sum？</strong> 同理，未合并的 part 里同一键还有多行，查询必须写 <code>SELECT key, sum(v) GROUP BY key</code>。</li>
+</ul>
+<h3 id="q5">5. 怎么更新和删除数据？</h3>
+<p><strong>主问：</strong> 怎么更新和删除数据？</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ALTER TABLE ... UPDATE / DELETE</code>（mutation）</td>
+<td>异步重写所有受影响的 part，重操作，不适合频繁执行</td>
+</tr>
+<tr>
+<td><strong>轻量删除</strong> <code>DELETE FROM t WHERE ...</code>（23.3 GA）</td>
+<td>打删除标记（<code>_row_exists</code> 列），查询过滤，合并时真正删除，比 mutation 快</td>
+</tr>
+<tr>
+<td><code>DROP PARTITION</code></td>
+<td>按分区删除，瞬间完成（最推荐的删除方式）</td>
+</tr>
+<tr>
+<td>ReplacingMergeTree / CollapsingMergeTree</td>
+<td>用&quot;插入新版本&quot;代替更新</td>
+</tr>
+<tr>
+<td>TTL</td>
+<td><code>TTL ts + INTERVAL 90 DAY</code> 自动删除或迁移到冷存储</td>
+</tr>
+</tbody></table></div>
+<ul>
+<li>设计原则：<strong>把更新转化为插入</strong>，删除尽量按分区。</li>
+</ul>
+<h3 id="q6">6. 物化视图？（必问）</h3>
+<p><strong>主问：</strong> 物化视图？（必问）</p>
+<ul>
+<li>ClickHouse 的物化视图本质是<strong>插入触发器</strong>：源表每插入一批数据，就对这批数据执行视图的 SELECT，把结果插入目标表（只对新数据生效，创建前的历史数据要 <code>POPULATE</code> 或手动回填）。</li>
+<li>典型用法：明细表 → 物化视图 → AggregatingMergeTree / SummingMergeTree 预聚合表，查询直接读预聚合结果，几百倍加速。</li>
+<li><strong>追问：物化视图里能 join 吗？</strong> 能，但只在源表（左表）插入时触发，右表变化不会触发；而且会拖慢源表写入。</li>
+<li><strong>追问：和 Projection 区别？</strong> Projection 存在同一张表的 part 内部（自动维护、查询时自动选择、一致性好），但只能单表、不能改变分区；物化视图更灵活（可以写到另一张表、不同引擎、不同 ORDER BY）。</li>
+</ul>
+<h3 id="q7">7. JOIN 怎么做？</h3>
+<p><strong>主问：</strong> JOIN 怎么做？</p>
+<ul>
+<li>默认 hash join：<strong>右表全部加载到内存</strong>建哈希表，所以小表放右边（和 MySQL 习惯相反）。</li>
+<li>分布式表 join：<code>GLOBAL JOIN</code> 先把右表广播到所有分片（避免 N×N 次查询），右表要小。</li>
+<li>优化手段：<ul>
+<li><strong>宽表化</strong>（入库前在 Flink 里打宽，最推荐）；</li>
+<li><strong>字典（Dictionary）</strong>：维表加载到内存，<code>dictGet()</code> 查询，比 join 快很多；</li>
+<li><code>IN</code> 子查询代替 join（只需要过滤时）；</li>
+<li>先过滤再 join，减少右表大小；</li>
+<li>大表 join 用 <code>join_algorithm = &#39;partial_merge&#39; / &#39;grace_hash&#39;</code> 防止内存溢出。</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="sec-2">二、集群与高可用</h2>
+<h3 id="q8">8. 分片和副本怎么实现？（必问）</h3>
+<p><strong>主问：</strong> 分片和副本怎么实现？（必问）</p>
+<ul>
+<li><strong>副本</strong>：<code>ReplicatedMergeTree(&#39;/clickhouse/tables/{shard}/table_name&#39;, &#39;{replica}&#39;)</code>，通过 <strong>ZooKeeper / ClickHouse Keeper</strong> 协调：写入任一副本后，part 信息写入 Keeper 的复制日志，其他副本从该副本拉取 part（多主，不分主从）。</li>
+<li><strong>分片</strong>：每个节点上建本地表，再建 <strong>Distributed</strong> 表（不存数据，类似视图），写入时按分片键路由到各分片，查询时分发到各分片并行执行再汇总。</li>
+<li><strong>集群配置</strong>：<code>remote_servers</code> 定义集群的分片和副本；<code>macros</code> 定义每个节点的 <code>{shard}</code>、<code>{replica}</code>。</li>
+<li><strong>追问：写分布式表还是本地表？</strong> 写分布式表简单，但它先写本地临时文件再异步转发，有额外开销和数据堆积风险；高吞吐场景推荐<strong>客户端按分片规则直接写本地表</strong>（或 <code>insert_distributed_sync=1</code> 同步写）。</li>
+<li><strong>追问：ClickHouse Keeper 和 ZooKeeper？</strong> Keeper 是 ClickHouse 自己用 C++ 实现的兼容 ZooKeeper 协议的协调服务（Raft），资源占用更少、没有 JVM GC 问题，新部署推荐。Keeper 只存元数据和复制日志，不存业务数据，但它挂了 Replicated 表会变成<strong>只读</strong>。</li>
+<li><strong>追问：副本一致性？</strong> 异步复制，最终一致；<code>insert_quorum</code> 可以要求写入多数副本才返回；查询可能读到稍旧数据（<code>select_sequential_consistency</code>）。</li>
+<li><strong>追问：扩容麻烦在哪？</strong> 新分片不会自动迁移已有数据（不像 ES 自动 rebalance）；通常新数据按新权重写入，或者重建表迁移数据。这是 ClickHouse 运维的痛点之一（ClickHouse Cloud / SharedMergeTree 存算分离解决）。</li>
+</ul>
+<h3 id="q9">9. 常见性能调优？</h3>
+<p><strong>主问：</strong> 常见性能调优？</p>
+<ul>
+<li><strong>写入</strong>：大批量、少分区、按 ORDER BY 预排序写入；<code>async_insert=1</code>；避免写分布式表的堆积。</li>
+<li><strong>查询</strong>：<ul>
+<li>只查需要的列（不要 <code>SELECT *</code>）；</li>
+<li>WHERE 条件匹配 ORDER BY 前缀、带上分区键；</li>
+<li>用 <strong>PREWHERE</strong>（先读过滤列，再读其他列，优化器通常自动转换）；</li>
+<li>近似函数 <code>uniq</code> 代替 <code>uniqExact</code>、<code>quantile</code> 代替精确分位数；</li>
+<li>小表右边、字典代替 join；</li>
+<li>预聚合（物化视图）；</li>
+<li>低基数字符串用 <code>LowCardinality(String)</code>（字典编码，节省空间加速查询）；</li>
+<li>合适的类型（<code>UInt8</code> 代替 <code>Int64</code>、<code>DateTime</code> 代替字符串、<code>Nullable</code> 有额外开销尽量少用）。</li>
+</ul>
+</li>
+<li><strong>限制</strong>：<code>max_memory_usage</code>（单查询内存上限）、<code>max_execution_time</code>、<code>max_threads</code>、用户级 quota，防止大查询拖垮集群。</li>
+<li><strong>排查</strong>：<code>system.query_log</code>（耗时、读取行数和字节、内存）、<code>system.parts</code>（part 数量）、<code>system.merges</code>、<code>system.mutations</code>、<code>EXPLAIN indexes = 1</code>（看用了哪些索引、跳过了多少 granule）。</li>
+</ul>
+<hr>
+<h2 id="sec-3">三、docker-compose 搭建 2 分片 × 2 副本 + Keeper</h2>
+<p><strong>目录</strong></p>
+<pre><code>clickhouse/
+├── docker-compose.yml
+└── config/
+    ├── cluster.xml        # 所有节点共用：集群定义、Keeper 地址
+    ├── keeper.xml         # Keeper 节点配置
+    └── macros/ch1.xml ... ch4.xml
+</code></pre>
+<p><strong>config/cluster.xml</strong></p>
+<pre><code class="language-xml">&lt;clickhouse&gt;
+  &lt;remote_servers&gt;
+    &lt;demo&gt;
+      &lt;shard&gt;
+        &lt;internal_replication&gt;true&lt;/internal_replication&gt;   &lt;!-- 由 Replicated 表自己复制，分布式表只写一个副本 --&gt;
+        &lt;replica&gt;&lt;host&gt;ch1&lt;/host&gt;&lt;port&gt;9000&lt;/port&gt;&lt;/replica&gt;
+        &lt;replica&gt;&lt;host&gt;ch2&lt;/host&gt;&lt;port&gt;9000&lt;/port&gt;&lt;/replica&gt;
+      &lt;/shard&gt;
+      &lt;shard&gt;
+        &lt;internal_replication&gt;true&lt;/internal_replication&gt;
+        &lt;replica&gt;&lt;host&gt;ch3&lt;/host&gt;&lt;port&gt;9000&lt;/port&gt;&lt;/replica&gt;
+        &lt;replica&gt;&lt;host&gt;ch4&lt;/host&gt;&lt;port&gt;9000&lt;/port&gt;&lt;/replica&gt;
+      &lt;/shard&gt;
+    &lt;/demo&gt;
+  &lt;/remote_servers&gt;
+  &lt;zookeeper&gt;
+    &lt;node&gt;&lt;host&gt;keeper&lt;/host&gt;&lt;port&gt;9181&lt;/port&gt;&lt;/node&gt;
+  &lt;/zookeeper&gt;
+  &lt;listen_host&gt;0.0.0.0&lt;/listen_host&gt;
+&lt;/clickhouse&gt;
+</code></pre>
+<p><strong>config/macros/ch1.xml</strong>（ch2：shard 01 / replica ch2；ch3：shard 02 / replica ch3；ch4：shard 02 / replica ch4）</p>
+<pre><code class="language-xml">&lt;clickhouse&gt;
+  &lt;macros&gt;
+    &lt;shard&gt;01&lt;/shard&gt;
+    &lt;replica&gt;ch1&lt;/replica&gt;
+  &lt;/macros&gt;
+&lt;/clickhouse&gt;
+</code></pre>
+<p><strong>config/keeper.xml</strong></p>
+<pre><code class="language-xml">&lt;clickhouse&gt;
+  &lt;listen_host&gt;0.0.0.0&lt;/listen_host&gt;
+  &lt;keeper_server&gt;
+    &lt;tcp_port&gt;9181&lt;/tcp_port&gt;
+    &lt;server_id&gt;1&lt;/server_id&gt;
+    &lt;log_storage_path&gt;/var/lib/clickhouse/coordination/log&lt;/log_storage_path&gt;
+    &lt;snapshot_storage_path&gt;/var/lib/clickhouse/coordination/snapshots&lt;/snapshot_storage_path&gt;
+    &lt;raft_configuration&gt;
+      &lt;server&gt;&lt;id&gt;1&lt;/id&gt;&lt;hostname&gt;keeper&lt;/hostname&gt;&lt;port&gt;9234&lt;/port&gt;&lt;/server&gt;
+    &lt;/raft_configuration&gt;
+  &lt;/keeper_server&gt;
+&lt;/clickhouse&gt;
+</code></pre>
+<p><strong>docker-compose.yml</strong></p>
+<pre><code class="language-yaml">x-ch: &amp;ch
+  image: clickhouse/clickhouse-server:24.8
+  ulimits: { nofile: { soft: 262144, hard: 262144 } }
+  environment:
+    CLICKHOUSE_USER: default
+    CLICKHOUSE_PASSWORD: &quot;&quot;
+    CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+  depends_on: [keeper]
+  networks: [ch]
+
+services:
+  keeper:                                  # 演示用单节点 Keeper，生产 3 节点
+    image: clickhouse/clickhouse-keeper:24.8
+    volumes: [&quot;./config/keeper.xml:/etc/clickhouse-keeper/keeper_config.d/keeper.xml&quot;]
+    networks: [ch]
+  ch1:
+    &lt;&lt;: *ch
+    hostname: ch1
+    ports: [&quot;8123:8123&quot;, &quot;9000:9000&quot;]      # 8123 HTTP，9000 原生 TCP
+    volumes: [&quot;./config/cluster.xml:/etc/clickhouse-server/config.d/cluster.xml&quot;, &quot;./config/macros/ch1.xml:/etc/clickhouse-server/config.d/macros.xml&quot;]
+  ch2:
+    &lt;&lt;: *ch
+    hostname: ch2
+    volumes: [&quot;./config/cluster.xml:/etc/clickhouse-server/config.d/cluster.xml&quot;, &quot;./config/macros/ch2.xml:/etc/clickhouse-server/config.d/macros.xml&quot;]
+  ch3:
+    &lt;&lt;: *ch
+    hostname: ch3
+    volumes: [&quot;./config/cluster.xml:/etc/clickhouse-server/config.d/cluster.xml&quot;, &quot;./config/macros/ch3.xml:/etc/clickhouse-server/config.d/macros.xml&quot;]
+  ch4:
+    &lt;&lt;: *ch
+    hostname: ch4
+    volumes: [&quot;./config/cluster.xml:/etc/clickhouse-server/config.d/cluster.xml&quot;, &quot;./config/macros/ch4.xml:/etc/clickhouse-server/config.d/macros.xml&quot;]
+
+networks:
+  ch: {}
+</code></pre>
+<p><strong>建表</strong></p>
+<pre><code class="language-sql">-- 在 ch1 执行，ON CLUSTER 会在集群所有节点执行
+CREATE DATABASE IF NOT EXISTS demo ON CLUSTER demo;
+
+-- 本地表（每个节点一份，同分片的两个副本互相复制）
+CREATE TABLE demo.events_local ON CLUSTER demo
+(
+    event_date  Date DEFAULT toDate(ts),
+    ts          DateTime64(3, &#39;Asia/Shanghai&#39;),
+    tenant_id   UInt32,
+    event_type  LowCardinality(String),
+    user_id     UInt64,
+    page        String,
+    duration_ms UInt32,
+    trace_id    String,
+    INDEX idx_trace trace_id TYPE bloom_filter(0.01) GRANULARITY 4
+)
+ENGINE = ReplicatedMergeTree(&#39;/clickhouse/tables/{shard}/demo/events_local&#39;, &#39;{replica}&#39;)
+PARTITION BY toYYYYMM(event_date)
+ORDER BY (tenant_id, event_type, event_date, user_id)
+TTL event_date + INTERVAL 180 DAY
+SETTINGS index_granularity = 8192;
+
+-- 分布式表：按 user_id 哈希分片，同一用户的数据在同一分片（用户级去重和漏斗可以本地计算）
+CREATE TABLE demo.events ON CLUSTER demo AS demo.events_local
+ENGINE = Distributed(demo, demo, events_local, cityHash64(user_id));
+</code></pre>
+<pre><code class="language-bash">docker compose up -d
+docker compose exec ch1 clickhouse-client --query &quot;SELECT cluster, shard_num, replica_num, host_name FROM system.clusters WHERE cluster=&#39;demo&#39;&quot;
+# 写 100 万行测试数据
+docker compose exec ch1 clickhouse-client --query &quot;
+INSERT INTO demo.events (ts, tenant_id, event_type, user_id, page, duration_ms, trace_id)
+SELECT now64() - number % 86400, number % 10, [&#39;view&#39;,&#39;click&#39;,&#39;pay&#39;][number % 3 + 1], number % 100000,
+       concat(&#39;/p/&#39;, toString(number % 500)), rand() % 3000, generateUUIDv4()
+FROM numbers(1000000)&quot;
+docker compose exec ch1 clickhouse-client --query &quot;SELECT event_type, count() FROM demo.events GROUP BY event_type&quot;
+</code></pre>
+<ul>
+<li><strong>追问：演示副本？</strong> 停掉 ch1，查询分布式表仍然正常（走 ch2）；ch1 恢复后自动从 ch2 补齐 part（<code>system.replication_queue</code>）。</li>
+</ul>
+<hr>
+<h2 id="sec-4">四、场景设计题</h2>
+<h3 id="场景1-用户行为分析平台">场景1：用户行为分析平台（埋点、PV / UV、漏斗、留存）</h3>
+<p><strong>架构</strong></p>
+<pre><code>App / Web SDK ─&gt; 网关 ─&gt; Kafka ─&gt; Flink（清洗、打宽：补充用户属性、设备、地域）─&gt; ClickHouse（批量写本地表）
+                                                                            └─&gt; 物化视图预聚合（按天、按页面）
+BI / 自助分析 ─&gt; ClickHouse
+</code></pre>
+<ul>
+<li>明细表 ORDER BY <code>(tenant_id, event_type, event_date, user_id)</code>；按用户 ID 哈希分片。</li>
+<li><strong>PV / UV</strong>：<code>count()</code>、<code>uniq(user_id)</code>（近似，HyperLogLog 变体）；精确去重 <code>uniqExact</code> 或 Bitmap（<code>groupBitmap</code>）。</li>
+<li><strong>漏斗</strong>：<code>windowFunnel(86400)(ts, event_type = &#39;view&#39;, event_type = &#39;cart&#39;, event_type = &#39;pay&#39;)</code>，按用户计算 24 小时内依次完成了几步。</li>
+<li><strong>留存</strong>：<code>retention(cond1, cond2, ...)</code>；或者用 Bitmap 求交集（第 1 天活跃用户 Bitmap AND 第 N 天活跃用户 Bitmap）。</li>
+<li><strong>追问：为什么按 user_id 分片？</strong> 用户级计算（去重、漏斗、留存）在每个分片本地完成再汇总，不需要跨分片 shuffle（<code>distributed_group_by_no_merge</code> 等优化）。</li>
+<li><strong>追问：实时性？</strong> Flink 每 1~5 秒攒批写入，端到端延迟秒级。</li>
+</ul>
+<h3 id="场景2-日志-链路分析">场景2：日志 / 链路分析（替代 ELK，节省成本）</h3>
+<ul>
+<li>很多公司把日志从 ES 迁到 ClickHouse：压缩率高（存储成本降到 1/5~1/10）、聚合分析快；代价是全文检索弱于 ES。</li>
+<li>表设计：<code>ORDER BY (service, level, ts)</code>，<code>message</code> 列加 <code>tokenbf_v1</code> / <code>ngrambf_v1</code> 跳数索引支持关键词过滤；<code>trace_id</code> 加 <code>bloom_filter</code>；TTL 冷热分层（7 天 SSD，30 天 HDD / 对象存储，<code>TTL ... TO VOLUME &#39;cold&#39;</code>）。</li>
+<li>查询：<code>WHERE service = &#39;order&#39; AND ts &gt; now() - INTERVAL 1 HOUR AND hasToken(message, &#39;timeout&#39;)</code>。</li>
+<li><strong>追问：和 ES 怎么选？</strong> 需要复杂全文检索、相关性排序、模糊匹配 → ES；以结构化字段过滤 + 聚合统计为主、数据量巨大、在意成本 → ClickHouse。</li>
+</ul>
+<h3 id="场景3-实时监控大盘-指标存储">场景3：实时监控大盘 / 指标存储（Prometheus 长期存储、业务指标）</h3>
+<ul>
+<li>指标表用 <code>SummingMergeTree</code> / <code>AggregatingMergeTree</code> 按分钟预聚合；查询按时间范围 + 维度过滤。</li>
+<li>物化视图从明细实时生成分钟级、小时级汇总（降采样），历史只保留低精度数据。</li>
+</ul>
+<h3 id="场景4-mysql-业务数据同步到-clickhouse-做报表">场景4：MySQL 业务数据同步到 ClickHouse 做报表</h3>
+<ul>
+<li>方案：Canal / Debezium → Kafka → Flink / ClickHouse Kafka 引擎 → <strong>ReplacingMergeTree(version)</strong>，以主键为 ORDER BY，<code>version</code> 用 binlog 位点或 <code>update_time</code>，删除用 <code>is_deleted</code> 标记。</li>
+<li>查询：<code>SELECT ... FROM orders FINAL WHERE is_deleted = 0</code>，或 <code>argMax(status, version) GROUP BY order_id</code>。</li>
+<li><strong>追问：为什么不能直接 UPDATE？</strong> mutation 太重，高频更新会把集群拖垮；把更新转化为&quot;插入新版本 + 合并去重&quot;。</li>
+<li>也可以用 <code>MaterializedMySQL</code> 数据库引擎（实验性）或 ClickPipes。</li>
+</ul>
+<h3 id="场景5-广告-推荐实时报表">场景5：广告 / 推荐实时报表（多维度任意组合查询）</h3>
+<ul>
+<li>宽表 + 低基数字段 <code>LowCardinality</code> + 合理的 ORDER BY；常用维度组合建物化视图预聚合；任意维度组合查询直接扫明细（列存 + 向量化，亿级秒级）。</li>
+<li><strong>追问：并发上来怎么办？</strong> ClickHouse 单查询吃满 CPU，高并发不适合。方案：结果缓存（查询缓存 <code>use_query_cache</code>，或应用层 Redis）、预聚合减少扫描量、增加副本分担查询、限制每个用户的并发和资源。</li>
+</ul>
+<h3 id="场景6-too-many-parts-报错">场景6：<code>Too many parts</code> 报错</h3>
+<ul>
+<li>原因：写入太频繁（每条或每几条一次 INSERT）、分区太细、合并跟不上（磁盘 IO 不足）。</li>
+<li>处理：攒批（每批 ≥ 1 万行、每秒 ≤ 1 次）、<code>async_insert=1, wait_for_async_insert=1</code>、减少分区数、检查 <code>system.merges</code> 和磁盘；临时调大 <code>parts_to_throw_insert</code> 只是缓解。</li>
+</ul>
+<h3 id="场景7-查询内存超限-memory-limit-exceeded">场景7：查询内存超限 <code>Memory limit exceeded</code></h3>
+<ul>
+<li>原因：GROUP BY 高基数字段、大表 join（右表太大）、<code>uniqExact</code>、ORDER BY 大量数据。</li>
+<li>处理：<code>max_bytes_before_external_group_by</code> / <code>max_bytes_before_external_sort</code>（溢出到磁盘）、换近似函数、join 改字典或宽表、先过滤、分批查询。</li>
+</ul>
+<hr>
+<h2 id="sec-5">五、Java 实现</h2>
+<h3 id="s5-1">5.1 依赖</h3>
+<pre><code class="language-xml">&lt;!-- 官方 JDBC 驱动（底层 HTTP 协议） --&gt;
+&lt;dependency&gt;
+  &lt;groupId&gt;com.clickhouse&lt;/groupId&gt;
+  &lt;artifactId&gt;clickhouse-jdbc&lt;/artifactId&gt;
+  &lt;version&gt;0.6.5&lt;/version&gt;
+  &lt;classifier&gt;all&lt;/classifier&gt;
+&lt;/dependency&gt;
+</code></pre>
+<pre><code class="language-yaml">spring:
+  datasource:
+    clickhouse:
+      jdbc-url: jdbc:clickhouse://localhost:8123/demo?compress=1&amp;socket_timeout=300000
+      username: default
+      password: your-password
+      maximum-pool-size: 10           # ClickHouse 不适合大量并发连接
+</code></pre>
+<h3 id="s5-2">5.2 批量写入器：攒批 + 定时刷新（避免 Too many parts）</h3>
+<pre><code class="language-java">public record Event(Instant ts, int tenantId, String eventType, long userId, String page, int durationMs, String traceId) {}
+
+@Component
+@Slf4j
+public class ClickHouseBatchWriter implements DisposableBean {
+
+    private final DataSource ds;
+    private final BlockingQueue&lt;Event&gt; queue = new LinkedBlockingQueue&lt;&gt;(200_000);   // 有界，满了背压
+    private final ScheduledExecutorService flusher = Executors.newSingleThreadScheduledExecutor(
+            r -&gt; new Thread(r, &quot;ch-flusher&quot;));
+    private static final int BATCH = 20_000;
+    private static final String SQL =
+            &quot;INSERT INTO events_local (ts, tenant_id, event_type, user_id, page, duration_ms, trace_id) VALUES (?, ?, ?, ?, ?, ?, ?)&quot;;
+
+    public ClickHouseBatchWriter(@Qualifier(&quot;clickhouseDataSource&quot;) DataSource ds) {
+        this.ds = ds;
+        flusher.scheduleWithFixedDelay(this::flushSafely, 1, 1, TimeUnit.SECONDS);    // 至多每秒一批
+    }
+
+    /** 业务调用：只入队，不直接写库 */
+    public boolean offer(Event e) {
+        return queue.offer(e);    // false：队列满，调用方降级（丢弃 / 写本地文件 / 发 Kafka）
+    }
+
+    private void flushSafely() {
+        try {
+            while (!queue.isEmpty()) {
+                List&lt;Event&gt; batch = new ArrayList&lt;&gt;(BATCH);
+                queue.drainTo(batch, BATCH);
+                if (batch.isEmpty()) return;
+                write(batch);
+                if (batch.size() &lt; BATCH) return;                                   // 不满一批，等下一秒
+            }
+        } catch (Exception e) {
+            log.error(&quot;flush to clickhouse failed&quot;, e);                              // 生产：失败的批次重试或落盘
+        }
+    }
+
+    private void write(List&lt;Event&gt; batch) throws SQLException {
+        long t = System.currentTimeMillis();
+        try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(SQL)) {
+            for (Event e : batch) {
+                ps.setObject(1, LocalDateTime.ofInstant(e.ts(), ZoneId.of(&quot;Asia/Shanghai&quot;)));
+                ps.setInt(2, e.tenantId());
+                ps.setString(3, e.eventType());
+                ps.setLong(4, e.userId());
+                ps.setString(5, e.page());
+                ps.setInt(6, e.durationMs());
+                ps.setString(7, e.traceId());
+                ps.addBatch();
+            }
+            ps.executeBatch();                                                       // 驱动合并成一次 INSERT
+        }
+        log.info(&quot;wrote {} rows in {}ms&quot;, batch.size(), System.currentTimeMillis() - t);
+    }
+
+    @Override
+    public void destroy() {
+        flusher.shutdown();
+        flushSafely();                                                               // 停机前刷完剩余数据
+    }
+}
+</code></pre>
+<blockquote>
+<p>写本地表时，客户端需要自己按 <code>cityHash64(user_id) % 分片数</code> 选择分片节点（或者写分布式表，接受它的异步转发）。也可以让业务把事件发 Kafka，由 Flink / ClickHouse Kafka 引擎批量消费写入，更可靠。</p>
+</blockquote>
+<h3 id="s5-3">5.3 分析查询：PV / UV、漏斗、留存</h3>
+<pre><code class="language-java">@Repository
+public class AnalyticsRepository {
+    private final JdbcTemplate ch;
+    public AnalyticsRepository(@Qualifier(&quot;clickhouseJdbcTemplate&quot;) JdbcTemplate ch) { this.ch = ch; }
+
+    /** 每天 PV / UV（uniq 近似去重） */
+    public List&lt;Map&lt;String, Object&gt;&gt; pvuv(int tenantId, LocalDate from, LocalDate to) {
+        return ch.queryForList(&quot;&quot;&quot;
+            SELECT event_date, count() AS pv, uniq(user_id) AS uv
+            FROM events
+            WHERE tenant_id = ? AND event_type = &#39;view&#39; AND event_date BETWEEN ? AND ?
+            GROUP BY event_date ORDER BY event_date
+            &quot;&quot;&quot;, tenantId, from, to);
+    }
+
+    /** 漏斗：24 小时内 浏览 → 加购 → 支付，每一步的用户数 */
+    public List&lt;Map&lt;String, Object&gt;&gt; funnel(int tenantId, LocalDate day) {
+        return ch.queryForList(&quot;&quot;&quot;
+            SELECT level, count() AS users
+            FROM (
+                SELECT user_id,
+                       windowFunnel(86400)(toDateTime(ts), event_type = &#39;view&#39;, event_type = &#39;cart&#39;, event_type = &#39;pay&#39;) AS level
+                FROM events
+                WHERE tenant_id = ? AND event_date = ?
+                GROUP BY user_id
+            )
+            WHERE level &gt; 0
+            GROUP BY level ORDER BY level
+            &quot;&quot;&quot;, tenantId, day);
+    }
+
+    /** 次日 / 7 日留存 */
+    public Map&lt;String, Object&gt; retention(int tenantId, LocalDate day) {
+        return ch.queryForMap(&quot;&quot;&quot;
+            SELECT sum(r[1]) AS day0, sum(r[2]) AS day1, sum(r[3]) AS day7
+            FROM (
+                SELECT user_id,
+                       retention(event_date = ?, event_date = ? + 1, event_date = ? + 7) AS r
+                FROM events
+                WHERE tenant_id = ? AND event_date IN (?, ? + 1, ? + 7)
+                GROUP BY user_id
+            )
+            &quot;&quot;&quot;, day, day, day, tenantId, day, day, day);
+    }
+
+    /** 按 trace_id 查明细（走 bloom_filter 跳数索引） */
+    public List&lt;Map&lt;String, Object&gt;&gt; byTrace(String traceId, LocalDate day) {
+        return ch.queryForList(&quot;SELECT ts, event_type, page, duration_ms FROM events WHERE event_date = ? AND trace_id = ?&quot;,
+                day, traceId);
+    }
+}
+</code></pre>
+<h3 id="s5-4">5.4 物化视图：分钟级预聚合</h3>
+<pre><code class="language-sql">-- 目标表：存聚合中间状态
+CREATE TABLE demo.page_stats_1m_local ON CLUSTER demo
+(
+    minute    DateTime,
+    tenant_id UInt32,
+    page      String,
+    pv        SimpleAggregateFunction(sum, UInt64),
+    uv        AggregateFunction(uniq, UInt64),
+    p95       AggregateFunction(quantile(0.95), UInt32)
+)
+ENGINE = ReplicatedAggregatingMergeTree(&#39;/clickhouse/tables/{shard}/demo/page_stats_1m_local&#39;, &#39;{replica}&#39;)
+PARTITION BY toYYYYMMDD(minute)
+ORDER BY (tenant_id, page, minute)
+TTL minute + INTERVAL 30 DAY;
+
+-- 物化视图：events_local 每插入一批，就把这批数据聚合后写入目标表
+CREATE MATERIALIZED VIEW demo.page_stats_1m_mv ON CLUSTER demo TO demo.page_stats_1m_local AS
+SELECT toStartOfMinute(ts) AS minute, tenant_id, page,
+       count() AS pv, uniqState(user_id) AS uv, quantileState(0.95)(duration_ms) AS p95
+FROM demo.events_local
+WHERE event_type = &#39;view&#39;
+GROUP BY minute, tenant_id, page;
+
+-- 查询：-Merge 合并中间状态（因为可能有未合并的 part，必须 GROUP BY）
+SELECT page, sum(pv) AS pv, uniqMerge(uv) AS uv, quantileMerge(0.95)(p95) AS p95
+FROM demo.page_stats_1m_local
+WHERE tenant_id = 1 AND minute &gt;= now() - INTERVAL 1 HOUR
+GROUP BY page ORDER BY pv DESC LIMIT 10;
+</code></pre>
+<h3 id="s5-5">5.5 MySQL 同步表：ReplacingMergeTree + 去重查询</h3>
+<pre><code class="language-sql">CREATE TABLE demo.orders_local ON CLUSTER demo
+(
+    order_id   UInt64,
+    user_id    UInt64,
+    status     LowCardinality(String),
+    amount     Decimal(18, 2),
+    created_at DateTime,
+    updated_at DateTime64(3),
+    is_deleted UInt8 DEFAULT 0,
+    version    UInt64                                   -- binlog 位点或 updated_at 毫秒
+)
+ENGINE = ReplicatedReplacingMergeTree(&#39;/clickhouse/tables/{shard}/demo/orders_local&#39;, &#39;{replica}&#39;, version)
+PARTITION BY toYYYYMM(created_at)                       -- 分区键必须是不会变的字段，否则同一订单会落在不同分区无法去重
+ORDER BY order_id;
+</code></pre>
+<pre><code class="language-java">/** 查询最新状态：argMax 手动去重，比 FINAL 更可控 */
+public List&lt;Map&lt;String, Object&gt;&gt; paidOrders(LocalDate day) {
+    return ch.queryForList(&quot;&quot;&quot;
+        SELECT order_id, argMax(status, version) AS st, argMax(amount, version) AS amt, argMax(is_deleted, version) AS del
+        FROM orders
+        WHERE created_at &gt;= ? AND created_at &lt; ? + INTERVAL 1 DAY
+        GROUP BY order_id
+        HAVING st = &#39;PAID&#39; AND del = 0
+        &quot;&quot;&quot;, day.atStartOfDay(), day.atStartOfDay());
+}
+</code></pre>
+<h3 id="s5-6">5.6 亮点</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>代码点</th>
+<th>能讲什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>有界队列 + 每秒一批</td>
+<td>Too many parts、背压</td>
+</tr>
+<tr>
+<td>ORDER BY 低基数在前</td>
+<td>稀疏索引、压缩</td>
+</tr>
+<tr>
+<td><code>LowCardinality</code>、<code>bloom_filter</code> 跳数索引</td>
+<td>存储和查询优化</td>
+</tr>
+<tr>
+<td>按 user_id 哈希分片</td>
+<td>用户级计算本地完成</td>
+</tr>
+<tr>
+<td><code>windowFunnel</code> / <code>retention</code></td>
+<td>行为分析内置函数</td>
+</tr>
+<tr>
+<td>物化视图 + <code>-State</code> / <code>-Merge</code></td>
+<td>预聚合、插入触发器</td>
+</tr>
+<tr>
+<td>ReplacingMergeTree + argMax</td>
+<td>去重只在合并时、更新转插入</td>
+</tr>
+<tr>
+<td>分区键用不变字段</td>
+<td>跨分区无法去重的坑</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="sec-6">六、答题模板</h2>
+<ol>
+<li><strong>定位</strong>：列存 OLAP，快的原因（列存、向量化、稀疏索引、并行），不适合什么。</li>
+<li><strong>MergeTree</strong>：part、合并、分区、ORDER BY 设计、跳数索引。</li>
+<li><strong>引擎家族</strong>：Replacing / Summing / Aggregating，去重只在合并时。</li>
+<li><strong>物化视图</strong>：插入触发器、预聚合。</li>
+<li><strong>集群</strong>：Replicated + Keeper、Distributed 表、写本地表、扩容痛点。</li>
+</ol>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

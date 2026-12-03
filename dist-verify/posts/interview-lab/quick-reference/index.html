@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post post--handbook"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/interview-lab" data-discover="true">interview-lab</a></p><h1>面试官速查表合集 · 42 套一页纸（快速浏览版）</h1><time dateTime="2026-11-26">2026-11-26</time><div class="post-body"><h1>面试官速查表合集 · 42 套一页纸</h1>
+<blockquote>
+<p>从 42 套面试题库的「附录：面试官速查表」<strong>原样抽取</strong>，按体系 A–I 顺序排列，供面试前速览、现场照着问、集中背诵。
+每套速查表统一为三段：<strong>主线（递进 / 排障，照着问）→ 定级速判 → 一票否决信号</strong>。配套完整追问链与答案见对应题库单册。
+整理日期：2026-11-26 · 共 42 套 · 九大板块。</p>
+</blockquote>
+<hr>
+<h2 id="快速导航">快速导航</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>板块</th>
+<th>主题（点击直达）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>板块 A：并发编程（7 套）</td>
+<td><a href="#qa-101">ThreadLocal</a> · <a href="#qa-102">synchronized 与锁升级</a> · <a href="#qa-103">AQS</a> · <a href="#qa-104">线程池</a> · <a href="#qa-105">volatile 与 JMM</a> · <a href="#qa-106">CAS 与原子类</a> · <a href="#qa-107">死锁排查</a></td>
+</tr>
+<tr>
+<td>板块 B：JVM 与语言基础（2 套）</td>
+<td><a href="#qa-201">JVM 与 GC</a> · <a href="#qa-202">基础与语法核心</a></td>
+</tr>
+<tr>
+<td>板块 C：集合框架（1 套）</td>
+<td><a href="#qa-301">集合框架</a></td>
+</tr>
+<tr>
+<td>板块 D：技术栈（6 套）</td>
+<td><a href="#qa-401">MySQL</a> · <a href="#qa-402">Redis</a> · <a href="#qa-403">Spring</a> · <a href="#qa-404">消息队列</a> · <a href="#qa-405">Elasticsearch</a> · <a href="#qa-406">Dubbo</a></td>
+</tr>
+<tr>
+<td>板块 E：计算机基础（3 套）</td>
+<td><a href="#qa-501">计算机网络</a> · <a href="#qa-502">操作系统</a> · <a href="#qa-503">设计模式</a></td>
+</tr>
+<tr>
+<td>板块 F：分布式（3 套）</td>
+<td><a href="#qa-601">分布式事务</a> · <a href="#qa-602">服务治理</a> · <a href="#qa-603">分布式 ID</a></td>
+</tr>
+<tr>
+<td>板块 G：实战深水区（6 套）⭐ 经验区分器</td>
+<td><a href="#qa-701">Redis 进阶实战</a> · <a href="#qa-702">JVM 调优案例集</a> · <a href="#qa-703">SQL 优化案例集</a> · <a href="#qa-704">DDD 领域建模</a> · <a href="#qa-705">ES 调优案例集</a> · <a href="#qa-706">Dubbo 调优案例集</a></td>
+</tr>
+<tr>
+<td>板块 H：前端与全栈（6 套）</td>
+<td><a href="#qa-801">TypeScript</a> · <a href="#qa-802">React</a> · <a href="#qa-803">Vue 3</a> · <a href="#qa-804">浏览器原理</a> · <a href="#qa-805">前端工程化</a> · <a href="#qa-806">Node.js 与 SSR</a></td>
+</tr>
+<tr>
+<td>板块 I：AI Agent 开发（8 套）⭐ 2026 增量</td>
+<td><a href="#qa-901">LLM 基础与提示工程</a> · <a href="#qa-902">Agent 架构与推理模式</a> · <a href="#qa-903">MCP 协议</a> · <a href="#qa-904">RAG 检索增强</a> · <a href="#qa-905">AI 编码 Agent 与 IDE</a> · <a href="#qa-906">Agent 框架与编排</a> · <a href="#qa-907">Agent 评测与可观测性</a> · <a href="#qa-908">Agent 安全与生产实践</a></td>
+</tr>
+</tbody></table></div>
+<h3 id="一票否决信号速查总表">一票否决信号速查总表（42 套）</h3>
+<blockquote>
+<p>命中任一条，无论年限最高 L2。面试时听到这些表述直接判低。</p>
+</blockquote>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题</th>
+<th>一票否决信号</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="#qa-101">ThreadLocal</a></td>
+<td>说&quot;ThreadLocal 是线程安全的银弹&quot;、说不清为什么要 remove、认为 remove 可省略 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-102">synchronized 与锁升级</a></td>
+<td>说不清锁的是什么对象、认为 synchronized 不能重入、坚持&quot;虚拟线程绝对不能用 synchronized&quot;且说不出 JDK 版本区别 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-103">AQS</a></td>
+<td>认为&quot;AQS 就是 ReentrantLock 的别名&quot;、说不清 state 和队列的关系、认为 acquire 一定响应中断 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-104">线程池</a></td>
+<td>只会 newFixedThreadPool 且不知其风险、说不清 execute 流程、认为线程池线程越多越好 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-105">volatile 与 JMM</a></td>
+<td>认为 volatile 能保证 i++ 原子性、讲不清 DCL 为什么要 volatile、说不出任何 happens-before 规则 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-106">CAS 与原子类</a></td>
+<td>认为 CAS 是&quot;无冲突&quot;的、说不出 ABA 是什么、认为 LongAdder 能替代 AtomicLong 做序列号 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-107">死锁排查</a></td>
+<td>只会背四条件但不会用 jstack、认为 CPU 高就是死锁、说不出任何避免死锁的工程手段 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-201">JVM 与 GC</a></td>
+<td>认为&quot;引用计数能解决所有问题&quot;、说不清 GC Roots 与可达性分析、断言&quot;ZGC 停顿为零&quot;或&quot;JDK 默认 GC 是 ZGC&quot;却无法辨析 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-202">基础与语法核心</a></td>
+<td>认为&quot;Java 是引用传递&quot;却讲不清副本机制、认为&quot;hashCode 相等就一定要 equals 相等&quot;、说&quot;String 底层是 final char[] 且 JDK9 后没变过&quot;、把 Record/虚拟线程说成很早就有 → 无论年限，基础项最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-301">集合框架</a></td>
+<td>认为&quot;HashMap 是线程安全的&quot;、说不清&quot;为什么容量是 2 的幂 / 负载因子 0.75&quot;、认为&quot;JDK8 HashMap 修了死循环就能并发用&quot;、把 fail-fast 说成&quot;一定会抛异常&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-401">MySQL</a></td>
+<td>认为&quot;索引越多越好&quot;、&quot;MySQL 索引用 B 树/红黑树实现&quot;、&quot;MVCC 不需要 undo log&quot;、&quot;redo log 和 binlog 是同一个东西&quot;、讲不清聚簇索引与回表的关系 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-402">Redis</a></td>
+<td>认为&quot;Redis 是多线程执行命令的&quot;、说不清穿透/击穿/雪崩区别、认为&quot;缓存与 DB 一定能强一致&quot;、混淆过期删除与内存淘汰 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-403">Spring</a></td>
+<td>认为&quot;@Transactional 加在任何方法上都生效&quot;、说不清 IOC 与 DI 关系、认为&quot;singleton Bean 天然线程安全&quot;、循环依赖只会说&quot;Spring 自动解决&quot;却讲不出三级缓存 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-404">消息队列</a></td>
+<td>认为&quot;用了 MQ 就不用考虑一致性&quot;、分不清&quot;至少一次/幂等/恰好一次&quot;、说不出消息丢失可能发生在哪个环节、认为&quot;消费者越多消费越快（与分区数无关）&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-405">Elasticsearch</a></td>
+<td>认为&quot;ES 是数据库替代品、能替代 MySQL 事务&quot;、认为&quot;text 字段可以直接聚合排序&quot;、认为&quot;主分片数可以随时改&quot;、认为&quot;refresh 就是立即持久化到磁盘&quot;、认为&quot;from+size 深分页没问题&quot;、认为&quot;term 查询会分词&quot;、认为&quot;副本只做备份不能提供查询&quot;→ 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-406">Dubbo</a></td>
+<td>认为&quot;Dubbo 只是注解配置、没什么原理&quot;、&quot;SPI 就是 JDK SPI 换个目录&quot;、&quot;@Adaptive 是编译时生成固定实现&quot;、&quot;Consumer 直接调 Provider 不经过 Invoker/Cluster&quot;、&quot;所有协议都适合大文件传输&quot;、&quot;注册中心挂了服务立刻不可调用&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-501">计算机网络</a></td>
+<td>认为&quot;三次握手两次也行&quot;&quot;TIME_WAIT 是 bug 必须消灭&quot;&quot;UDP 没用所以 HTTP/3 不可能基于 UDP&quot;&quot;GET 和 POST 都不幂等&quot;&quot;HTTPS 只用非对称加密传所有数据&quot;——出现这类根本性概念错误，无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-502">操作系统</a></td>
+<td>认为&quot;协程由内核调度&quot;、&quot;select 是异步 I/O&quot;、&quot;epoll 默认边缘触发&quot;、&quot;被 OOM Killer 杀是 Java 抛 OutOfMemoryError&quot;、&quot;load 高就一定 CPU 忙&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-503">设计模式</a></td>
+<td>认为&quot;设计模式越多越高级&quot;、把装饰器/适配器/代理混为一谈且说不清意图差异、说不清 DCL 为何要 volatile、把 Record/Sealed/switch 模式匹配的正式版年份张冠李戴 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-601">分布式事务</a></td>
+<td>认为&quot;Seata AT 是强一致且无任何问题&quot;、&quot;加了 @GlobalTransactional 就一定不会不一致&quot;、&quot;TCC 不需要处理幂等&quot;、&quot;2PC 不会有数据不一致&quot;、&quot;分布式事务有银弹方案&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-602">服务治理</a></td>
+<td>认为&quot;注册中心挂了整个系统立刻不能用&quot;、把 Nacos 等同于&quot;只能 AP 或只能 CP&quot;、混淆熔断与降级、认为 Failover 可无脑用于写操作、说不清 SPI 与 JDK SPI 区别 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-603">分布式 ID</a></td>
+<td>认为&quot;雪花算法绝对全局有序&quot;、&quot;Leaf 强依赖 ZK&quot;、&quot;有了数据库自增就不需要分布式 ID&quot;、说不清时钟回拨为何危险 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-701">Redis 进阶实战</a></td>
+<td>认为&quot;UNLINK 和 DEL 一样&quot;、说不清 mem_fragmentation_ratio &gt;1 与 &lt;1 区别、认为&quot;延迟双删能保证强一致&quot;、认为&quot;Lua 写脚本超时可 SCRIPT KILL&quot;、混淆 Redis 锁与 etcd 锁一致性 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-702">JVM 调优案例集</a></td>
+<td>把&quot;调大 Xmx / 重启&quot;当万能解、看到 Full GC 不先定位根因、断言&quot;JDK 默认 GC 是 ZGC&quot;却无法辨析、只会罗列参数讲不出任何验证手段 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-703">SQL 优化案例集</a></td>
+<td>认为&quot;LIMIT 一定减少扫描&quot;、&quot;索引越多越好&quot;、&quot;EXPLAIN 的 rows 是真实值&quot;、&quot;count 各引擎一样&quot;、&quot;优化就是加索引&quot;，或讲不出一条真实慢 SQL 的验证过程 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-704">DDD 领域建模</a></td>
+<td>把 DDD 等同于分层架构或 JPA 注解、认为&quot;所有系统都该上 DDD&quot;、把聚合当数据表随便拆、领域模型全是 setter 还声称做了 DDD → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-705">ES 调优案例集</a></td>
+<td>认为&quot;靠加内存能解决所有慢查询&quot;、&quot;分片越多越快&quot;、&quot;出了 red 就重启节点&quot;、&quot;把所有字段设成 text&quot;、&quot;深分页用 from+size 加大窗口&quot;、&quot;把技术预览当稳定能力/编造性能数字&quot;，或讲不出一次真实排查与验证过程 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-706">Dubbo 调优案例集</a></td>
+<td>认为&quot;超时就调大 retries&quot;、&quot;线程池打满就加线程数不问根因&quot;、&quot;注册中心挂了服务立刻不可用&quot;、&quot;重试不用管幂等&quot;、&quot;泛化调用报序列化错就加超时&quot;，或讲不出一次真实排查与验证过程 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-801">TypeScript</a></td>
+<td>认为&quot;TS 会在运行时做类型检查&quot;、&quot;类型注解会被编译进 JS&quot;、&quot;any 和 unknown 差不多&quot;、说不清结构化类型、认为&quot;类型体操越多越专业&quot;→ 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-802">React</a></td>
+<td>认为&quot;虚拟 DOM 一定比直接操作 DOM 快&quot;、说不清 state 如何驱动渲染、认为&quot;Hooks 可随便放进 if&quot;、认为&quot;key 用 index 无所谓&quot;、编造 React 19 不存在的 API 或错误版本日期 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-803">Vue 3</a></td>
+<td>认为&quot;用了 Proxy 就不会有响应式丢失&quot;、&quot;ref 和 reactive 完全等价&quot;、&quot;computed 每次读取都重算&quot;、&quot;setup 里能用 this&quot;、&quot;Vapor Mode 已全面取代虚拟 DOM&quot;、&quot;history 模式刷新一定不 404&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-804">浏览器原理</a></td>
+<td>认为&quot;重绘一定重排&quot;、&quot;setTimeout 比 Promise.then 先执行&quot;、&quot;强缓存会发请求问服务器&quot;、&quot;GPU 加速一定更快&quot;、&quot;INP 就是 FID 的别名&quot;、&quot;CORS 是为了防 XSS&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-805">前端工程化</a></td>
+<td>认为&quot;Vite 完全没有打包、生产也不用构建&quot;、说不清 CJS 与 ESM 的加载时机差异、认为&quot;pnpm 只是装得快&quot;、把&quot;计划中的 Rolldown 默认集成&quot;说成&quot;Vite 7 已默认&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-806">Node.js 与 SSR</a></td>
+<td>认为&quot;Node 是多线程并行执行 JS&quot;、&quot;setTimeout(0) 一定先于 setImmediate&quot;、&quot;水合就是客户端重新渲染整棵 DOM&quot;、&quot;Stream 一次把整个文件读入内存&quot;、&quot;require 每次都重新加载模块&quot;、&quot;SSR 一定比 CSR 快&quot; → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-901">LLM 基础与提示工程</a></td>
+<td>把 token 等同于字符、认为 system prompt 是绝对安全边界、认为 temperature=0 就&quot;完全确定/无随机&quot;、认为结构化输出就是&quot;让模型注意输出 JSON&quot;、把&quot;换模型不用改 prompt&quot;当常识 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-902">Agent 架构与推理模式</a></td>
+<td>认为&quot;Agent 就是 while 循环调 LLM、没什么技术含量&quot;、&quot;给足工具就一定比工作流好&quot;、&quot;Function Calling 等于模型真的在执行代码&quot;、&quot;记忆就是全塞进 prompt&quot;、说不清循环控制流与终止条件 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-903">MCP 协议</a></td>
+<td>认为&quot;MCP 是一个具体的 AI 模型&quot;、&quot;tools 和 resources 都是给模型随便调用的&quot;、&quot;stdio 传输需要走 OAuth&quot;、&quot;把 MCP 和 Function Calling 完全等同&quot;、认为&quot;server 返回数据天然可信&quot;→ 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-904">RAG 检索增强</a></td>
+<td>认为&quot;RAG 能彻底消除幻觉&quot;、&quot;向量库越大越好/切分越小越好&quot;、&quot;语义相似就等于答案正确&quot;、&quot;RAG 和微调是同一件事&quot;、&quot;接个向量库就完事&quot;→ 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-905">AI 编码 Agent 与 IDE</a></td>
+<td>认为&quot;ACP 是要取代 MCP 的&quot;、&quot;给 Agent 最高权限最省事&quot;、&quot;把权限弹窗全关掉没风险&quot;、&quot;规则文件里的指令绝对可信&quot;、说不清 ACP 与 MCP 谁管谁 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-906">Agent 框架与编排</a></td>
+<td>认为&quot;框架用得越复杂越专业&quot;、&quot;多 Agent 一定比单 Agent 效果好&quot;、&quot;把 Chain 等同于 Agent&quot;、&quot;认为框架屏蔽差异后就不用理解底层原理&quot;、说不清循环/状态/恢复如何设计 → 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-907">Agent 评测与可观测性</a></td>
+<td>认为&quot;Agent 用普通单测断言输出就够了&quot;、&quot;评测分数高就等于线上效果好&quot;、&quot;LLM-as-judge 完全客观可信、无需校准&quot;、&quot;只看最终答案不看轨迹/成本&quot;→ 无论年限，最高 L2。</td>
+</tr>
+<tr>
+<td><a href="#qa-908">Agent 安全与生产实践</a></td>
+<td>认为&quot;在 system prompt 里写句警告就能防提示注入&quot;、&quot;提示注入已被彻底解决&quot;、&quot;为了省事给 Agent 全部权限并关闭所有审批&quot;、&quot;认为 Agent 生成的代码/命令天然可信&quot;、说不出直接与间接注入的区别 → 无论年限，最高 L2。</td>
+</tr>
+</tbody></table></div>
+<h3 id="跨主题定级速查矩阵">跨主题定级速查矩阵</h3>
+<p>把候选人在各主题上&quot;答到的最深 Part&quot;填进来，横向对比能看出能力是否均衡：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>主题 \ 级别</th>
+<th>L1</th>
+<th>L2</th>
+<th>L3</th>
+<th>L4</th>
+<th>L5</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>ThreadLocal</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>synchronized</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>AQS</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>线程池</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>volatile+JMM</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>CAS+原子类</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>死锁排查</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>JVM+GC</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>基础语法</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>集合框架</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Redis</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Spring</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>消息队列</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Elasticsearch</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Dubbo</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>计算机网络</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>操作系统</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>设计模式</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>分布式事务</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>服务治理</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>分布式 ID</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Redis 进阶实战</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>JVM 调优案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>SQL 优化案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>DDD 领域建模</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td><strong>P5</strong></td>
+</tr>
+<tr>
+<td><strong>ES 调优案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Dubbo 调优案例</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td>TypeScript</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>React</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Vue 3</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>浏览器原理</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>前端工程化</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Node.js 与 SSR</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>LLM 基础与提示工程</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Agent 架构与推理模式</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>MCP 协议</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td>RAG 检索增强</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>AI 编码 Agent</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td>Agent 框架与编排</td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td>P4</td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Agent 评测可观测</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+<tr>
+<td><strong>Agent 安全实践</strong></td>
+<td>P0–1</td>
+<td>P2</td>
+<td>P3</td>
+<td><strong>P4</strong></td>
+<td>P5</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2 id="板块-a-并发编程">板块 A：并发编程（7 套）</h2>
+<p><a id="qa-101"></a></p>
+<h3 id="a1-threadlocal">A1 · ThreadLocal</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是 ThreadLocal？→（线程隔离，每线程独立副本）</li>
+<li>数据存在哪？→（Thread 的 ThreadLocalMap，不是 ThreadLocal 自己）</li>
+<li>key 是什么引用？→（弱引用）</li>
+<li>为什么用弱引用？→（兜底，让 key 可被 GC）</li>
+<li>那为什么还会内存泄漏？→（key 为 null 但 value 被强引用，线程活着就释放不了）</li>
+<li>什么时候最危险？→（线程池，线程长期复用）</li>
+<li>除了泄漏还有什么问题？→（数据串线/脏读）</li>
+<li>怎么解决？→（try-finally 里 remove）</li>
+<li>remove 和 set(null) 区别？→（前者删整个 Entry，后者只置 value 为 null）</li>
+<li>父子线程/线程池传递？→（InheritableThreadLocal 有坑，线程池用 TTL）</li>
+<li>虚拟线程下呢？→（内存膨胀，用 ScopedValue 替代）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2 问 → L1/L2</li>
+<li>答到第 5–8 问 → L3</li>
+<li>答到第 9–10 问 + 有实战 → L4</li>
+<li>答到第 11 问 + 有抽象和权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 说&quot;ThreadLocal 是线程安全的银弹&quot;、说不清为什么要 remove、认为 remove 可省略 → 无论年限，最高 L2。</p>
+<p><a id="qa-102"></a></p>
+<h3 id="a2-synchronized-与锁升级">A2 · synchronized 与锁升级</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>三种用法锁的分别是什么？→（实例 this / 类 Class / 指定 obj）</li>
+<li>可重入吗？异常会释放吗？→（可重入，计数器；异常自动 monitorexit 释放）</li>
+<li>保证哪些特性？→（互斥+可见+有序；对比 volatile 不保证原子性）</li>
+<li>底层原理？→（字节码 monitorenter/exit；JVM Monitor；对象头）</li>
+<li>锁存在哪？→（对象头 Mark Word 分时复用）</li>
+<li>什么是锁升级？完整过程？→（偏向→轻量 CAS 自旋→重量，单向）</li>
+<li>自旋的代价？自适应自旋？→（空转耗 CPU；按历史经验动态调整）</li>
+<li>JVM 还有哪些优化？→（锁粗化、锁消除、逃逸分析）</li>
+<li>wait/notify 为什么要在同步块？为什么用 while？→（原子性+防虚假唤醒）</li>
+<li>DCL 为什么加 volatile？→（禁止 ①③② 重排）</li>
+<li>虚拟线程下 synchronized？→（JDK21-23 pinning；JDK24 JEP491 解决）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 3–4 问 → L1/L2</li>
+<li>答到第 6–7 问 → L3</li>
+<li>答到第 8–10 问 + 有实战 → L4</li>
+<li>答到第 11 问 + 有版本权衡和抽象 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 说不清锁的是什么对象、认为 synchronized 不能重入、坚持&quot;虚拟线程绝对不能用 synchronized&quot;且说不出 JDK 版本区别 → 无论年限，最高 L2。</p>
+<p><a id="qa-103"></a></p>
+<h3 id="a3-aqs">A3 · AQS</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>AQS 是什么？哪些类基于它？→（J.U.C 基石；ReentrantLock/CountDownLatch/Semaphore）</li>
+<li>核心结构？→（volatile int state + CLH 双向队列 + 模板方法）</li>
+<li>state 语义谁定义？→（子类；int 按位拆分可表示多种状态）</li>
+<li>队列为什么双向？节点状态？→（便于唤醒后继/取消；SIGNAL=-1）</li>
+<li>为什么用 park/unpark？→（许可机制不丢唤醒、精确唤醒、无需锁）</li>
+<li>acquire 流程？→（tryAcquire→入队→acquireQueued 重试/park→唤醒重试）</li>
+<li>release 流程？→（tryRelease→unparkSuccessor 唤醒有效后继）</li>
+<li>公平/非公平？→（是否检查 hasQueuedPredecessors；默认非公平为吞吐）</li>
+<li>各同步器如何用 state？→（重入次数/计数/许可；独占 vs 共享）</li>
+<li>能自定义同步器吗？→（继承 AQS，重写 tryAcquire/tryRelease）</li>
+<li>虚拟线程下 AQS 定位？→（仍重要；JEP491 后简单锁回归 synchronized；Semaphore 显式限流）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–8 问 → L3</li>
+<li>答到第 9–10 问 + 能自定义 → L4</li>
+<li>答到第 11 问 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;AQS 就是 ReentrantLock 的别名&quot;、说不清 state 和队列的关系、认为 acquire 一定响应中断 → 无论年限，最高 L2。</p>
+<p><a id="qa-104"></a></p>
+<h3 id="a4-线程池">A4 · 线程池</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么用线程池？→（复用降开销、管理、限流）</li>
+<li>7 大参数？→（核心/最大线程数、keepAlive、队列、工厂、拒绝策略）</li>
+<li>为什么不用 Executors？→（无界队列/无限线程 → OOM）</li>
+<li>execute 执行流程？→（核心线程→队列→最大线程→拒绝）</li>
+<li>为什么入队后二次检查？→（防止状态变化导致任务无人执行）</li>
+<li>ctl 状态机？→（高3位状态+低29位线程数，原子判断）</li>
+<li>shutdown vs shutdownNow？→（平滑处理队列 vs 立即中断）</li>
+<li>线程如何复用？→（getTask 循环从队列取任务）</li>
+<li>队列/拒绝策略选择？→（有界为主；关键业务自定义拒绝不丢任务）</li>
+<li>线程数怎么设？→（CPU密集≈核数；IO密集≈核数×2 或压测）</li>
+<li>任务抛异常/监控？→（submit+Future、UncaughtExceptionHandler、指标埋点）</li>
+<li>虚拟线程取代吗？→（不取代；IO密集用虚拟线程，CPU密集仍需池化限流）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–3 问 → L1/L2</li>
+<li>答到第 4–6 问 → L2/L3</li>
+<li>答到第 7–9 问 → L3</li>
+<li>答到第 10–11 问 + 有实战 → L4</li>
+<li>答到第 12 问 + 体系化设计 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 只会 newFixedThreadPool 且不知其风险、说不清 execute 流程、认为线程池线程越多越好 → 无论年限，最高 L2。</p>
+<p><a id="qa-105"></a></p>
+<h3 id="a5-volatile-与-jmm">A5 · volatile 与 JMM</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>volatile 的作用？→（可见性 + 禁重排，不保原子性）</li>
+<li>和 synchronized 区别？→（轻量不阻塞，只修饰变量，无复合原子性）</li>
+<li>什么是重排序 / as-if-serial？→（优化手段；单线程结果不变）</li>
+<li>JMM 是什么？工作内存/主内存？→（抽象模型；线程私有工作内存 vs 共享主内存）</li>
+<li>happens-before 8 条规则？→（程序顺序/监视器锁/volatile/传递性/start/join/interrupt/终结）</li>
+<li>volatile 底层？内存屏障？→（写前 StoreStore、写后 StoreLoad；读后 LoadLoad+LoadStore）</li>
+<li>DCL 为什么加 volatile？→（禁止 new 的 1→3→2 重排，防半初始化对象）</li>
+<li>静态内部类单例为何安全？→（类加载 <code>&lt;clinit&gt;</code> 由 JVM 加锁，懒加载+线程安全）</li>
+<li>volatile 能保证 i++ 吗？AtomicInteger 为何又 volatile 又 CAS？→（不能；volatile 管可见、CAS 管原子）</li>
+<li>伪共享？→（同缓存行不同变量互相失效；填充/@Contended）</li>
+<li>volatile 写让普通写可见？→（happens-before 传递性，piggyback）</li>
+<li>VarHandle / 虚拟线程下的 JMM？→（细粒度内存序替代 Unsafe；JMM 核心不变，上下文用 ScopedValue）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L1/L2</li>
+<li>答到第 5–6 问 → L2/L3</li>
+<li>答到第 7–9 问 → L3</li>
+<li>答到第 10–11 问 + 有实战 → L4</li>
+<li>答到第 12 问 + 体系化归纳 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为 volatile 能保证 i++ 原子性、讲不清 DCL 为什么要 volatile、说不出任何 happens-before 规则 → 无论年限，最高 L2。</p>
+<p><a id="qa-106"></a></p>
+<h3 id="a6-cas-与原子类">A6 · CAS 与原子类</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>CAS 是什么？三参数？→（比较交换；V 内存位置/A 预期值/B 新值）</li>
+<li>乐观锁还是悲观锁？→（乐观锁，无锁编程基础）</li>
+<li>底层实现？→（Unsafe native → CPU cmpxchg + 缓存锁，硬件保证原子）</li>
+<li>为什么 value 用 volatile + CAS？→（volatile 管可见，CAS 管原子）</li>
+<li>什么是自旋？问题？→（失败重试；CPU 空转、公平性）</li>
+<li>ABA 问题？解决？→（A→B→A 误判；AtomicStampedReference 版本号）</li>
+<li>LongAdder 为什么快？→（base + Cell[] 分段，线程分散 CAS，空间换时间）</li>
+<li>LongAdder 缺点？→（sum 非强一致、占内存、只适合累加）</li>
+<li>多变量原子？→（封装对象 + AtomicReference，或加锁）</li>
+<li>复合操作坑？→（用 compareAndSet/updateAndGet，别用 get+set）</li>
+<li>VarHandle？→（JDK9 官方替代 Unsafe，类型安全、细粒度内存序）</li>
+<li>虚拟线程下？→（依然遵循 JMM，三大问题仍在，LongAdder 更重要）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L1/L2</li>
+<li>答到第 5–6 问 → L2/L3</li>
+<li>答到第 7–9 问 → L3/L4</li>
+<li>答到第 10–11 问 + 有实战 → L4</li>
+<li>答到第 12 问 + 体系化 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为 CAS 是&quot;无冲突&quot;的、说不出 ABA 是什么、认为 LongAdder 能替代 AtomicLong 做序列号 → 无论年限，最高 L2。</p>
+<p><a id="qa-107"></a></p>
+<h3 id="a7-死锁排查">A7 · 死锁排查</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是死锁？四条件？→（互相等待无法推进；互斥/请求保持/不可剥夺/循环等待）</li>
+<li>死锁/活锁/饥饿区别？→（全卡死/反复重试无进展/个别饿死）</li>
+<li>处理死锁四策略？→（预防破坏条件/避免银行家算法/检测/恢复）</li>
+<li>工程如何避免？→（按序加锁、tryLock 超时、减小锁粒度）</li>
+<li>线上如何排查？→（jstack/jcmd dump，找 BLOCKED，看锁持有等待，找环）</li>
+<li>为什么抓多份 dump？→（排除瞬时竞争误判）</li>
+<li>CPU 高是死锁吗？→（死锁 CPU 低+线程卡住；CPU 高是死循环/GC）</li>
+<li>Arthas 排查？→（thread -b 找阻塞线程，在线诊断无需重启）</li>
+<li>数据库死锁？→（不同顺序更新行；SHOW ENGINE INNODB STATUS；按序更新）</li>
+<li>分布式锁死锁？→（设过期时间、看门狗续期、Lua 原子释放）</li>
+<li>虚拟线程与死锁？→（pinning 伪死锁 JDK24 修复；经典资源死锁仍在）</li>
+<li>虚拟线程 dump？→（jcmd Thread.dump_to_file -format=json；pinning 用 JFR）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L1/L2</li>
+<li>答到第 5–6 问 → L2/L3</li>
+<li>答到第 7–9 问 → L3/L4</li>
+<li>答到第 10–11 问 + 有实战 → L4</li>
+<li>答到第 12 问 + 体系化设计 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 只会背四条件但不会用 jstack、认为 CPU 高就是死锁、说不出任何避免死锁的工程手段 → 无论年限，最高 L2。</p>
+<hr>
+<h2 id="板块-b-jvm-与语言基础">板块 B：JVM 与语言基础（2 套）</h2>
+<p><a id="qa-201"></a></p>
+<h3 id="b1-jvm-与-gc">B1 · JVM 与 GC</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>JVM 内存分区？→（程序计数器/栈/本地方法栈私有；堆/方法区共享；JDK8 元空间替代永久代）</li>
+<li>对象怎么创建、布局、访问？→（加载检查→分配/零值→对象头→<code>&lt;init&gt;</code>；对象头/实例数据/对齐；句柄 vs 直接指针；TLAB）</li>
+<li>GC 怎么判活？→（可达性分析 + GC Roots；强软弱虚；finalize 自救）</li>
+<li>三种基础算法？→（标记清除有碎片/复制无碎片但费空间/标记整理移动；分代理论与跨代引用）</li>
+<li>CMS 流程与缺陷？→（初始/并发/重新标记/并发清除；三色标记 + 增量更新；并发失败）</li>
+<li>G1 原理？→（Region + SATB + RSet + Mixed GC + MaxGCPauseMillis 可预测停顿）</li>
+<li>ZGC 原理？→（染色指针 + 读屏障 + 并发整理；亚毫秒；不支持压缩指针）</li>
+<li>类加载与双亲委派？→（加载/连接/初始化；委派向上保安全；SPI/Tomcat 破坏）</li>
+<li>OOM 怎么排查调参？→（日志/jstat/jmap/MAT/Arthas；-Xms/-Xmx/收集器参数）</li>
+<li>GC 问题定位套路？→（现象→工具→GC 日志→dump→引用链→定位）</li>
+<li>JDK 21/25 演进？→（分代 ZGC JEP439→474→490；JDK25 LTS；分代 Shenandoah JEP521；紧凑对象头 JEP519；虚拟线程）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–7 问 → L3</li>
+<li>答到第 8–10 问 + 有实战 → L4</li>
+<li>答到第 11 问 + 体系化辨析 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;引用计数能解决所有问题&quot;、说不清 GC Roots 与可达性分析、断言&quot;ZGC 停顿为零&quot;或&quot;JDK 默认 GC 是 ZGC&quot;却无法辨析 → 无论年限，最高 L2。</p>
+<p><a id="qa-202"></a></p>
+<h3 id="b2-基础与语法核心">B2 · 基础与语法核心</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>== 和 equals 区别？→（基本类型比值、引用比地址；equals 默认也是 ==）</li>
+<li>final / finally / finalize？→（修饰符 / 必执行块 / GC回调已废弃）</li>
+<li>异常体系？→（Error vs Exception、受检 vs 非受检、try-with-resources、异常链）</li>
+<li>String 为什么不可变？→（final byte[]+coder、常量池/线程安全/hash缓存；SB vs SBF）</li>
+<li>常量池与 intern？→（池位置 JDK7 入堆；new String(&quot;ab&quot;) 最多两个对象）</li>
+<li>值传递还是引用传递？→（只有值传递；引用副本指向同一对象）</li>
+<li>重写 equals 为何必须重写 hashCode？→（契约；HashMap 先定位桶再 equals）</li>
+<li>泛型擦除与通配符？→（擦除到上界、桥接方法；extends 生产者 / super 消费者 / PECS）</li>
+<li>自动装箱与 Integer 缓存池？→（-128~127 valueOf 复用；127 与 128 的 == 差异）</li>
+<li>JDK 代理 vs CGLIB？→（接口 vs 继承；final 方法无法代理致增强失效）</li>
+<li>Java 8 新特性坑？→（Lambda effectively final/无自己 this、Stream 一次性/惰性、Optional orElse）</li>
+<li>JDK 21–25 演进？→（Record16 / Sealed17 / 模式匹配switch21 / 虚拟线程21 / Valhalla 未定版）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L1</li>
+<li>答到第 4–6 问 → L2</li>
+<li>答到第 7–9 问 → L3</li>
+<li>答到第 10–11 问 + 有实战踩坑 → L4</li>
+<li>答到第 12 问 + 版本准确 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Java 是引用传递&quot;却讲不清副本机制、认为&quot;hashCode 相等就一定要 equals 相等&quot;、说&quot;String 底层是 final char[] 且 JDK9 后没变过&quot;、把 Record/虚拟线程说成很早就有 → 无论年限，基础项最高 L2。</p>
+<hr>
+<h2 id="板块-c-集合框架">板块 C：集合框架（1 套）</h2>
+<p><a id="qa-301"></a></p>
+<h3 id="c1-集合框架">C1 · 集合框架</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>集合框架两大体系？→（Collection：List/Set/Queue；Map 独立）</li>
+<li>ArrayList vs LinkedList？→（动态数组 O(1) 随机访问 vs 双向链表；实际多选 ArrayList）</li>
+<li>HashMap 底层结构？→（数组+链表+红黑树；<code>(n-1)&amp;hash</code> 定位）</li>
+<li>hash 算法与 2 的幂？→（<code>h^(h&gt;&gt;&gt;16)</code> 扰动；2 的幂便于均匀寻址与扩容）</li>
+<li>负载因子与树化？→（0.75 折中；8 转树/6 退树防抖动；容量≥64 才树化）</li>
+<li>扩容迁移？→（2 倍扩容；<code>(e.hash &amp; oldCap)==0</code> 决定原位或 +oldCap，无需重算 hash）</li>
+<li>HashMap 并发问题？→（JDK7 头插法死循环；JDK8 尾插法修死循环但仍数据覆盖不安全）</li>
+<li>ConcurrentHashMap JDK7 vs JDK8？→（分段锁 vs CAS+synchronized 单桶；弃用分段锁因粒度粗、synchronized 优化）</li>
+<li>协同扩容与 size？→（ForwardingNode 标记 + 多线程协助迁移；baseCount+CounterCell 类 LongAdder）</li>
+<li>HashSet/LinkedHashMap/TreeMap？→（HashMap 包装 / 双向链表保序或 LRU / 红黑树排序）</li>
+<li>fail-fast vs fail-safe？→（普通集合抛 CME / 并发容器弱一致；用 Iterator.remove 安全删除）</li>
+<li>线程安全替代方案？→（ConcurrentHashMap 首选 &gt; synchronizedMap &gt; Hashtable）</li>
+<li>JDK21 新趋势？→（JEP431 SequencedCollection、不可变集合、虚拟线程下热点桶 pinning 与 JEP491）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–8 问 → L3</li>
+<li>答到第 9–12 问 + 能讲清并发选型 → L4</li>
+<li>答到第 13 问 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;HashMap 是线程安全的&quot;、说不清&quot;为什么容量是 2 的幂 / 负载因子 0.75&quot;、认为&quot;JDK8 HashMap 修了死循环就能并发用&quot;、把 fail-fast 说成&quot;一定会抛异常&quot; → 无论年限，最高 L2。</p>
+<hr>
+<h2 id="板块-d-技术栈">板块 D：技术栈（6 套）</h2>
+<p><a id="qa-401"></a></p>
+<h3 id="d1-mysql">D1 · MySQL</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>一条 SQL 怎么执行？→（连接→解析→优化→执行→引擎；8.0 无查询缓存）</li>
+<li>InnoDB vs MyISAM？→（事务/行锁/聚簇索引/crash-safe）</li>
+<li>为什么用 B+树？→（矮胖少 IO、叶子链表范围查；对比 B树/红黑树/哈希）</li>
+<li>聚簇/二级索引、回表、覆盖？→（叶子存整行 vs 存主键；覆盖免回表）</li>
+<li>ACID 与四隔离级别？→（undo/redo/锁+MVCC；RC 不可重复读）</li>
+<li>MVCC 怎么实现？→（undo 版本链 + ReadView；RC 每次生成、RR 首次生成）</li>
+<li>快照读 vs 当前读？→（SELECT vs FOR UPDATE；RR 当前读仍可能幻读）</li>
+<li>联合索引/最左前缀/ICP？→（从左有序不跳列；索引层先过滤减回表）</li>
+<li>锁与 next-key lock？→（S/X、意向锁、Gap+Record；锁范围防幻读）</li>
+<li>explain 看什么？索引失效场景？→（type/key/rows/Extra；函数/隐式转换/%前缀）</li>
+<li>深分页与 count 优化？→（游标续查/延迟关联；计数表/Redis）</li>
+<li>死锁排查/大事务/主从延迟？→（innodb status/data_locks；固定顺序、拆大事务、并行复制）</li>
+<li>MySQL 8.x 新特性？→（直方图、不可见索引、函数索引、Instant DDL）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–12 问 + 有实战案例 → L4</li>
+<li>答到第 13 问 + 体系化选型权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;索引越多越好&quot;、&quot;MySQL 索引用 B 树/红黑树实现&quot;、&quot;MVCC 不需要 undo log&quot;、&quot;redo log 和 binlog 是同一个东西&quot;、讲不清聚簇索引与回表的关系 → 无论年限，最高 L2。</p>
+<p><a id="qa-402"></a></p>
+<h3 id="d2-redis">D2 · Redis</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>是什么？五种结构？→（内存 KV；String/Hash/List/Set/ZSet）</li>
+<li>为何快？单线程为何不慢？→（内存 + 单线程命令执行 + IO 多路复用 + 高效编码）</li>
+<li>底层编码？→（SDS、listpack、quicklist、hashtable、skiplist；listpack 解决级联更新）</li>
+<li>ZSet 为何跳表不用红黑树？→（范围查询、实现简单、rank + hashtable 互补）</li>
+<li>持久化？→（RDB 快、AOF 少丢、混合；fork + COW）</li>
+<li>过期删除与内存淘汰？→（惰性+定期；8 种策略，LRU/LFU）</li>
+<li>缓存三兄弟？→（穿透：布隆/空值；击穿：互斥锁/逻辑过期；雪崩：随机 TTL/多级缓存）</li>
+<li>分布式锁？→（SET NX EX + Lua 原子释放 + 看门狗 + Redisson）</li>
+<li>高可用？→（主从全量/增量、哨兵故障转移、Cluster 16384 槽、脑裂防治）</li>
+<li>双写一致性？→（先 DB 后删缓存 + 延迟双删 + binlog 补偿 + 过期兜底）</li>
+<li>大 key/热 key？→（拆分/本地缓存/多副本；SCAN 代 KEYS、UNLINK 代 DEL）</li>
+<li>Pipeline/Multi/Lua？→（RTT vs 原子性 vs 服务端逻辑）</li>
+<li>6/7/8 演进？→（多线程 IO、Client Tracking、Functions、Multi-Part AOF、Vector Set Beta）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–12 问 + 有实战排障 → L4</li>
+<li>答到第 13 问 + 体系化权衡与技术选型 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Redis 是多线程执行命令的&quot;、说不清穿透/击穿/雪崩区别、认为&quot;缓存与 DB 一定能强一致&quot;、混淆过期删除与内存淘汰 → 无论年限，最高 L2。</p>
+<p><a id="qa-403"></a></p>
+<h3 id="d3-spring">D3 · Spring</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Spring 核心是什么？→（IOC + AOP；IOC 是思想、DI 是实现）</li>
+<li>注入方式？作用域？→（构造器推荐；singleton 默认、线程不安全）</li>
+<li>BeanFactory vs FactoryBean？@Autowired vs @Resource？→（容器 vs 工厂 Bean；byType vs byName）</li>
+<li>Bean 生命周期？→（实例化 → 属性填充 → Aware → BPP 前置 → 初始化 → BPP 后置(AOP) → 销毁）</li>
+<li>循环依赖怎么解决？→（三级缓存；singletonFactories 的 ObjectFactory 延迟生成代理）</li>
+<li>为什么三级不能二级？→（AOP 代理的对象一致性 + 代理唯一性）</li>
+<li>AOP 通知与代理？→（五类通知；JDK 基于接口 / CGLIB 基于继承；Boot 默认 CGLIB）</li>
+<li>事务传播/隔离？→（7 种传播；REQUIRES_NEW vs NESTED；隔离交给数据库）</li>
+<li>事务失效场景？→（自调用/非 public/吞异常/受检异常/多线程/final/未托管…）</li>
+<li>@Transactional 原理？→（AOP 环绕 + TransactionInterceptor + ThreadLocal 绑连接）</li>
+<li>MVC 流程与九大组件？→（DispatcherServlet 中枢；HandlerMapping/Adapter/ViewResolver…）</li>
+<li>自动配置原理？→（@EnableAutoConfiguration + imports + @Conditional；用户配置优先）</li>
+<li>Spring 6 / Boot 3–4 演进？→（Java 17 + Jakarta、AOT/原生镜像、虚拟线程、ProblemDetail）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–9 问 → L3</li>
+<li>答到第 10–12 问 + 有生产排障细节 → L4</li>
+<li>答到第 13 问 + 体系化演进视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;@Transactional 加在任何方法上都生效&quot;、说不清 IOC 与 DI 关系、认为&quot;singleton Bean 天然线程安全&quot;、循环依赖只会说&quot;Spring 自动解决&quot;却讲不出三级缓存 → 无论年限，最高 L2。</p>
+<p><a id="qa-404"></a></p>
+<h3 id="d4-消息队列">D4 · 消息队列</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么用 MQ？→（解耦/异步/削峰 + 可用性/一致性/复杂度三大代价）</li>
+<li>有哪些角色？Queue vs Topic？→（Producer/Broker/Consumer；消费者组组间广播、组内竞争）</li>
+<li>三大产品怎么选？→（Kafka 高吞吐流处理 / RabbitMQ 灵活路由 / RocketMQ 事务消息）</li>
+<li>Kafka 核心架构？→（Topic/Partition/副本/ISR/offset/消费者组 + 顺序写/零拷贝/分区并行）</li>
+<li>RabbitMQ Exchange 四种类型？→（direct 精确 / topic 通配 / fanout 广播 / headers）</li>
+<li>RocketMQ 特色？→（事务消息 Half+回查、顺序消息、18 级延迟）</li>
+<li>消息如何不丢？→（生产端 confirm+acks / Broker 持久化+副本 / 消费端手动 ack）</li>
+<li>重复消费怎么办？→（唯一 ID+SETNX/唯一键/状态机 CAS 做幂等）</li>
+<li>如何保证顺序？→（同 key 同分区/队列 + 串行消费，局部有序）</li>
+<li>消息积压怎么处理？→（先问能否丢/保序/实时性 → 拉 lag 定位根因 → 可丢重置 offset、不可丢临时 topic 搬运、扩分区再扩消费者、批量提吞吐；消费者数 ≤ 分区数）</li>
+<li>事务与最终一致？→（本地消息表 / 事务消息 / 最大努力通知）</li>
+<li>高可用与演进？→（ISR/Quorum Queue/Dledger；KRaft 去 ZK、分层存储）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L1/L2</li>
+<li>答到第 4–6 问 → L2</li>
+<li>答到第 7–10 问（可靠性主线）→ L3</li>
+<li>答到第 11 问 + 有生产排障/一致性实战 → L4</li>
+<li>第 13 问（百万积压）单独定级：只会加实例/重置 → L2；先问业务+拉 lag → L3；临时 topic 搬运+数字换算 → L4；上升到治理体系 → L5</li>
+<li>答到第 12 问 + 能做选型与体系化设计 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;用了 MQ 就不用考虑一致性&quot;、分不清&quot;至少一次/幂等/恰好一次&quot;、说不出消息丢失可能发生在哪个环节、认为&quot;消费者越多消费越快（与分区数无关）&quot; → 无论年限，最高 L2。</p>
+<p><a id="qa-405"></a></p>
+<h3 id="d5-elasticsearch">D5 · Elasticsearch</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>ES 是什么？→（基于 Lucene 的分布式搜索与分析引擎，RESTful）</li>
+<li>典型场景 / 与 MySQL 区别？→（全文搜索 / 日志 ELK / 向量；倒排 vs B+ 树、相关度 vs 精确、非数据库替代品）</li>
+<li>核心概念？→（index/document/field、type 已废弃、主分片 / 副本、节点角色）</li>
+<li>倒排索引直觉？→（term → posting list；FST 前缀字典、skip list）</li>
+<li>analyzer？→（character filter → tokenizer → token filter；索引与查询须一致）</li>
+<li>分词器差异？→（standard 中文逐字；IK max_word / smart）</li>
+<li>NRT 机制？→（translog → buffer → refresh 成 segment → flush 落盘 → merge；refresh ≠ 持久化）</li>
+<li>分片路由？→（<code>hash(routing) % primary_shards</code>；主分片数建后不可改；quorum）</li>
+<li>相关性与列式存储？→（BM25 TF/IDF + 饱和 / 长度归一；doc_values vs fielddata）</li>
+<li>mapping 设计？→（text vs keyword、multi-field、dynamic 坑、nested vs parent-child）</li>
+<li>查询 DSL？→（match 分词 vs term 精确、match_phrase、bool、filter 不打分可缓存）</li>
+<li>深分页？→（from+size 窗口限制、scroll 快照、search_after 游标 + tiebreaker）</li>
+<li>聚合？→（bucket / metric / pipeline、Terms 精度、cardinality 近似）</li>
+<li>调优与同步？→（boost / function_score / 同义词；双写 / binlog 订阅；分片副本估算）</li>
+<li>实战陷阱？→（分词选错、fielddata 报错、深分页 OOM、yellow/red、磁盘水位线、alias 零停机 reindex）</li>
+<li>新趋势？→（9.x / Lucene 10、向量与混合检索 DiskBBQ/ACORN/semantic_text、ES|QL、Columnar Mode 技术预览、PromQL GA）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–6 问 → L2</li>
+<li>答到第 7–11 问 + 能讲清原理与设计 → L3</li>
+<li>答到第 12–15 问 + 有生产落地与故障处理 → L4</li>
+<li>答到第 16 问 + 架构设计 / 选型 / 跟进 9.x 演进 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;ES 是数据库替代品、能替代 MySQL 事务&quot;、认为&quot;text 字段可以直接聚合排序&quot;、认为&quot;主分片数可以随时改&quot;、认为&quot;refresh 就是立即持久化到磁盘&quot;、认为&quot;from+size 深分页没问题&quot;、认为&quot;term 查询会分词&quot;、认为&quot;副本只做备份不能提供查询&quot;→ 无论年限，最高 L2。</p>
+<p><a id="qa-406"></a></p>
+<h3 id="d6-dubbo">D6 · Dubbo</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Dubbo 是什么？定位？→（高性能 Java RPC：通信+发现+治理+可观测）</li>
+<li>与 gRPC/Thrift 差异？→（Java 生态+内置治理 / HTTP2+Protobuf / 跨语言 IDL）</li>
+<li>四类角色 + 特有调用链？→（Proxy→Cluster→Directory→Router→LB→Invoker）</li>
+<li>接口级 vs 应用级发现？→（实例×接口 → 实例级；接口-应用映射 + 元数据自省；迁移三阶段）</li>
+<li>Invoker 统一模型？→（<code>Result invoke(Invocation)</code>；一切皆 Invoker，可组合可包装）</li>
+<li>URL 驱动？→（协议/地址/超时等拼成 URL 跨层传递；扩展点读参决策）</li>
+<li>暴露/引用链路？→（export：ProxyFactory→Invoker→Exporter→注册；refer：订阅→Directory→Cluster→Proxy）</li>
+<li>Dubbo SPI？→（key=value 按需加载 + 缓存 + IoC/AOP + @Activate + @Adaptive 生成代理按 URL 选）</li>
+<li>协议与序列化？→（dubbo2 TCP+Hessian2 / Triple HTTP2 / REST；报文头 16B + Request ID 支撑异步）</li>
+<li>Directory/Router/Cluster/LB 分工？→（有哪些 / 哪些可用 / 怎么容错 / 调哪一个）</li>
+<li>Filter 链？→（invoke 前后织入；自定义 trace/鉴权/日志；order 影响断链）</li>
+<li>泛化调用？→（GenericService + 类型数组，无接口 jar；网关/测试平台）</li>
+<li>异步/回调/隐式参数/Mock？→（CompletableFuture+Request ID；RpcContext attachment；force/fail:return）</li>
+<li>SPI 扩展实战？→（实现接口+注册文件+配置启用；文件名=接口全名）</li>
+<li>实战排障？→（重试幂等/粘滞、Hessian 不一致、异步丢上下文、线程池打满、缓存与推送）</li>
+<li>2026 新趋势？→（3.3.x/3.3.7、Triple X 南北东西合流、AOT、Loom、Affinity Router/方法级限流）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–10 问 + 能画调用链、讲 SPI 原理 → L3</li>
+<li>答到第 11–15 问 + 能排障/写扩展 → L4</li>
+<li>答到第 16 问 + 内核定制与选型视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Dubbo 只是注解配置、没什么原理&quot;、&quot;SPI 就是 JDK SPI 换个目录&quot;、&quot;@Adaptive 是编译时生成固定实现&quot;、&quot;Consumer 直接调 Provider 不经过 Invoker/Cluster&quot;、&quot;所有协议都适合大文件传输&quot;、&quot;注册中心挂了服务立刻不可调用&quot; → 无论年限，最高 L2。</p>
+<hr>
+<h2 id="板块-e-计算机基础">板块 E：计算机基础（3 套）</h2>
+<p><a id="qa-501"></a></p>
+<h3 id="e1-计算机网络">E1 · 计算机网络</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>TCP/IP 如何分层？TCP vs UDP？→（OSI 七层/TCP/IP 四层；封装分用；可靠字节流 vs 无连接报文）</li>
+<li>三次握手？为何三次？→（双向确认+同步 ISN；防旧报文；SYN Flood/Cookie）</li>
+<li>四次挥手？TIME_WAIT 为何 2MSL？→（全双工分别关；ACK 可达+旧报文消散；CLOSE_WAIT 是应用 bug）</li>
+<li>TCP 可靠传输与滑动窗口？→（seq/ack、超时+快重传、校验和；rwnd 约束，窗口=min(rwnd,cwnd)）</li>
+<li>拥塞控制四算法？→（慢开始指数、拥塞避免线性、快重传、快恢复；超时降 1、3ACK 减半）</li>
+<li>粘包拆包？→（字节流无边界；定长/分隔符/长度字段/Netty 解码器）</li>
+<li>网络层与 DNS/CDN？→（子网/CIDR、NAT、ARP、ICMP、路由、MTU/分片；递归+迭代、根/顶级域/权威、CNAME 边缘调度）</li>
+<li>HTTP 版本演进与 HTTPS？→（长连接、多路复用、队头阻塞、HPACK/QPACK；幂等/状态码；非对称协商+对称传输、TLS1.2 vs 1.3、证书链、HSTS）</li>
+<li>会话与缓存？→（Cookie/Session/JWT；强/协商缓存 304；206 断点续传；WebSocket 101）</li>
+<li>URL 到页面+排查+端口耗尽？→（DNS→TCP/TLS→HTTP→渲染；ping/ss/tcpdump；四元组与源端口）</li>
+<li>2026 新趋势？→（HTTP/3/QUIC、TLS1.3、后量子混合密钥、IPv6、BBR）
+<strong>定级速判：</strong></li>
+</ol>
+<ul>
+<li>答到第 1–4 问 → L2</li>
+<li>答到第 5–6 问 → L3</li>
+<li>答到第 7–10 问 + 有线上实战 → L4</li>
+<li>答到第 11 问 + 体系化演进判断 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;三次握手两次也行&quot;&quot;TIME_WAIT 是 bug 必须消灭&quot;&quot;UDP 没用所以 HTTP/3 不可能基于 UDP&quot;&quot;GET 和 POST 都不幂等&quot;&quot;HTTPS 只用非对称加密传所有数据&quot;——出现这类根本性概念错误，无论年限，最高 L2。</p>
+<p><a id="qa-502"></a></p>
+<h3 id="e2-操作系统">E2 · 操作系统</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>进程/线程/协程区别？PCB 是什么？→（资源/调度单位；PCB 是进程唯一标识）</li>
+<li>进程五态？僵尸 vs 孤儿？→（Z 占 PID 要 wait 回收；孤儿被 init 收养）</li>
+<li>上下文切换做了什么、为何开销大？→（保存恢复现场 + 换页表致 TLB 失效 + 态切换）</li>
+<li>调度算法有哪些、MFQ/CFS 为何胜出？→（兼顾长短作业与交互，无需预知运行时间）</li>
+<li>用户态/内核态、系统调用 vs 中断 vs 异常？→（syscall 主动陷入；中断异步、异常同步）</li>
+<li>分页/分段/段页式、页表与 TLB？→（页无外部碎片、段便于保护；TLB 加速转换）</li>
+<li>虚拟内存/请求分页/置换算法/抖动/碎片？→（LRU 近似最优；Clock 工程常用；抖动因页框太少）</li>
+<li>死锁四条件与预防/避免/检测恢复？→（破坏条件/银行家安全序列/资源图/剥夺回滚）</li>
+<li>IPC 方式选型？→（共享内存最快但需同步；socket 可跨主机）</li>
+<li>MESI/伪共享/内存屏障？→（四状态；64字节缓存行；<code>@Contended</code> 填充；volatile 靠屏障）</li>
+<li>同步异步/阻塞非阻塞、select/poll/epoll、LT/ET、零拷贝？→（epoll O(1)、ET 配非阻塞读到 EAGAIN；sendfile/mmap/DMA）</li>
+<li>CPU 100% / load high / OOM Killer / inode 怎么查？→（进程→线程→栈；load 含 D 状态；dmesg；df -i）</li>
+<li>2026 演进？→（io_uring 异步批处理、eBPF 可观测、cgroup v2 统一层级、EEVDF 替 CFS、RISC-V）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–5 问 → L2</li>
+<li>答到第 6–11 问 + 能联系 Java → L3</li>
+<li>答到第 12 问 + 真实排障细节 → L4</li>
+<li>答到第 13 问 + 体系化权衡与选型 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;协程由内核调度&quot;、&quot;select 是异步 I/O&quot;、&quot;epoll 默认边缘触发&quot;、&quot;被 OOM Killer 杀是 Java 抛 OutOfMemoryError&quot;、&quot;load 高就一定 CPU 忙&quot; → 无论年限，最高 L2。</p>
+<p><a id="qa-503"></a></p>
+<h3 id="e3-设计模式">E3 · 设计模式</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>谈设计模式理解？→（23 种三类 + 设计原则 + 封装变化 + 框架落地）</li>
+<li>23 种如何分类？六大原则？→（创建/结构/行为；SOLID+迪米特+合成复用，开闭核心）</li>
+<li>单例有哪几种写法？→（饿汉/懒汉/DCL/静态内部类/枚举）</li>
+<li>DCL 为何 volatile？反射/序列化如何破坏单例？→（防重排避免半初始化对象；setAccessible/readResolve；枚举最安全）</li>
+<li>简单/工厂方法/抽象工厂区别？→（一厂多品 → 一品一厂 → 一厂一族）</li>
+<li>JDK 代理 vs CGLIB？→（接口/继承；Spring AOP 选择；Boot2 默认 CGLIB）</li>
+<li>装饰器/适配器/代理辨析？→（加功能/转接口/控访问，意图不同结构相似）</li>
+<li>Spring 用了哪些模式？行为型如何区分？→（工厂/单例/代理/模板/观察者/适配器/策略/职责链；策略选一个、状态自己变）</li>
+<li>if-else 如何重构？何时不该用模式？→（策略+Map/工厂/模板/责任链；YAGNI、三次法则）</li>
+<li>建造者 + @Builder？其余模式？→（分步构造不可变对象；观察者/命令/迭代器/访问者等意图）</li>
+<li>函数式/Sealed/云原生演进？→（Lambda 简化策略；Sealed+模式匹配简化访问者；架构级模式）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–8 问 → L3</li>
+<li>答到第 9–10 问 + 有真实重构/取舍 → L4</li>
+<li>答到第 11 问 + 体系化归纳与版本事实准确 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;设计模式越多越高级&quot;、把装饰器/适配器/代理混为一谈且说不清意图差异、说不清 DCL 为何要 volatile、把 Record/Sealed/switch 模式匹配的正式版年份张冠李戴 → 无论年限，最高 L2。</p>
+<hr>
+<h2 id="板块-f-分布式">板块 F：分布式（3 套）</h2>
+<p><a id="qa-601"></a></p>
+<h3 id="f1-分布式事务">F1 · 分布式事务</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是分布式事务？为什么本地 ACID 不够？→（跨库/跨服务，单库 ACID 作用域有限）</li>
+<li>CAP / BASE / PACELC？→（C/A 不可兼得；BASE 取最终一致；PACELC 补充延迟取舍）</li>
+<li>强一致 vs 最终一致怎么选？→（资金强一致；通知积分最终一致；分级拆解）</li>
+<li>2PC 流程与三大问题？→（Prepare/Commit；阻塞、单点、数据不一致）</li>
+<li>3PC 改进与缺陷？→（拆三段+超时；分区下默认提交仍可能不一致）</li>
+<li>XA 与 2PC 关系？为何不裸用？→（规范 vs 算法；性能差、DB 支持有限）</li>
+<li>TCC 三阶段 + 三大难题？→（Try/Confirm/Cancel；空回滚/幂等/悬挂靠状态表+状态机）</li>
+<li>SAGA 原理与取舍？→（正向+补偿，长事务，无隔离）</li>
+<li>Seata 三角色与 XID 流程？→（TC/TM/RM；开全局事务→XID传播→分支注册→决议）</li>
+<li>四种模式对比与混用？→（AT/TCC/SAGA/XA；AT 默认，可混用）</li>
+<li>AT 内核：undo_log/全局锁/隔离级别？→（一阶段本地提交+留痕；全局锁防脏写；默认读未提交）</li>
+<li>TC 高可用/存储/事务分组？→（集群+db/redis 共享存储；file 不能集群；vgroup 隔离）</li>
+<li>选型与分级一致性？→（核心强一致，非核心最终一致）</li>
+<li>2026 演进？→（Apache 孵化、2.x 统一 API/Saga 增强、GraalVM、国产库、Transaction Mesh）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–13 问 + 能讲三大难题/AT 内核 + 有实战 → L4</li>
+<li>答到第 14 问 + 体系化选型与分级一致性 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Seata AT 是强一致且无任何问题&quot;、&quot;加了 @GlobalTransactional 就一定不会不一致&quot;、&quot;TCC 不需要处理幂等&quot;、&quot;2PC 不会有数据不一致&quot;、&quot;分布式事务有银弹方案&quot; → 无论年限，最高 L2。</p>
+<p><a id="qa-602"></a></p>
+<h3 id="f2-服务治理">F2 · 服务治理</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是 RPC？完整调用链？→（注册发现→动态代理→序列化→网络传输→反射调用）</li>
+<li>RPC vs HTTP？gRPC/Thrift/Dubbo 对比？→（TCP 精简 vs HTTP 通用；HTTP2+Protobuf / Thrift 二进制 / Hessian2）</li>
+<li>Dubbo 分层？Nacos 角色？→（10 层 + Invoker 核心；注册中心 + 配置中心）</li>
+<li>暴露/引用流程？→（export：代理→Invoker→Exporter→注册；refer：订阅→Directory/Router/LB→代理）</li>
+<li>Dubbo 报文头？→（16B：魔数2+标志1+状态1+请求ID8+长度4+Body）</li>
+<li>Nacos 注册中心？→（临时/持久实例、心跳、Distro AP / Raft CP、可切换；Nacos 是 AP+CP）</li>
+<li>Nacos 配置中心？→（Namespace/Group/DataId、长轮询/gRPC 推送、热更新）</li>
+<li>Nacos vs Eureka/Consul/ZK？→（Nacos AP+CP；Eureka AP；ZK/Consul CP）</li>
+<li>Dubbo SPI？→（key=value、按需加载、IoC/AOP、@Activate/@Adaptive）</li>
+<li>负载均衡+容错？→（Random/RR/LeastActive/ConsistentHash；Failover/Failfast/Failsafe/Failback/Forking/Broadcast）</li>
+<li>雪崩与熔断降级限流？→（限流控入口、熔断切调用、降级给兜底；Sentinel/Hystrix/Resilience4j）</li>
+<li>实战排障？→（注册中心挂靠缓存禁重启、配置查定位与连接、超时辨真假、线程池打满扩容限流）</li>
+<li>灰度/压测/追踪？→（标签路由灰度、影子库压测、TraceId+SkyWalking）</li>
+<li>2026 新趋势？→（应用级发现、Triple 兼容 gRPC、Mesh/Proxyless、Serverless 治理下沉）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–11 问 → L3</li>
+<li>答到第 12–13 问 + 有实战排障 → L4</li>
+<li>答到第 14 问 + 体系化权衡与技术选型 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;注册中心挂了整个系统立刻不能用&quot;、把 Nacos 等同于&quot;只能 AP 或只能 CP&quot;、混淆熔断与降级、认为 Failover 可无脑用于写操作、说不清 SPI 与 JDK SPI 区别 → 无论年限，最高 L2。</p>
+<p><a id="qa-603"></a></p>
+<h3 id="f3-分布式-id">F3 · 分布式 ID</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么需要分布式 ID？有哪些要求？→（分库分表后自增失效；全局唯一+趋势递增+高可用）</li>
+<li>常见方案有哪些？→（UUID / DB 自增 / 多主 / 号段 / Redis / 雪花）</li>
+<li>UUID 为什么不适合做聚簇主键？→（无序导致索引分裂、太长、无时间）</li>
+<li>号段模式原理与双 buffer？→（批量取段缓存本地；提前异步加载消毛刺）</li>
+<li>雪花 64 位结构？→（1 符号位 + 41 时间戳 + 10 机器位 + 12 序列号）</li>
+<li>是绝对递增吗？→（趋势递增，非全局单调）</li>
+<li>什么是时钟回拨？怎么处理？→（时间倒退致重复；等待/抛异常/借位/逻辑时钟）</li>
+<li>workerId 怎么分配？冲突后果？→（ZK/DB/配置中心；重复则主键冲突）</li>
+<li>Leaf 强依赖 ZK 吗？→（segment 不依赖；snowflake 弱依赖，本地缓存兜底）</li>
+<li>实战：取模路由/订单号/前端精度/容灾？→（低位取模、混淆防推测、Long 转 String、去单点）</li>
+<li>2026 新趋势？→（UUIDv7 / RFC 9562 时间有序、云原生免协调发号）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–8 问 → L3</li>
+<li>答到第 9–10 问 + 能结合实战 → L4</li>
+<li>答到第 11 问 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;雪花算法绝对全局有序&quot;、&quot;Leaf 强依赖 ZK&quot;、&quot;有了数据库自增就不需要分布式 ID&quot;、说不清时钟回拨为何危险 → 无论年限，最高 L2。</p>
+<hr>
+<h2 id="板块-g-实战深水区-6-套-经验区分器">板块 G：实战深水区（6 套）⭐ 经验区分器</h2>
+<p><a id="qa-701"></a></p>
+<h3 id="g1-redis-进阶实战">G1 · Redis 进阶实战</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>生产实战核心？→（可观测 → 稳定 → 正确 → 性能 → 架构）</li>
+<li>典型误用？→（当 DB、KEYS、大 Key、无 TTL、SETNX+EXPIRE、淘汰误删）</li>
+<li>监控指标？→（P99 延迟、slowlog、INFO memory/clients/stats）</li>
+<li>lazyfree？→（UNLINK / ASYNC + 后台释放，避免阻塞）</li>
+<li>碎片率？→（rss/used；&gt;1.5 碎片、&lt;1 swap 更危险；activedefrag）</li>
+<li>RESP3？→（push / 客户端缓存基础，HELLO 3，兼容坑）</li>
+<li>变慢排查？→（slowlog → latency doctor → bigkeys → fork/AOF → 网络）</li>
+<li>内存 OOM？→（used/rss、缓冲区、maxmemory、COW 余量）</li>
+<li>一致性进阶？→（脏窗口、延迟双删、Canal+MQ、最终一致）</li>
+<li>大 Key？→（阈值、--bigkeys/MEMORY USAGE/RDB、UNLINK、拆分）</li>
+<li>热 Key？→（MONITOR 慎用、--hotkeys、本地缓存、打散、云方案）</li>
+<li>分布式锁？→（Redlock 争议、看门狗、Hash 可重入、等待 / 死锁）</li>
+<li>案例？→（击穿打挂 DB、Pipeline/Lua 坑、误删恢复）</li>
+<li>8.0 / 趋势？→（AGPLv3、Vector Set Beta、client tracking、IO 多线程、AI）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–6 问 → L2</li>
+<li>答到第 7–9 问 → L3</li>
+<li>答到第 10–13 问 + 有实战复盘 → L4</li>
+<li>答到第 14 问 + 体系化取舍 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;UNLINK 和 DEL 一样&quot;、说不清 mem_fragmentation_ratio &gt;1 与 &lt;1 区别、认为&quot;延迟双删能保证强一致&quot;、认为&quot;Lua 写脚本超时可 SCRIPT KILL&quot;、混淆 Redis 锁与 etcd 锁一致性 → 无论年限，最高 L2。</p>
+<p><a id="qa-702"></a></p>
+<h3 id="g2-jvm-调优案例集">G2 · JVM 调优案例集</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>线上报警整体思路？→（先定性/代码优先/可观测/追根因/验证闭环）</li>
+<li>调优前看什么指标、怎么建基线？→（SLO/GC/内存/资源；稳定负载采样）</li>
+<li>GC 日志与 jstat 怎么读？→（<code>-Xlog:gc*</code>；E/O/M、YGCT/FGCT、单次停顿分布）</li>
+<li>屏障对调优的含义？→（G1 RSet 写开销、SATB 并发失败、ZGC 读屏障与 Allocation Stall）</li>
+<li>非堆区域怎么惹祸？→（TLAB/PLAB 浪费、元空间重复部署、直接内存/Netty 泄漏）</li>
+<li>Young GC 频繁怎么定位与取舍？→（算分配速率→找热点；增大年轻代治标、降分配速率治本）</li>
+<li>Full GC 频繁根因分类？→（泄漏/晋升/元空间/System.gc/大对象/堆外/并发失败）</li>
+<li>OOM 全家桶能分清吗？→（heap/GC overhead/Metaspace/Direct buffer/StackOverflow/native thread）</li>
+<li>内存泄漏怎么查？→（dump + MAT 支配树/GC Roots 路径 + 直方图对比；ThreadLocal/线程池）</li>
+<li>Netty 堆外泄漏与容器被 Kill？→（LeakDetector/NMT；cgroup 预算、Xmx 设 60–70%）</li>
+<li>G1 调优误区与 ZGC 选型？→（软目标别设太小、别手动 Xmn；CMS 已移除；大堆低延迟才换 ZGC）</li>
+<li>工具链怎么串？→（jps/jstat/jstack/jmap/jcmd、Arthas、async-profiler 火焰图、GCeasy）</li>
+<li>JDK25 演进辨析？→（分代 ZGC 唯一但默认仍 G1、JEP519/521、虚拟线程 jstack 变化、GraalVM）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–5 问 → L2</li>
+<li>答到第 6–8 问 → L3</li>
+<li>答到第 9–12 问 + 真实案例 → L4</li>
+<li>答到第 13 问 + 体系化选型与辨析 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 把&quot;调大 Xmx / 重启&quot;当万能解、看到 Full GC 不先定位根因、断言&quot;JDK 默认 GC 是 ZGC&quot;却无法辨析、只会罗列参数讲不出任何验证手段 → 无论年限，最高 L2。</p>
+<p><a id="qa-703"></a></p>
+<h3 id="g3-sql-优化案例集">G3 · SQL 优化案例集</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>拿到慢 SQL 怎么优化？→（定位 Top SQL → EXPLAIN → 诊断 → 改写 / 索引 → 验证基线）</li>
+<li>什么时候不该优化？→（收益小 / 瓶颈在锁或下游 / 过度改写；顺序：业务 → SQL → 索引 → 表结构 → 缓存）</li>
+<li>EXPLAIN 看什么？type 排序？→（type / key / key_len / rows / Extra；system&gt;const&gt;eq_ref&gt;ref&gt;range&gt;index&gt;ALL）</li>
+<li>key_len 怎么算？rows 准吗？→（列字节 + 变长 2 + NULL 1；rows 是估算，ANALYZE 给真实值）</li>
+<li>Extra 各值？→（Using index / filesort / temporary / join buffer / Backward index scan）</li>
+<li>EXPLAIN ANALYZE 与慢日志分析？→（真实执行；pt-query-digest 按总耗时找 Top SQL）</li>
+<li>优化器为何选错索引？→（成本模型 / 统计过期 / 倾斜；ANALYZE / 直方图 / FORCE INDEX）</li>
+<li>索引失效场景？→（隐式转换 / 函数 / LIKE %前缀 / OR / 范围后列 / 最左前缀 / 字符集 / 计算）</li>
+<li>联合索引顺序与覆盖 / 前缀索引？→（等值左范围右、高频优先；覆盖免回表；前缀省空间）</li>
+<li>深分页怎么改？→（游标续查 / 延迟关联；LIMIT 未必减少扫描）</li>
+<li>ORDER BY / GROUP BY 怎么优化？→（索引消除 filesort / temporary；松散索引扫描）</li>
+<li>JOIN / IN EXISTS / 子查询 / OR？→（小表驱动大表 + 被驱动表索引；按 EXPLAIN 实测选）</li>
+<li>COUNT(*) 优化？→（计数表 / Redis；引擎差异；TABLE_ROWS 是估算）</li>
+<li>CPU 100% 排查？锁等待识别？→（pt-query-digest + EXPLAIN；PROCESSLIST State=Waiting for lock）</li>
+<li>表结构 / DDL？→（字段类型 / 大字段拆表 / 分区裁剪 / Online DDL INSTANT）</li>
+<li>8.x 新特性服务优化？→（降序 / 函数 / 不可见索引、直方图、Instant DDL、并行查询、窗口函数）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–14 问 + 有实战案例 → L4</li>
+<li>答到第 15–16 问 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;LIMIT 一定减少扫描&quot;、&quot;索引越多越好&quot;、&quot;EXPLAIN 的 rows 是真实值&quot;、&quot;count 各引擎一样&quot;、&quot;优化就是加索引&quot;，或讲不出一条真实慢 SQL 的验证过程 → 无论年限，最高 L2。</p>
+<p><a id="qa-704"></a></p>
+<h3 id="g4-ddd-领域建模">G4 · DDD 领域建模</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>DDD 解决什么？何时不用？→（复杂业务；CRUD 不用）</li>
+<li>统一语言？→（领域专家与开发同一套词，BC 内成立）</li>
+<li>战略 vs 战术？→（战略：UL/BC/上下文映射；战术：实体/值对象/聚合/服务/仓储/事件）</li>
+<li>实体 vs 值对象？→（身份 vs 属性；不可变、按值相等）</li>
+<li>聚合与聚合根？→（一致性/事务边界、不变量、小聚合、按 ID 引用）</li>
+<li>领域事件与事务？→（同事务落库 + outbox + 幂等 → 最终一致）</li>
+<li>服务三分与仓储工厂？→（领域/应用/基础设施；仓储以聚合为单位）</li>
+<li>限界上下文？→（语义+团队边界，战略核心）</li>
+<li>上下文映射？→（合作/共享内核/客户供应商/ACL/OHS+PL/另谋他路）</li>
+<li>康威与微服务？→（边界指导拆分；BC≠微服务，逻辑 vs 部署边界）</li>
+<li>充血 vs 贫血？→（行为与数据内聚，守护不变量）</li>
+<li>现场建模？→（事件风暴 → BC → 聚合决策表 → 值对象 → 最终一致）</li>
+<li>2026 趋势？→（DDD+微服务/EDA，CQRS/ES+Kafka，AI 辅助探索）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 4–6 问 → L2</li>
+<li>答到第 7–11 问 → L3</li>
+<li>答到第 12 问、能现场建模 → L4</li>
+<li>答到第 13 问 + 体系化归纳取舍 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 把 DDD 等同于分层架构或 JPA 注解、认为&quot;所有系统都该上 DDD&quot;、把聚合当数据表随便拆、领域模型全是 setter 还声称做了 DDD → 无论年限，最高 L2。</p>
+<p><a id="qa-705"></a></p>
+<h3 id="g5-es-调优案例集">G5 · ES 调优案例集</h3>
+<p><strong>排障主线（照着问）：</strong></p>
+<ol>
+<li>看现象 →（查询慢/写入 429/集群红黄；延迟 P99、拒绝数、health 状态）</li>
+<li>看指标 →（<code>_cat/*</code>、<code>_nodes/stats</code>、<code>hot_threads</code>、慢日志、<code>_segments</code>、Profile）</li>
+<li>定位层级 →（mapping 设计、查询写法、分片规划、JVM/GC、磁盘 IO、ILM）</li>
+<li>验证根因 →（Profile 分阶段、<code>allocation/explain</code>、灰度复现、性能基线）</li>
+<li>修复预防 →（改 DSL/调 refresh/扩容量/加 ILM + 告警，可回滚）</li>
+</ol>
+<p><strong>核心技术判据：</strong></p>
+<ul>
+<li>查询两阶段 query→fetch、scatter-gather、分片打分与协调归并 →（深分页为何贵、分片为何不能过多）</li>
+<li>三缓存：query cache（filter bitset）/request cache（size:0、refresh 失效）/fielddata（text 进堆，改 keyword+doc_values）</li>
+<li>refresh/translog/merge 三角权衡 →（实时性 ↔ 吞吐 ↔ 查询性能）</li>
+<li>断路器 + heap≤31GB（压缩指针）+ 留内存给 OS 页缓存 →（加堆未必更快）</li>
+<li>水位 85%/90%/95% →（flood 触发只读，先降水位再解 block）</li>
+</ul>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–2 段 + 知道看慢日志/_cat → L2</li>
+<li>答到第 3 段 + 能按层次排查三类问题 → L3</li>
+<li>能完整讲 Part 4 案例 + 给出命令与量化结果 → L4</li>
+<li>有架构设计/容量规划 + 跟进 9.x 向量与 ES|QL 演进 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;靠加内存能解决所有慢查询&quot;、&quot;分片越多越快&quot;、&quot;出了 red 就重启节点&quot;、&quot;把所有字段设成 text&quot;、&quot;深分页用 from+size 加大窗口&quot;、&quot;把技术预览当稳定能力/编造性能数字&quot;，或讲不出一次真实排查与验证过程 → 无论年限，最高 L2。</p>
+<p><a id="qa-706"></a></p>
+<h3 id="g6-dubbo-调优案例集">G6 · Dubbo 调优案例集</h3>
+<p><strong>排障主线（照着问）：</strong></p>
+<ol>
+<li>看现象 →（超时/报错/性能/注册异常；报错类型、P99、QPS、重试次数）</li>
+<li>看手段 →（日志、<code>telnet 22222</code> 的 ls/count/invoke/trace、Dubbo Admin、AccessLog/慢调用、Micrometer/Actuator）</li>
+<li>定位层级 →（路由/集群重试/协议长连接/业务线程池/序列化/注册中心元数据）</li>
+<li>验证根因 →（trace+AccessLog 对比耗时、jstack dump、GC 日志、灰度复现、区分真假超时）</li>
+<li>修复预防 →（扩容/限流/隔离/幂等/切协议 + 前后量化 + 告警基线，可回滚）</li>
+</ol>
+<p><strong>四类问题 ↔ 典型层级/命令：</strong></p>
+<ul>
+<li>调用失败/超时 →（Cluster Failover/Failfast、retries、timeout；<code>trace</code>/<code>count</code>/重试率）</li>
+<li>性能瓶颈 →（业务线程池 <code>AbortPolicyWithReport</code> dump、序列化、长连接队头阻塞；<code>status -l</code>/jstack/响应体大小）</li>
+<li>注册发现异常 →（地址推送、本地缓存 <code>~/.dubbo</code>、服务自省元数据；<code>ls</code>/Admin/缓存文件）</li>
+<li>扩展与兼容 →（SPI、泛化、Hessian2/Protobuf、version/group；<code>invoke</code> 直连验证/契约测试）</li>
+</ul>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–2 段 + 知道看日志/qos → L2</li>
+<li>答到第 3 段 + 能按层次排查三类问题 → L3</li>
+<li>能完整讲 Part 4 案例 + 给出命令与量化结果 → L4</li>
+<li>有容量规划/内核定制 + 跟进 Triple X/AOT/Loom 演进 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;超时就调大 retries&quot;、&quot;线程池打满就加线程数不问根因&quot;、&quot;注册中心挂了服务立刻不可用&quot;、&quot;重试不用管幂等&quot;、&quot;泛化调用报序列化错就加超时&quot;，或讲不出一次真实排查与验证过程 → 无论年限，最高 L2。</p>
+<hr>
+<h2 id="板块-h-前端与全栈">板块 H：前端与全栈（6 套）</h2>
+<p><a id="qa-801"></a></p>
+<h3 id="h1-typescript">H1 · TypeScript</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>TS 是什么？→（JS 超集，编译期静态类型，编译后擦除为纯 JS）</li>
+<li>结构化 vs 名义？→（看结构/成员，鸭子类型；名义手段：<code>#</code>、<code>unique symbol</code>、brand）</li>
+<li>类型是什么？编译期 vs 运行时？→（值的集合/约束；边界需运行时校验）</li>
+<li>any/unknown/never/void？→（unknown 是安全版 any，须先收窄；never 穷尽/排除）</li>
+<li>拓宽与收窄？→（<code>as const</code> 锁字面量；typeof/instanceof/真值/可辨识联合收窄）</li>
+<li>泛型本质？→（类型参数化，保留关联；<code>extends</code> 约束、默认值、<code>keyof</code> 约束）</li>
+<li>工具类型怎么实现？→（keyof + 映射 + 条件 + infer 四件套）</li>
+<li>条件类型/分发/infer？→（<code>T extends U?X:Y</code>；裸参数分发，<code>[T]</code> 关闭；infer 解构）</li>
+<li>手写 <code>UnionToIntersection</code>？→（函数参数逆变位置 infer 得交叉）</li>
+<li>interface vs type？→（声明合并；对象 vs 任意类型）</li>
+<li>tsconfig / .d.ts / enum？→（strict 家族、noEmit/declaration；const enum 陷阱与 as const 替代）</li>
+<li>类型体操的度？→（公共 API 才值得；边界用 unknown；复杂类型拖慢编译）</li>
+<li>新趋势？→（satisfies 校验不拓宽、const 参数、NoInfer、Go 编译器提速约 10 倍目标/预览阶段）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–8 问 + 能手写工具类型 → L3</li>
+<li>答到第 9–12 问 + 能写复杂类型、懂取舍 → L4</li>
+<li>答到第 13 问 + 团队级规范/选型视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;TS 会在运行时做类型检查&quot;、&quot;类型注解会被编译进 JS&quot;、&quot;any 和 unknown 差不多&quot;、说不清结构化类型、认为&quot;类型体操越多越专业&quot;→ 无论年限，最高 L2。</p>
+<p><a id="qa-802"></a></p>
+<h3 id="h2-react">H2 · React</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>谈谈对 React 的理解？→（UI=f(state)、声明式、组件化、单向数据流、虚拟 DOM、Fiber、Hooks）</li>
+<li>UI=f(state) 意味着什么？→（状态驱动渲染、render 要纯、副作用放 effect）</li>
+<li>JSX 本质？→（createElement/jsx-runtime 语法糖，产出 React 元素对象）</li>
+<li>虚拟 DOM 必需吗？→（非必需；React 运行时 diff vs Vue 编译优化/Svelte 无虚拟 DOM）</li>
+<li>为什么需要 Fiber？→（Stack 不可中断；Fiber 链表可中断；节点结构）</li>
+<li>双缓冲 + render/commit？→（current/WIP 切换；render 可中断打 flags，commit 同步改 DOM）</li>
+<li>时间切片 + Lane？→（Scheduler/MessageChannel；二进制位表优先级；startTransition）</li>
+<li>合成事件？→（SyntheticEvent、委托到 root、17 从 document 改 root、无事件池）</li>
+<li>Hooks 为何不能条件调用？→（memoizedState 链表靠顺序对应）</li>
+<li>多次 setState / 函数式更新？→（异步批处理，React18 全场景批处理）</li>
+<li>diff + key？→（同层比较、type 不同重建、key 稳身份、别用 index）</li>
+<li>useEffect 依赖/清理 + LayoutEffect？→（异步 vs 同步绘制前；StrictMode 双调用）</li>
+<li>stale closure / 受控非受控 / Context 坑 / 重渲染优化？→（Part 4 案例）</li>
+<li>React 19 / Compiler / 并发演进？→（Actions、RSC、自动 memo、可中断+优先级）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–12 问 → L3</li>
+<li>答到第 13 问 + 能讲真实排查案例 → L4</li>
+<li>答到第 14 问 + 体系化选型权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;虚拟 DOM 一定比直接操作 DOM 快&quot;、说不清 state 如何驱动渲染、认为&quot;Hooks 可随便放进 if&quot;、认为&quot;key 用 index 无所谓&quot;、编造 React 19 不存在的 API 或错误版本日期 → 无论年限，最高 L2。</p>
+<p><a id="qa-803"></a></p>
+<h3 id="h3-vue-3">H3 · Vue 3</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Vue 3 相比 Vue 2 改了什么？→（Proxy、Composition API、编译优化、Tree-shaking、TS）</li>
+<li>为何用 Proxy 替代 defineProperty？→（数组/动态属性/嵌套性能；懒代理）</li>
+<li>reactive vs ref？→（Proxy 代理对象 / .value 包装基本类型；模板自动解包）</li>
+<li>响应式链路？→（get→track、set→trigger；WeakMap&lt;target,Map&lt;key,Set<effect>&gt;&gt;）</li>
+<li>Reflect 的作用？→（receiver 保证 this 指向代理，避免依赖收集错误）</li>
+<li>computed 为何缓存？→（lazy effect + dirty 标记，依赖不变不重算）</li>
+<li>watch vs watchEffect？→（显式源/懒/有旧值 vs 自动/立即/无旧值；flush）</li>
+<li>响应式丢失怎么防？→（解构丢 Proxy 拦截；toRefs/toRef、响应性 props 解构）</li>
+<li>diff 优化？→（双端指针 + LIS + PatchFlag + 静态提升；key 用于身份复用）</li>
+<li>模板编译？→（parse→transform→generate；template→AST→render function）</li>
+<li>setup 生命周期？→（beforeCreate 前、无 this；组合式钩子先于选项式）</li>
+<li>Pinia vs Vuex？→（去掉 mutations、actions 统一改 state、TS 友好）</li>
+<li>路由与守卫？→（hash vs history；beforeEach→beforeEnter→beforeRouteEnter）</li>
+<li>新趋势？→（3.5 重构、useTemplateRef、Vapor 渐进可用、Vite 快在 ESM/esbuild/HMR）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–8 问 → L3</li>
+<li>答到第 9–13 问 + 能讲真实踩坑 → L4</li>
+<li>答到第 14 问 + 体系化选型权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;用了 Proxy 就不会有响应式丢失&quot;、&quot;ref 和 reactive 完全等价&quot;、&quot;computed 每次读取都重算&quot;、&quot;setup 里能用 this&quot;、&quot;Vapor Mode 已全面取代虚拟 DOM&quot;、&quot;history 模式刷新一定不 404&quot; → 无论年限，最高 L2。</p>
+<p><a id="qa-804"></a></p>
+<h3 id="h4-浏览器原理">H4 · 浏览器原理</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>浏览器有哪些进程/线程？站点隔离解决什么？→（多进程隔离；防侧信道）</li>
+<li>从 URL 到像素的流水线？→（DOM/CSSOM→Render Tree→Layout→Paint→Composite）</li>
+<li>重排 vs 重绘？强制同步布局？→（几何变=重排，外观变=重绘；读写分离）</li>
+<li>为何 transform/opacity 不重排？层爆炸？→（合成层只改变换；过度提升反噬）</li>
+<li>事件循环一轮流程？微任务为何本轮清空？→（宏→微→渲染；语义连续）</li>
+<li>Promise.then vs setTimeout？rAF 时机？async/await？Node 差异？→（微先宏后；rAF 渲染前；await=微任务；nextTick 优先）</li>
+<li>V8 如何执行？隐藏类/内联缓存？GC 分代？→（解释+JIT；稳定形状；新生代/老生代）</li>
+<li>常见内存泄漏与排查？→（闭包/定时器/监听/游离 DOM；Heap Snapshot 对比）</li>
+<li>强/协商缓存？缓存位置？F5/Ctrl+F5？→（Cache-Control/ETag；SW&gt;Memory&gt;Disk&gt;Push）</li>
+<li>Core Web Vitals 三项与达标线？INP 为何取代 FID？→（LCP 2.5s/INP 200ms/CLS 0.1）</li>
+<li>长任务如何排查拆解？→（火焰图/PerformanceObserver；yield/Worker）</li>
+<li>XSS/CSRF/CSP/CORS/点击劫持？→（编码转义/Token/白名单/受控放宽/frame-ancestors）</li>
+<li>2026 新趋势？→（INP 上位；View Transitions；Speculation Rules 预渲染）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–9 问 → L3</li>
+<li>答到第 10–12 问 + 有真实调优/排障经历 → L4</li>
+<li>答到第 13 问 + 体系化权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;重绘一定重排&quot;、&quot;setTimeout 比 Promise.then 先执行&quot;、&quot;强缓存会发请求问服务器&quot;、&quot;GPU 加速一定更快&quot;、&quot;INP 就是 FID 的别名&quot;、&quot;CORS 是为了防 XSS&quot; → 无论年限，最高 L2。</p>
+<p><a id="qa-805"></a></p>
+<h3 id="h5-前端工程化">H5 · 前端工程化</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>什么是前端工程化？→（模块化/构建/包管理/转译/产物性能）</li>
+<li>CJS vs ESM？→（运行时 vs 编译期、值拷贝 vs 实时绑定）</li>
+<li>ESM 为何是趋势 / Tree Shaking 前提？→（静态分析、sideEffects、main/module/exports）</li>
+<li>Webpack 流程 + loader/plugin？→（依赖图、loader 转换单文件、plugin 监听 Tapable 钩子）</li>
+<li>Vite 为什么快？→（原生 ESM 免打包、esbuild 预构建、精准 HMR、prod 用 Rollup）</li>
+<li>pnpm 为何省磁盘 / 幽灵依赖？→（硬链接+符号链接+content-addressable store、严格隔离）</li>
+<li>Babel 原理 / SWC 提速？→（parse→transform→generate、preset/plugin、core-js；Rust/Go）</li>
+<li>code splitting / contenthash / source map？→（懒加载、内容指纹长缓存、source map 泄露风险）</li>
+<li>首屏大 / 构建慢怎么排查？→（先量化、按需加载、换原生工具、缓存）</li>
+<li>依赖冲突 / 缓存失效 / 迁移 Vite 坑？→（overrides、contenthash、环境变量/插件替代）</li>
+<li>2026 新趋势？→（Rust 工具链、Rolldown 逐步集成、Lightning CSS、bundleless 共存）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–4 问 → L2</li>
+<li>答到第 5–7 问 + 能讲原理 → L3</li>
+<li>答到第 8–10 问 + 有实战复盘 → L4</li>
+<li>答到第 11 问 + 体系化演进判断 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Vite 完全没有打包、生产也不用构建&quot;、说不清 CJS 与 ESM 的加载时机差异、认为&quot;pnpm 只是装得快&quot;、把&quot;计划中的 Rolldown 默认集成&quot;说成&quot;Vite 7 已默认&quot; → 无论年限，最高 L2。</p>
+<p><a id="qa-806"></a></p>
+<h3 id="h6-node-js-与-ssr">H6 · Node.js 与 SSR</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Node 是什么？→（V8 + libuv，事件驱动非阻塞 I/O，I/O 密集而非 CPU 密集，单线程指 JS 主线程）</li>
+<li>CSR/SSR/SSG/ISR 区别？→（渲染时机、首屏/SEO、服务器成本三角取舍）</li>
+<li>事件循环 6 阶段？→（timers/pending/idle-prepare/poll/check/close，poll 是核心）</li>
+<li>microtask / nextTick / setTimeout / setImmediate 顺序？→（nextTick &gt; microtask；阶段间清空；I/O 内 setImmediate 先）</li>
+<li>require 缓存与解析？ESM 差异？→（同步+缓存+单例；live binding；__dirname vs import.meta）</li>
+<li>Stream 与背压？→（四种流；write 返回 false + drain；分块省内存）</li>
+<li>AsyncLocalStorage 与上下文传播？→（跨异步链；≈ScopedValue&gt;ThreadLocal；防全局串请求）</li>
+<li>SSR 同构与水合？mismatch？→（同份代码两端跑；hydrate 复用 DOM；确定性+useEffect）</li>
+<li>Node 中间层/BFF 价值？SSR 代价？→（聚合/鉴权/直出；服务器压力+复杂度）</li>
+<li>中间件模型？→（Express 线性 next；Koa 洋葱 await next；NestJS 模块化+DI）</li>
+<li>优雅关闭/多进程/排障？→（SIGTERM 收尾；cluster 多核；CPU profile+堆快照对比）</li>
+<li>2026 新趋势？→（RSC 与 SSR 互补；App Router/Nuxt 4；Edge SSR 受限；原生 TS 类型剥离）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 → L3</li>
+<li>答到第 10–11 问 + 有实战排障细节 → L4</li>
+<li>答到第 12 问 + 体系化选型权衡 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Node 是多线程并行执行 JS&quot;、&quot;setTimeout(0) 一定先于 setImmediate&quot;、&quot;水合就是客户端重新渲染整棵 DOM&quot;、&quot;Stream 一次把整个文件读入内存&quot;、&quot;require 每次都重新加载模块&quot;、&quot;SSR 一定比 CSR 快&quot; → 无论年限，最高 L2。</p>
+<hr>
+<h2 id="板块-i-ai-agent-开发-8-套-2026-增量">板块 I：AI Agent 开发（8 套）⭐ 2026 增量</h2>
+<p><a id="qa-901"></a></p>
+<h3 id="i1-llm-基础与提示工程">I1 · LLM 基础与提示工程</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>LLM 是什么？→（Transformer 自回归概率模型，逐 token 采样，输出是概率分布）</li>
+<li>提示工程是什么、为何需要？→（不改权重，组织输入引导输出分布；权重冻结才有空间）</li>
+<li>token 与分词？→（BPE 子词，非字符/单词；计费/上下文/KV Cache 都按 token；strawberries 数 r 会错）</li>
+<li>messages 角色与 chat 模板？→（system/user/assistant/tool；模板错则模型读不懂结构）</li>
+<li>采样参数？→（temperature 缩放 softmax logits，top_p 按累计概率、top_k 按数量，max_tokens/seed）</li>
+<li>训练并行 vs 生成串行？→（因果掩码屏蔽未来 + 真值已知可并行；自回归无未来真值只能逐步）</li>
+<li>上下文窗口本质？→（位置编码范围 + KV Cache 显存 + O(n²) 计算；lost in the middle）</li>
+<li>system 优先级为何建议性？→（同一 token 序列、无硬边界；对齐来自 SFT/RLHF，是倾向非保证）</li>
+<li>提示范式差异？→（Zero/Few-shot、CoT、ReAct：往上下文放示例/推理/行动闭环）</li>
+<li>结构化输出？→（JSON mode 只保合法；schema + constrained decoding 在解码层屏蔽非法 token 才可靠）</li>
+<li>Prompt 成本与换模型失效？→（token 计价 + 缓存；prompt 与模型版本隐式耦合，换模型要重评）</li>
+<li>提示注入？→（外部不可信内容冒充指令；无硬边界，需多层防护）</li>
+<li>实战陷阱？→（示例顺序偏见、扮演专家的局限、温度设错事故、版本管理/降级重试）</li>
+<li>新趋势？→（长上下文 + context engineering、推理模型不需手写 CoT、缓存、多模态、结构化输出标配——以官方为准）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–10 问 + 能讲清原理与结构化输出方案 → L3</li>
+<li>答到第 11–13 问 + 有成本/稳定性/评测实战 → L4</li>
+<li>答到第 14 问 + 团队级规范与选型视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 把 token 等同于字符、认为 system prompt 是绝对安全边界、认为 temperature=0 就&quot;完全确定/无随机&quot;、认为结构化输出就是&quot;让模型注意输出 JSON&quot;、把&quot;换模型不用改 prompt&quot;当常识 → 无论年限，最高 L2。</p>
+<p><a id="qa-902"></a></p>
+<h3 id="i2-agent-架构与推理模式">I2 · Agent 架构与推理模式</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Agent 是什么？→（LLM 大脑+工具手脚+循环神经+记忆经验；自主规划多步达成目标）</li>
+<li>与 workflow/chatbot/RPA 区别？→（workflow 人定路径，Agent 机器找路径；光谱非对立）</li>
+<li>四要素？→（规划、工具、记忆、执行循环；循环是神经中枢、最易被忽略）</li>
+<li>Function Calling？→（输出结构化调用意图，宿主执行并回填；模型不执行代码）</li>
+<li>幻觉式工具调用？→（参数/工具/能力幻觉；语言生成与精确调用的鸿沟）</li>
+<li>ReAct？→（Thought/Action/Observation 交替，边想边做；思维痕迹非忠实审计）</li>
+<li>Agent Loop 控制流？→（接收→规划→选工具→执行→观察→判断→终止；终点+护栏）</li>
+<li>终止/预算/工具选择？→（硬上限+停滞检测；工具选择是 prompt 工程）</li>
+<li>规划与 Plan-and-Execute vs ReAct？→（灵活性换成本 vs 效率换刚性；可 replan）</li>
+<li>Reflection？→（生成—评估—改进；客观校验器优先，评估器需解耦）</li>
+<li>记忆分层？→（短期=上下文=工作记忆；长期=向量库=情景/语义；写入/检索/整合）</li>
+<li>推理范式差异？→（行动编排 vs 质量改进 vs 知识注入；可叠加非互斥）</li>
+<li>Agentic Workflow 模式？→（chaining/routing/parallel/orchestrator-workers/evaluator-optimizer；简单优先）</li>
+<li>可靠性？→（schema/校验/错误回填；参数幻觉；上下文膨胀；反思放大错误；eval 量化）</li>
+<li>新趋势？→（推理模型大脑、context engineering、Agentic RAG、CUA、长时 checkpoint；保守表述）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–6 问 → L2</li>
+<li>答到第 7–11 问 + 能讲清控制流与范式取舍 → L3</li>
+<li>答到第 12–14 问 + 有落地案例、能排查可靠性问题 → L4</li>
+<li>答到第 15 问 + 团队级架构选型与演进视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Agent 就是 while 循环调 LLM、没什么技术含量&quot;、&quot;给足工具就一定比工作流好&quot;、&quot;Function Calling 等于模型真的在执行代码&quot;、&quot;记忆就是全塞进 prompt&quot;、说不清循环控制流与终止条件 → 无论年限，最高 L2。</p>
+<p><a id="qa-903"></a></p>
+<h3 id="i3-mcp-协议">I3 · MCP 协议</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>MCP 是什么？→（Anthropic 主导开放协议，AI 应用的 USB-C，M×N→M+N）</li>
+<li>三个角色？→（host 应用/client 连接端/server 能力方；一个 host 多 client 多 server）</li>
+<li>三大原语？→（tools 模型可控执行 / resources 应用可控读取 / prompts 用户可选）</li>
+<li>连接生命周期？→（initialize 能力协商 → 操作 → 关闭；JSON-RPC request/response/notification）</li>
+<li>消息格式？→（JSON-RPC 2.0；tools/list 发现、tools/call 调用；工具错误放 <code>result.isError</code>）</li>
+<li>两种传输？→（stdio 本地子进程/换行分隔/stdout 只写协议、日志走 stderr；Streamable HTTP 单 endpoint/POST+GET/JSON 或 SSE，取代 HTTP+SSE）</li>
+<li>sampling/elicitation？→（server→client 反向请求；借 client 模型和 token、向用户要信息）</li>
+<li>三者取舍？→（模型动手 tool / 应用喂数据 resource / 用户点单 prompt）</li>
+<li>传输选型与安全？→（本地 stdio 环境变量；远程 HTTP 防 DNS rebinding、Origin 校验、OAuth 2.1）</li>
+<li>MCP vs Function Calling？→（标准化发现/调用传输层，非模型侧工具调用本身）</li>
+<li>配置/描述/数量坑？→（绝对路径与 PATH、stdout 污染；描述差选错工具、工具多膨胀上下文）</li>
+<li>提示注入与权限、新趋势？→（server 数据不可信、最小权限、人类审批、token 隔离、Inspector 调试；2025-06-18 / 2025-11-25：tasks、URL mode elicitation、toolChoice、JSON Schema 2020-12；OAuth 2.1；MCP=agent↔工具、ACP=编辑器↔agent、A2A=agent↔agent）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 + 能讲清协商/传输/二者关系 → L3</li>
+<li>答到第 10–11 问 + 写过 server、处理过安全/注入/调试 → L4</li>
+<li>答到第 12 问（含新趋势）+ 跟进协议演进、能做生态选型 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;MCP 是一个具体的 AI 模型&quot;、&quot;tools 和 resources 都是给模型随便调用的&quot;、&quot;stdio 传输需要走 OAuth&quot;、&quot;把 MCP 和 Function Calling 完全等同&quot;、认为&quot;server 返回数据天然可信&quot;→ 无论年限，最高 L2。</p>
+<p><a id="qa-904"></a></p>
+<h3 id="i4-rag-检索增强">I4 · RAG 检索增强</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>RAG 是什么？→（检索+生成组合，缓解幻觉/知识截止/私域/可溯源）</li>
+<li>基本流程？→（索引：加载→切分→向量化→入库；查询：检索→重排→拼 prompt→生成）</li>
+<li>vs 微调 vs 长上下文？→（RAG 注知识可溯源，微调改行为，长上下文少量短文档）</li>
+<li>切分策略？→（固定+重叠/语义结构/递归；size 权衡，保上下文完整）</li>
+<li>Embedding 与相似度？→（文本→语义向量，余弦比方向；语义相似≠答案相关）</li>
+<li>向量检索？→（ANN：HNSW/IVF 换速度，Top-K，recall/延迟/内存权衡）</li>
+<li>混合检索？→（BM25 字面 + 向量语义，RRF 融合，互补）</li>
+<li>rerank？→（cross-encoder 交互精排，比双塔准，用于 top-K 二次排序）</li>
+<li>Query 侧技巧？→（改写/多路召回/HyDE 提召回，多跳需迭代/图谱）</li>
+<li>元数据与权限？→（过滤提精度，权限检索前置防越权）</li>
+<li>上下文构造？→（Lost in the Middle，少而精，首尾放重点）</li>
+<li>评估？→（检索 recall@K/MRR/NDCG；生成 faithfulness/答案相关性/上下文相关性；分环节）</li>
+<li>Agentic RAG？→（Agent 决策何时/如何检索，多跳，代价是延迟成本）</li>
+<li>失效诊断？→（打印召回看是检索还是生成问题，逐段排查，调参靠评估集）</li>
+<li>更新与安全？→（增量索引/删除/模型升级重建；复杂文档解析；提示注入防御）</li>
+<li>新趋势？→（长上下文未取代 RAG、GraphRAG 全局问答、Agentic RAG、多模态、context engineering）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 + 能讲清混合检索/rerank → L3</li>
+<li>答到第 10–15 问 + 懂评估/失效诊断/取舍 → L4</li>
+<li>答到第 16 问 + 架构选型/评测与权限体系视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;RAG 能彻底消除幻觉&quot;、&quot;向量库越大越好/切分越小越好&quot;、&quot;语义相似就等于答案正确&quot;、&quot;RAG 和微调是同一件事&quot;、&quot;接个向量库就完事&quot;→ 无论年限，最高 L2。</p>
+<p><a id="qa-905"></a></p>
+<h3 id="i5-ai-编码-agent-与-ide">I5 · AI 编码 Agent 与 IDE</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>编码 Agent 是什么？→（能读代码/改文件/跑命令/调工具的执行者；区别于补全与 Chat）</li>
+<li>能做什么、为何需要标准协议？→（多文件/跨工具编排；N×M→N+M，LSP 类比）</li>
+<li>规则文件与权限弹窗？→（AGENTS.md/CLAUDE.md 注入约定；人在回路）</li>
+<li>ACP 是什么？→（Zed 主导，编辑器 client↔Agent server，JSON-RPC over stdio，能力协商+会话生命周期）</li>
+<li>ACP 与 MCP 分层？→（ACP 管编辑器↔Agent，MCP 管 Agent↔工具，互补；MCP 配置由编辑器转发、工具调用直连）</li>
+<li>权限模型本质？→（allow/deny/ask 三态 + 白名单 + 工具级粒度，最小权限+人在回路）</li>
+<li>上下文如何注入？→（工作区文件/选中代码/@提及/规则文件层级；context rot）</li>
+<li>为何频繁弹窗、如何优化？→（按风险分级，只读 allow、写受限、删除/网络 ask，plan mode）</li>
+<li>client 中介文件系统？→（未保存 buffer 可读、写入以 diff 待审批、可撤销）</li>
+<li>stdio 实现要点？→（stdout 只写合法消息、日志走 stderr、行缓冲解析、流式 chunk 增量渲染）</li>
+<li>上下文工程怎么评估？→（相关性筛选/层级/窗口治理/工具结果管理/可观测性）</li>
+<li>实战案例？→（弹窗疲劳、误删兜底、上下文腐化+参数幻觉、间接提示注入、MCP 起不来/GUI PATH）</li>
+<li>新趋势？→（ACP Registry、Zed 1.0、40+ Agent、稳定 v1/v2 draft、AGENTS.md 开放化）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–3 问 → L2</li>
+<li>答到第 4–7 问 + 讲清 ACP 模型与权限三态 → L3</li>
+<li>答到第 8–12 问 + 有真实案例与取舍 → L4</li>
+<li>答到第 13 问 + 规范体系/协议选型视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;ACP 是要取代 MCP 的&quot;、&quot;给 Agent 最高权限最省事&quot;、&quot;把权限弹窗全关掉没风险&quot;、&quot;规则文件里的指令绝对可信&quot;、说不清 ACP 与 MCP 谁管谁 → 无论年限，最高 L2。</p>
+<p><a id="qa-906"></a></p>
+<h3 id="i6-agent-框架与编排">I6 · Agent 框架与编排</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么需要框架？→（统一抽象、可观测、状态管理、工具生态；手写循环难工程化）</li>
+<li>主流框架定位？→（LangChain 组件、LangGraph 图/状态机、LlamaIndex RAG、AutoGen/CrewAI 多 Agent、Dify 低代码、OpenAI Agents SDK 轻量）</li>
+<li>Chain/CoT/Agent 区别？→（Chain 固定数据流、CoT 是提示技巧、Agent 是模型驱动的循环决策；会用≠懂）</li>
+<li>核心抽象？→（Model/Tool/Memory/Retriever/OutputParser；屏蔽厂商差异但抽象泄漏）</li>
+<li>Chain 本质？→（数据流编排、可组合、接口统一；无循环分支）</li>
+<li>LangGraph 状态机？→（node+edge+共享 state+条件边实现循环分支；图比链更适合 Agent）</li>
+<li>检查点/流式/回调？→（checkpointer 持久化与断点恢复、人工介入；流式透传、回调埋点）</li>
+<li>Chain/Graph/手写取舍？→（确定性 vs 可控性 vs 极致灵活；能简单就别复杂）</li>
+<li>四类控制流？→（循环、回退、人工介入、并行 fan-out/fan-in；配终止条件与 reducer）</li>
+<li>多 Agent 模式与开销？→（supervisor/handoff/group chat/blackboard；token 延迟上升、踢皮球、重复劳动）</li>
+<li>状态设计/状态爆炸？→（最小化、生命周期、reducer、单一写入责任、可序列化）</li>
+<li>可观测性与抽象泄漏？→（tracing/逐步 IO/token 耗时；可移植≠零成本切换）</li>
+<li>实战陷阱？→（版本迭代锁版本+适配层、工具重试退避、可观测缺失、选型失误）</li>
+<li>新趋势？→（有状态编排收敛、多 Agent 理性化、低代码与代码框架分层、ACP/A2A、context engineering）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L1</li>
+<li>答到第 4–7 问 + 懂核心抽象与状态机 → L2/L3</li>
+<li>答到第 8–12 问 + 能讲图编排、多 Agent、可观测与权衡 → L3/L4</li>
+<li>答到第 13–14 问 + 有生产落地、选型与生态视野 → L4/L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;框架用得越复杂越专业&quot;、&quot;多 Agent 一定比单 Agent 效果好&quot;、&quot;把 Chain 等同于 Agent&quot;、&quot;认为框架屏蔽差异后就不用理解底层原理&quot;、说不清循环/状态/恢复如何设计 → 无论年限，最高 L2。</p>
+<p><a id="qa-907"></a></p>
+<h3 id="i7-agent-评测与可观测性">I7 · Agent 评测与可观测性</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>为什么传统单测不适用 Agent？→（输出非确定、无唯一答案、多步路径；断言变评分器）</li>
+<li>评测的基本单位？→（数据集 / 测试用例 / 评分器；对象含答案+轨迹+工具+成本延迟）</li>
+<li>可观测与评测关系？→（评测打分&quot;好不好&quot;，trace 记录&quot;哪一步、为什么&quot;，共享埋点）</li>
+<li>评测集怎么建？→（真实样本+人工标注+边界对抗+bad case 回流；代表性、去污染、holdout）</li>
+<li>评分方法？→（规则 / LLM-as-judge / 人工；能规则就别用 judge，人工校准 judge）</li>
+<li>RAG 指标？→（检索 recall@k/NDCG，生成 faithfulness / relevancy——RAGAS 拆分）</li>
+<li>Agent 指标？→（任务成功率、轨迹正确性、工具准确率、步数/成本/延迟）</li>
+<li>Tracing 原理？→（trace/span 树，每步输入输出/耗时/token；离线回归 vs 在线真实）</li>
+<li>judge 偏差与缓解？→（位置/长度/自我偏好；成对比较+随机化+多评委+人工校准）</li>
+<li>无标准答案怎么评？→（rubric 多维、pairwise 相对比较、人工校准）</li>
+<li>过拟合与三角？→（Goodhart、holdout、刷新；质量/成本/延迟联合报告、帕累托）</li>
+<li>trace 定位错误？→（检索/规划/工具/生成，找第一个输入对输出错的 span，step-level eval）</li>
+<li>A/B 与 evals-first？→（灰度+guardrail；先建评测集再改 prompt）</li>
+<li>&quot;评测高线上差&quot;排查？→（分布不符/过拟合/陈旧；线上样本回流重建）</li>
+<li>2026 新趋势？→（judge 校准、OTel GenAI 语义约定、平台化、evals-first+CI 门禁、合成数据、评测 Agent 的 Agent）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 1–3 问 → L2</li>
+<li>答到第 4–8 问 + 能讲清指标与 trace → L3</li>
+<li>答到第 9–13 问 + 能讲 judge 偏差/过拟合/三角权衡 → L4</li>
+<li>答到第 14–15 问 + 组织级规范/标准视野 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;Agent 用普通单测断言输出就够了&quot;、&quot;评测分数高就等于线上效果好&quot;、&quot;LLM-as-judge 完全客观可信、无需校准&quot;、&quot;只看最终答案不看轨迹/成本&quot;→ 无论年限，最高 L2。</p>
+<p><a id="qa-908"></a></p>
+<h3 id="i8-agent-安全与生产实践">I8 · Agent 安全与生产实践</h3>
+<p><strong>递进主线（照着问）：</strong></p>
+<ol>
+<li>Agent vs 纯聊天多了什么攻击面？→（工具、数据、网络外泄、成本、记忆、供应链）</li>
+<li>什么是提示注入？直接 vs 间接？→（间接藏在外部数据里，来源被当可信、用户无感）</li>
+<li>为何 Agent 场景更危险？→（危害 = 不可信输入 × 工具能力 × 数据权限 × 自主程度）</li>
+<li>三大危害？安全 vs 可用？→（外泄/越权/资源滥用；C-I-A；风险分级而非绝对安全）</li>
+<li>注入原理？→（指令与数据是同一串 token，无法可靠区分，无法根治只能缓解）</li>
+<li>间接注入载体？→（网页/邮件/README/RAG/工具返回值/MCP 描述）</li>
+<li>越狱 vs 越权？→（破坏模型护栏 vs 破坏应用权限边界，常叠加）</li>
+<li>权限模型？→（最小权限 + allow/deny/ask + 工具级与参数级；L0–L4 表）</li>
+<li>沙箱/HITL/纵深？→（隔离执行、最后防线、六层叠加每层兜底）</li>
+<li>system 警告为何不可靠？→（不是安全边界，靠机制而非提示词）</li>
+<li>信任边界/混淆代理/审计？→（不可信数据驱动可信工具；Agent 被借刀；可追溯）</li>
+<li>工具设计/数据化/敏感隔离？→（受限语义 API + schema 校验；返回值当数据；密钥不进上下文）</li>
+<li>成本防护/红队/新趋势？→（预算+步数+速率+循环检测；沙箱红队；OWASP PI 第一、agentic 威胁）</li>
+</ol>
+<p><strong>定级速判：</strong></p>
+<ul>
+<li>答到第 2–5 问 → L2</li>
+<li>答到第 6–9 问 + 能讲清纵深与信任边界 → L3</li>
+<li>答到第 10–12 问 + 有真实案例复盘/红队/熔断 → L4</li>
+<li>答到第 13 问 + 组织级规范/威胁模型/跟进演进 → L5</li>
+</ul>
+<p><strong>一票否决信号：</strong> 认为&quot;在 system prompt 里写句警告就能防提示注入&quot;、&quot;提示注入已被彻底解决&quot;、&quot;为了省事给 Agent 全部权限并关闭所有审批&quot;、&quot;认为 Agent 生成的代码/命令天然可信&quot;、说不出直接与间接注入的区别 → 无论年限，最高 L2。</p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>

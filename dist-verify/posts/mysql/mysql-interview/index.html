@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cywbruce</title>
+    <script type="module" crossorigin src="/assets/index-Ca0nOW_u.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BNHT3NUu.css">
+  </head>
+  <body>
+    <div id="root"><div class="site"><header class="site-header"><a class="brand brand-link" href="/" data-discover="true">cywbruce</a><nav class="site-nav" aria-label="main"><a href="/" data-discover="true">首页</a><a href="/interview" data-discover="true">题库</a></nav></header><main class="site-main"><article class="post"><p class="post-back"><a href="/" data-discover="true">返回首页</a></p><p><a class="post-category" href="/topics/mysql" data-discover="true">mysql</a></p><h1>MySQL 核心面试题（初 / 中 / 高 · 追问 · 答案）</h1><time dateTime="2026-11-07">2026-11-07</time><div class="post-body"><p>面向<strong>面试官</strong>。组卷见 <a href="/posts/mysql/mysql-interview-map/">MySQL 面试官地图</a>。</p>
+<hr>
+<h2 id="sec-1">一、索引</h2>
+<h3 id="q1">1. 索引是什么？为什么快？（初级）</h3>
+<p><strong>主问：</strong> 索引是什么结构？和全表扫描比为什么快？</p>
+<p><strong>参考答案：</strong> InnoDB 常用 <strong>B+ 树</strong>。叶子存数据行（聚簇）或主键值（二级索引）。有序、扇出大、适合范围查询；减少随机 IO。不是哈希（哈希不擅范围）。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>主键索引和二级索引差别？（聚簇 vs 非聚簇，回表）  </li>
+<li>为什么不建议用过长字符串当主键？  </li>
+<li>索引是不是越多越好？</li>
+</ol>
+<p><strong>定级：</strong> 说出 B+ 树 + 少 IO → 初级过。</p>
+<hr>
+<h3 id="q2">2. 联合索引与最左前缀（中级）</h3>
+<p><strong>主问：</strong> 索引 <code>(a,b,c)</code>，哪些 WHERE 能用上？<code>ORDER BY</code> 呢？</p>
+<p><strong>参考答案：</strong> 最左前缀：<code>a</code>、<code>a,b</code>、<code>a,b,c</code> 可；只有 <code>b</code> 或只有 <code>c</code> 通常用不上。范围条件后右侧列难以再高效用索引排序/过滤。覆盖索引可避免回表。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li><code>a=1 AND c=3</code> 能用到哪几列？  </li>
+<li>索引下推（ICP）解决什么？  </li>
+<li>如何设计订单表常用查询的联合索引？</li>
+</ol>
+<p><strong>定级：</strong> 能独立举反例 → 中级。</p>
+<hr>
+<h3 id="q3">3. 索引失效常见原因（中级）</h3>
+<p><strong>主问：</strong> 明明建了索引却不走，可能为什么？</p>
+<p><strong>参考答案：</strong> 对列做函数/运算、隐式类型转换、<code>LIKE &#39;%xx&#39;</code>、优化器估全表更优、<code>OR</code> 一侧无索引、数据量太小、统计信息不准等。</p>
+<p><strong>追问：</strong> 怎么验证？看 <code>EXPLAIN</code> 哪些列？（<code>type</code>、<code>key</code>、<code>rows</code>、<code>Extra</code>）</p>
+<hr>
+<h2 id="sec-2">二、事务与隔离</h2>
+<h3 id="q4">4. ACID 与隔离级别（初级～中级）</h3>
+<p><strong>主问：</strong> 四个隔离级别分别解决什么问题？InnoDB 默认？</p>
+<p><strong>参考答案：</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>脏读</th>
+<th>不可重复读</th>
+<th>幻读</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>READ UNCOMMITTED</td>
+<td>可能</td>
+<td>可能</td>
+<td>可能</td>
+</tr>
+<tr>
+<td>READ COMMITTED</td>
+<td>否</td>
+<td>可能</td>
+<td>可能</td>
+</tr>
+<tr>
+<td>REPEATABLE READ</td>
+<td>否</td>
+<td>否</td>
+<td>视实现</td>
+</tr>
+<tr>
+<td>SERIALIZABLE</td>
+<td>否</td>
+<td>否</td>
+<td>否</td>
+</tr>
+</tbody></table></div>
+<p>InnoDB 默认 <strong>RR</strong>；通过 MVCC + 间隙锁等抑制幻读（表述抓主流即可）。</p>
+<p><strong>追问：</strong></p>
+<ol>
+<li>脏读、不可重复读、幻读各举一例。  </li>
+<li>为什么有人生产用 RC？和 binlog 格式什么关系？  </li>
+<li>长事务有什么危害？</li>
+</ol>
+<p><strong>定级：</strong> 表能填对 → 初级；能联 MVCC/锁 → 中级。</p>
+<hr>
+<h3 id="q5">5. MVCC（中级）</h3>
+<p><strong>主问：</strong> MVCC 怎么让读不加锁还能隔离？</p>
+<p><strong>参考答案：</strong> 每行隐藏列（事务号、回滚指针等）+ undo 构造历史版本；读视图（Read View）决定看见哪个版本。RR 与 RC 创建 Read View 时机不同（RR 常首次一致性读创建，RC 每条语句创建——以主流教材口径为准，可追问候选人是否知其版本差异）。</p>
+<p><strong>追问：</strong> 当前读和快照读差别？<code>SELECT ... FOR UPDATE</code> 属于哪种？</p>
+<hr>
+<h2 id="sec-3">三、锁与死锁</h2>
+<h3 id="q6">6. 行锁、间隙锁（中级）</h3>
+<p><strong>主问：</strong> InnoDB 有哪些锁？间隙锁防什么？</p>
+<p><strong>参考答案：</strong> 行锁、间隙锁、临键锁（Record + Gap）；表级意图锁。间隙锁主要防幻读、保护范围内插入。索引条件影响加锁范围；无索引可能升级到更多锁甚至表级影响。</p>
+<p><strong>追问：</strong> 更新条件不走索引时会发生什么？</p>
+<hr>
+<h3 id="q7">7. 死锁（中级～高级）</h3>
+<p><strong>主问：</strong> 死锁怎么产生？怎么查、怎么减少？</p>
+<p><strong>参考答案：</strong> 两事务互等对方持有的锁。InnoDB 会检测并滚掉一方。<code>SHOW ENGINE INNODB STATUS</code> 看死锁日志。减少：固定加锁顺序、缩短事务、合适索引减小锁范围、避免大事务、热点行拆分。</p>
+<p><strong>追问：</strong> 给一个「转账」或「扣库存」死锁例子，怎么改？</p>
+<p><strong>定级：</strong> 能讲排查命令 + 改法 → 中级扎实。</p>
+<hr>
+<h2 id="sec-4">四、执行计划与优化</h2>
+<h3 id="q8">8. EXPLAIN（中级）</h3>
+<p><strong>主问：</strong> 你平时怎么读执行计划？</p>
+<p><strong>参考答案：</strong> 关注 <code>type</code>（最好 ref/range，忌 all 且 rows 巨大）、<code>key</code> 是否符合预期、<code>rows</code> 估测、<code>Extra</code>（Using filesort / temporary / index）。先确认是否用对索引，再谈改写 SQL。</p>
+<p><strong>追问：</strong> <code>Using index</code> 和 <code>Using index condition</code> 差别？</p>
+<hr>
+<h3 id="q9">9. 深分页（中高级）</h3>
+<p><strong>主问：</strong> <code>LIMIT 1000000, 10</code> 为什么慢？怎么优化？</p>
+<p><strong>参考答案：</strong> 仍要扫描/排序大量行再丢弃。优化：基于上次最大 id 的键集分页（<code>WHERE id &gt; ? ORDER BY id LIMIT 10</code>）；子查询先取主键再回表；业务限制翻页深度。</p>
+<hr>
+<h2 id="sec-5">五、架构与运维向</h2>
+<h3 id="q10">10. 主从与延迟（中高级）</h3>
+<p><strong>主问：</strong> 主从复制做什么？延迟怎么排查？</p>
+<p><strong>参考答案：</strong> 读扩展、备份、高可用。延迟常见：从库单线程回放（视版本）、大事务、DDL、硬件差、网络。读己之写可用：强制走主、会话一致性、等待位点。</p>
+<p><strong>追问：</strong> 主从数据不一致可能原因？GTID 有什么好处？</p>
+<hr>
+<h3 id="q11">11. 分库分表（高级）</h3>
+<p><strong>主问：</strong> 什么时候拆？按什么键拆？跨库查询怎么办？</p>
+<p><strong>参考答案：</strong> 单表过大、写入打满、运维窗口不够时再拆。选均匀且查询常带的分片键。跨库：避免、异步汇总、异构查询（ES）、应用层聚合。分布式事务慎用，优先最终一致与幂等。</p>
+<hr>
+<h2 id="sec-6">六、场景题</h2>
+<h3 id="q12">12. 慢 SQL 治理（中）</h3>
+<p><strong>主问：</strong> 线上慢 SQL 越来越多，你怎么系统性治理？</p>
+<p><strong>路径：</strong> 慢日志 → EXPLAIN → 加/改索引或改写 → 验证 → 规范（禁止无索引大表扫、强制 Code Review）。</p>
+<h3 id="q13">13. 库存超卖（中高）</h3>
+<p><strong>主问：</strong> 高并发扣库存出现超卖，用数据库怎么解决？</p>
+<p><strong>路径：</strong> 乐观锁 version、<code>WHERE stock &gt;= ?</code> 更新行数、悲观锁、Redis 扣减 + 对账；结合事务与唯一约束。</p>
+<hr>
+<h2 id="组卷速查">组卷速查</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>级别</th>
+<th>题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>初级</td>
+<td>1、4 基础、场景「为什么要主键」</td>
+</tr>
+<tr>
+<td>中级</td>
+<td>2、3、5、6、7、8、12</td>
+</tr>
+<tr>
+<td>高级</td>
+<td>9、10、11、13</td>
+</tr>
+</tbody></table></div>
+<p>相关：<a href="/posts/java/java-interview-map/">Java 面试地图</a> · <a href="/posts/redis/redis-interview/">Redis 面试</a></p>
+</div></article></main><footer class="site-footer"><span>cywbruce</span></footer></div></div>
+  </body>
+</html>
