@@ -19,6 +19,7 @@ export function TouchOptimizer() {
     // Add class to body for CSS targeting
     if (isMonochrome || hasNoPointer || (hasCoarsePointer && isSmallScreen)) {
       document.body.classList.add('kindle-device');
+      document.documentElement.classList.add('kindle-device');
     }
     
     // Add touch feedback class

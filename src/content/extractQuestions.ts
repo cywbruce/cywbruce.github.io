@@ -111,11 +111,11 @@ export function extractQuestionsFromHtml(
 export function extractInterviewQuestions(posts: Post[]): InterviewQuestion[] {
   const out: InterviewQuestion[] = [];
   for (const post of posts) {
-    if (post.interview === false || !post.html.includes('主问')) {
+    if (post.interview === false || !post.html?.includes('主问')) {
       continue;
     }
     out.push(
-      ...extractQuestionsFromHtml(post.html, {
+      ...extractQuestionsFromHtml(post.html ?? '', {
         slug: post.slug,
         title: post.title,
         category: post.category,

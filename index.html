@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>cywbruce</title>
+    <script>
+      // 墨水屏（Kindle 等）尽早打标记，CSS 据此去掉渐变 / 过渡 / 平滑滚动
+      try {
+        var mq = window.matchMedia;
+        if ((mq && (mq('(monochrome)').matches || mq('(update: slow)').matches)) || /Kindle|Silk|KFAPWI/i.test(navigator.userAgent)) {
+          document.documentElement.className += ' kindle-device';
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

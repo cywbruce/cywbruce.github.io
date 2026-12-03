@@ -10,12 +10,22 @@ import { loadPosts } from '../src/content/loadPosts';
 import { PostsProvider } from '../src/content/PostsContext';
 import { collectPrerenderPaths } from '../src/content/prerenderPaths';
 import type { Post } from '../src/content/types';
+import { extractInterviewQuestions, type InterviewQuestion } from '../src/content/extractQuestions';
 import { LocaleProvider } from '../src/i18n/LocaleContext';
+
+let questionsCache: { posts: Post[]; questions: InterviewQuestion[] } | null = null;
+
+function questionsOf(posts: Post[]): InterviewQuestion[] {
+  if (questionsCache?.posts !== posts) {
+    questionsCache = { posts, questions: extractInterviewQuestions(posts) };
+  }
+  return questionsCache.questions;
+}
 
 function renderRoute(url: string, posts: Post[]): string {
   const appTree = createElement(
     PostsProvider,
-    { posts, children: createElement(App) },
+    { posts, questions: questionsOf(posts), children: createElement(App) },
   );
   const withLocale = createElement(LocaleProvider, { children: appTree });
   return renderToString(

@@ -1,9 +1,23 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { usePosts } from '../content/PostsContext';
+import { usePostHtml, usePosts } from '../content/PostsContext';
 import { useLocale } from '../i18n/LocaleContext';
 import { NotFoundPage } from './NotFoundPage';
 import { categoryLabel } from '../content/categoryMeta';
+import { extractToc } from '../content/toc';
+
+/** 目录条目少于这个数就不显示 */
+const MIN_TOC = 4;
+
+function decode(s: string): string {
+  return s
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+}
 
 function normalizePostSlug(splat: string | undefined): string {
   if (!splat) {
@@ -21,9 +35,25 @@ export function PostPage() {
   const { t, locale } = useLocale();
   const post = posts.find((p) => p.slug === slug);
   const fromInterview = searchParams.get('from') === 'interview';
+  const html = usePostHtml(post);
+  const toc = useMemo(() => (html ? extractToc(html) : []), [html]);
+  const h2Count = toc.filter((x) => x.level === 2).length;
+  const tocRef = useRef<HTMLDetailsElement>(null);
+  const showFloat = useScrolledPast(toc.length >= MIN_TOC);
+
+  /** 回到目录：展开并滚到目录位置；没有目录时回到页首 */
+  const goToc = () => {
+    const el = tocRef.current;
+    if (el) {
+      el.open = true;
+      el.scrollIntoView({ block: 'start' });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  };
 
   useEffect(() => {
-    if (!post || !hash) {
+    if (!post || !hash || html === undefined) {
       return;
     }
     const id = decodeURIComponent(hash.replace(/^#/, ''));
@@ -35,7 +65,7 @@ export function PostPage() {
       document.getElementById(id)?.scrollIntoView({ block: 'start' });
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [post, hash, slug]);
+  }, [post, hash, slug, html]);
 
   if (!post) {
     return <NotFoundPage />;
@@ -59,10 +89,66 @@ export function PostPage() {
       ) : null}
       <h1>{post.title}</h1>
       <time dateTime={post.date}>{post.date}</time>
-      <div
-        className="post-body"
-        dangerouslySetInnerHTML={{ __html: post.html }}
-      />
+      {toc.length >= MIN_TOC ? (
+        <details className="post-toc" ref={tocRef}>
+          <summary className="post-toc-head">
+            {t('post.toc')}
+            <span className="post-toc-count">{h2Count > 0 ? h2Count : toc.length}</span>
+          </summary>
+          <ol className="post-toc-list">
+            {toc.map((item) => (
+              <li key={item.id} className={item.level === 3 ? 'post-toc-item is-h3' : 'post-toc-item'}>
+                <a href={`#${item.id}`}>{decode(item.text)}</a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
+      {html === undefined ? (
+        <p className="post-loading">{t('post.loading')}</p>
+      ) : (
+        <div
+          className="post-body"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      )}
+      {showFloat ? (
+        <div className="post-float">
+          <button type="button" className="post-float-btn" onClick={goToc} aria-label={t('post.toToc')}>
+            {t('post.toToc')}
+          </button>
+          <button type="button" className="post-float-btn" onClick={() => window.scrollTo(0, 0)} aria-label={t('post.toTop')}>
+            ↑
+          </button>
+        </div>
+      ) : null}
     </article>
   );
+}
+
+/** 滚过一屏后返回 true；只在越过阈值时更新状态，避免滚动时频繁重渲染（Kindle 友好） */
+function useScrolledPast(enabled: boolean): boolean {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    if (!enabled) {
+      setPast(false);
+      return;
+    }
+    let ticking = false;
+    const check = () => {
+      ticking = false;
+      const next = window.scrollY > window.innerHeight;
+      setPast((prev) => (prev === next ? prev : next));
+    };
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(check);
+      }
+    };
+    check();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [enabled]);
+  return past;
 }

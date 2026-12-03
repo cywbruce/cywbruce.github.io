@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { groupPostsByCategory } from '../content/groupPosts';
-import { usePosts } from '../content/PostsContext';
-import { extractInterviewQuestions } from '../content/extractQuestions';
+import { usePosts, useQuestions } from '../content/PostsContext';
 import { LEVELS, TRACKS } from '../content/tracks';
 import { categoryLabel, groupByArea } from '../content/categoryMeta';
 import { useLocale } from '../i18n/LocaleContext';
@@ -21,7 +20,7 @@ export function HomePage() {
   const { t, locale } = useLocale();
   const groups = useMemo(() => groupPostsByCategory(posts), [posts]);
   const areas = useMemo(() => groupByArea(groups), [groups]);
-  const questionCount = useMemo(() => extractInterviewQuestions(posts).length, [posts]);
+  const questionCount = useQuestions().length;
   const latest = useMemo(
     () => [...posts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6),
     [posts],

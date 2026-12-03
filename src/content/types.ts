@@ -16,5 +16,6 @@ export interface Post {
   order?: number;
   /** frontmatter `kind` → 首页模块分区 */
   kind?: PostKind;
-  html: string;
+  /** 正文 HTML。构建 / 预渲染时有；浏览器端按需懒加载。 */
+  html?: string;
 }
