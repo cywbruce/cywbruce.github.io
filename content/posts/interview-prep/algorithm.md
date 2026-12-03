@@ -3,7 +3,8 @@ title: "算法高频题：分类模板 + 高频题 + 追问 + Java 实现"
 date: 2026-12-03
 order: 520
 summary: "按题型模板组织 40+ 高频题，海量数据题、一致性哈希、外部排序与刷题路线"
-kind: qa
+kind: guide
+interview: false
 ---
 
 > 后端面试手撕题以 LeetCode Hot 100 / 剑指 Offer 为主，难度集中在 Easy ~ Medium。本文按**题型模板**组织：先掌握模板，再刷对应题目。每道题给出：思路 → 复杂度 → 代码 → 常见追问。

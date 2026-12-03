@@ -12,6 +12,9 @@ import { collectPrerenderPaths } from '../src/content/prerenderPaths';
 import type { Post } from '../src/content/types';
 import { extractInterviewQuestions, type InterviewQuestion } from '../src/content/extractQuestions';
 import { LocaleProvider } from '../src/i18n/LocaleContext';
+import { categoryLabel } from '../src/content/categoryMeta';
+import { site } from '../src/config/site';
+import { t } from '../src/i18n';
 
 let questionsCache: { posts: Post[]; questions: InterviewQuestion[] } | null = null;
 
@@ -33,14 +36,21 @@ function renderRoute(url: string, posts: Post[]): string {
   );
 }
 
-function injectAppHtml(template: string, appHtml: string): string {
+type PageMeta = { title?: string; description?: string };
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function injectAppHtml(template: string, appHtml: string, meta: PageMeta = {}): string {
   if (!template.includes('<div id="root"></div>')) {
     throw new Error('Vite template missing empty #root container');
   }
-  return template.replace(
-    '<div id="root"></div>',
-    `<div id="root">${appHtml}</div>`,
-  );
+  const title = meta.title ? `${meta.title} · ${site.title}` : site.title;
+  const desc = meta.description ?? t('home.lead', 'zh');
+  return template
+    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>\n    <meta name="description" content="${escapeHtml(desc)}" />`)
+    .replace('<div id="root"></div>', `<div id="root">${appHtml}</div>`);
 }
 
 function writePage(outFile: string, html: string): void {
@@ -62,21 +72,36 @@ export function prerender(options?: {
   const homeHtml = injectAppHtml(template, renderRoute('/', posts));
   writePage(join(outDir, 'index.html'), homeHtml);
 
+  // 题库页：之前漏了，直接访问时会先返回 404.html 再由脚本重绘
+  writePage(
+    join(outDir, 'interview', 'index.html'),
+    injectAppHtml(template, renderRoute('/interview', posts), {
+      title: t('interview.title', 'zh'),
+      description: t('interview.lead', 'zh'),
+    }),
+  );
+
   for (const group of groupPostsByCategory(posts)) {
     const url = `/topics/${group.id}`;
-    const html = injectAppHtml(template, renderRoute(url, posts));
+    const html = injectAppHtml(template, renderRoute(url, posts), {
+      title: categoryLabel(group.id, 'zh'),
+    });
     writePage(join(outDir, 'topics', group.id, 'index.html'), html);
   }
 
   for (const post of posts) {
     const url = `/posts/${post.slug}/`;
-    const html = injectAppHtml(template, renderRoute(url, posts));
+    const html = injectAppHtml(template, renderRoute(url, posts), {
+      title: post.title,
+      description: post.summary,
+    });
     writePage(join(outDir, 'posts', post.slug, 'index.html'), html);
   }
 
   const notFoundHtml = injectAppHtml(
     template,
     renderRoute('/not-found-prerender', posts),
+    { title: t('notFound.title', 'zh') },
   );
   writePage(join(outDir, '404.html'), notFoundHtml);
 

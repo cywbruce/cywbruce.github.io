@@ -5,6 +5,7 @@ import { useLocale } from '../i18n/LocaleContext';
 import { NotFoundPage } from './NotFoundPage';
 import { categoryLabel } from '../content/categoryMeta';
 import { extractToc } from '../content/toc';
+import { DocumentTitle } from '../components/DocumentTitle';
 
 /** 目录条目少于这个数就不显示 */
 const MIN_TOC = 4;
@@ -87,6 +88,7 @@ export function PostPage() {
           </Link>
         </p>
       ) : null}
+      <DocumentTitle title={post.title} />
       <h1>{post.title}</h1>
       <time dateTime={post.date}>{post.date}</time>
       {toc.length >= MIN_TOC ? (

@@ -10,6 +10,7 @@ import { LEVELS, TRACKS, type Level, type Track } from '../content/tracks';
 import { useLocale } from '../i18n/LocaleContext';
 import type { MessageKey } from '../i18n/zh';
 import { categoryLabel } from '../content/categoryMeta';
+import { DocumentTitle } from '../components/DocumentTitle';
 
 const ALL = 'all';
 const UNGRADED = 'ungraded';
@@ -162,6 +163,7 @@ export function InterviewPage() {
       <p className="post-back">
         <Link to="/">{t('interview.back')}</Link>
       </p>
+      <DocumentTitle title={t('interview.title')} />
       <header className="topic-header">
         <h1 className="topic-title">{t('interview.title')}</h1>
         <span className="topic-count">{filtered.length}</span>

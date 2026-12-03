@@ -1014,7 +1014,7 @@ pre {
 
 /* ---- Kindle touch optimization ---- */
 @media (monochrome) or (pointer: none) or (max-width: 640px) {
-  /* 增大所有链接的点击区域 */
+  /* 增大导航性链接的点击区域（正文段落、表格里的行内链接不放大，避免撑乱行距） */
   a {
     min-height: 44px;
     display: inline-flex;
@@ -1092,9 +1092,18 @@ pre {
   }
 
   /* 文章内链接优化 */
+  /* 正文、表格、目录里的行内链接恢复正常排版，不套上面的放大规则 */
+  .post-body a,
+  .post-toc a,
+  .latest-list a {
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    position: static;
+  }
+
   .post-body a {
-    padding: 0.25rem 0.15rem;
-    margin: -0.25rem -0.15rem;
     text-decoration-thickness: 2px;
     text-underline-offset: 0.2em;
   }

@@ -9,6 +9,7 @@ import { usePosts } from '../content/PostsContext';
 import { useLocale } from '../i18n/LocaleContext';
 import { NotFoundPage } from './NotFoundPage';
 import { categoryLabel } from '../content/categoryMeta';
+import { DocumentTitle } from '../components/DocumentTitle';
 
 export function TopicPage() {
   const { categoryId = '' } = useParams();
@@ -25,6 +26,7 @@ export function TopicPage() {
       <p className="post-back">
         <Link to="/">{t('topic.back')}</Link>
       </p>
+      <DocumentTitle title={categoryLabel(group.id, locale)} />
       <header className="topic-header">
         <h1 className="topic-title">{categoryLabel(group.id, locale)}</h1>
         <span className="topic-count">{group.posts.length}</span>

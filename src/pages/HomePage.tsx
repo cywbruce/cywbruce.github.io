@@ -5,6 +5,7 @@ import { usePosts, useQuestions } from '../content/PostsContext';
 import { LEVELS, TRACKS } from '../content/tracks';
 import { categoryLabel, groupByArea } from '../content/categoryMeta';
 import { useLocale } from '../i18n/LocaleContext';
+import { DocumentTitle } from '../components/DocumentTitle';
 import type { MessageKey } from '../i18n/zh';
 
 type Feature = { to: string; category: string; desc: MessageKey; isNew?: boolean };
@@ -37,6 +38,7 @@ export function HomePage() {
 
   return (
     <section className="home">
+      <DocumentTitle />
       {/* 1. 简介 + 统计 + 主按钮 */}
       <section className="home-hero">
         <p className="home-lead">{t('home.lead')}</p>
