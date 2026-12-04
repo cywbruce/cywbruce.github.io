@@ -63,7 +63,12 @@ export function PostPage() {
     }
     // Wait a tick so innerHTML is in the DOM before scrolling to the answer.
     const timer = window.setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      const el = document.getElementById(id);
+      if (!el) return;
+      const header = document.querySelector<HTMLElement>('.site-header');
+      const sticky = header && ['sticky', 'fixed'].includes(getComputedStyle(header).position);
+      const top = el.getBoundingClientRect().top + window.pageYOffset - (sticky ? header.offsetHeight : 0) - 8;
+      window.scrollTo(0, Math.max(0, top));
     }, 0);
     return () => window.clearTimeout(timer);
   }, [post, hash, slug, html]);

@@ -19,6 +19,32 @@
           eink = /Kindle|Silk|KFAPWI/i.test(navigator.userAgent) ||
             !!(mq && (mq('(monochrome)').matches || mq('(update: slow)').matches));
         } catch (e) {}
+        // 页内锚点跳转（目录、分组快速跳转、正文里的 #链接）：自己找元素滚动，不依赖浏览器原生跳转。
+        // 原因：标题 id 很多是中文（如 #场景1王者荣耀...），老 Kindle 浏览器对中文锚点匹配不可靠；
+        // 且这段是 ES5 内联脚本，即使主脚本没执行也能用。经典版下吸顶页头会挡住标题，这里减去页头高度。
+        function jump(e) {
+          if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          var a = e.target;
+          while (a && a.tagName !== 'A') a = a.parentNode;
+          if (!a || !a.getAttribute) return;
+          var href = a.getAttribute('href') || '';
+          if (href.charAt(0) !== '#' || href.length < 2) return;
+          var id = href.slice(1), el = document.getElementById(id);
+          if (!el) { try { el = document.getElementById(decodeURIComponent(id)); } catch (x) {} }
+          if (!el) { var named = document.getElementsByName(id); el = named && named[0]; }
+          if (!el) return;
+          e.preventDefault();
+          var top = el.getBoundingClientRect().top + (window.pageYOffset || document.documentElement.scrollTop);
+          var header = document.querySelector('.site-header'), offset = 8;
+          if (header && window.getComputedStyle) {
+            var pos = getComputedStyle(header).position;
+            if (pos === 'sticky' || pos === 'fixed') offset += header.offsetHeight;
+          }
+          window.scrollTo(0, Math.max(0, top - offset));
+          try { history.replaceState(history.state, '', href); } catch (x) {}
+        }
+        document.addEventListener('click', jump, false);
+
         if (!on) return;
         root.className += ' kindle-device';
         if (!eink) {
