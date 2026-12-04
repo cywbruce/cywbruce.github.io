@@ -1223,663 +1223,180 @@ html.kindle-device .post-float-btn { border: 2px solid #000; min-width: 3.25rem;
 @media print { .post-float { display: none; } }
 
 /* =====================================================================
-   Kindle 模式（html.kindle-device）：合并后的唯一一份规则
+   Kindle 模式：H5 阅读页样式（html.kindle-device）
    - 只在 Kindle / 墨水屏，或手动 ?kindle=1 时生效；电脑和手机不受影响
-   - 只用老 WebKit 支持的写法：固定 px、block / inline-block，不用变量、grid、gap
-   - 正文 28px；调字号时改这里的数字即可
-   - 规则顺序即层叠顺序，合并时已保持原顺序，新增规则请加在末尾
+   - 按 H5 设计稿 750px 宽：单栏居中、标签栏导航、整行列表、通栏大按钮
+   - 只用老 WebKit 支持的写法：固定 px、block / inline-block / table，不用变量、grid、gap、sticky
+   - 正文 28px、行距 2；调字号改「正文」一节的数字
+   - 规则顺序即层叠顺序，新增规则请加在末尾
    ===================================================================== */
 
-html.kindle-device .post-float {
-  right: 12px;
-  bottom: 16px;
-}
+/* ---- 1. 复位：去掉桌面 / 触摸优化给链接加的 inline-flex、负外边距等 ---- */
+html.kindle-device, html.kindle-device body { margin: 0; background: #fff; color: #000; font-size: 28px; line-height: 1.9; -webkit-text-size-adjust: 100%; }
+html.kindle-device a { display: inline; position: static; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #000; line-height: inherit; }
+html.kindle-device * { box-shadow: none !important; text-shadow: none !important; transition: none !important; animation: none !important; }
+html.kindle-device img { max-width: 100%; height: auto; }
 
-html.kindle-device .post-list-card,
-html.kindle-device .group-post-card,
-html.kindle-device .interview-link {
-  display: block;
-  box-sizing: border-box;
-  min-height: 64px;
-  margin: 0;
-  padding: 16px 12px;
-  border: 0;
-  border-bottom: 2px solid #000;
-  color: #000;
-  text-decoration: none;
-}
-html.kindle-device .post-toc {
-  border: 2px solid #000;
-}
-
-html.kindle-device .interview-filter.is-active,
-html.kindle-device [aria-selected="true"],
-html.kindle-device [aria-current="page"],
-html.kindle-device .site-nav a.is-active {
-  background: #000;
-  color: #fff;
-  border-color: #000;
-}
-html.kindle-device .tap-hit * {
-  background: #000 !important;
-  color: #fff !important;
-}
-html.kindle-device .tap-hit {
-  background: #000 !important;
-  color: #fff !important;
-  outline: 4px solid #000;
-  outline-offset: 2px;
-}
-
-html.kindle-device .post-body a {
-  font-weight: 700;
-  text-decoration: underline;
-  color: #000;
-}
-
-.kindle-toggle {
-  margin-left: auto;
-}
-.kindle-toggle a {
-  margin-left: 0.6rem;
-  font-size: 0.85rem;
-}
-
-html.kindle-device .site {
-  display: block;
-}
-
-html.kindle-device .site-header {
-  position: static;
-  display: block;
-  max-width: none;
-  width: auto;
-  margin: 0;
-  padding: 12px 16px 6px;
-  background: #fff;
-  border-bottom: 3px solid #000;
-}
-html.kindle-device .brand-link {
-  display: inline;
-  min-height: 0;
-  color: #000;
-  text-decoration: none;
-}
-html.kindle-device .site-nav {
-  display: block;
-  margin: 0;
-  text-align: left;
-}
-html.kindle-device .site-main,
-html.kindle-device body:has(.post--handbook) .site-main {
-  display: block;
-  max-width: none;
-  width: auto;
-  margin: 0;
-  padding: 16px 16px 40px;
-}
-html.kindle-device .kindle-toggle {
-  display: block;
-  margin: 8px 0 0;
-}
-
-html.kindle-device .home-hero {
-  margin: 0 0 28px;
-}
-html.kindle-device .home-stats li {
-  display: inline-block;
-  margin: 0 24px 6px 0;
-}
-html.kindle-device .home-cta {
-  display: block;
-}
-
-html.kindle-device .btn-primary {
-  background: #000;
-  color: #fff;
-}
-
-html.kindle-device .home-section {
-  margin: 0 0 32px;
-}
-html.kindle-device .home-section-head {
-  display: block;
-  margin: 0 0 12px;
-  padding: 0 0 8px;
-  border-bottom: 3px solid #000;
-}
-html.kindle-device .feature-card {
-  box-sizing: border-box;
-  min-height: 64px;
-  border-bottom: 2px solid #000;
-  color: #000;
-  text-decoration: none;
-  margin-bottom: 12px;
-  display: block;
-  margin: 0 0 12px;
-  padding: 16px;
-  border: 2px solid #000;
-  border-radius: 8px;
-}
-html.kindle-device .feature-card-head {
-  display: block;
-}
-html.kindle-device .feature-card-new {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 0 8px;
-  background: #000;
-  color: #fff;
-  font-size: 14px;
-}
-html.kindle-device .roadmap-grid {
-  display: block;
-}
-html.kindle-device .roadmap-card {
-  display: block;
-  margin: 0 0 14px;
-  padding: 0 0 8px;
-  border: 0;
-  border-bottom: 2px solid #000;
-  border-radius: 0;
-  background: #fff;
-}
-html.kindle-device .roadmap-levels,
-html.kindle-device .area-grid {
-  display: block;
-}
-html.kindle-device .area-card {
-  display: block;
-  margin: 0 0 18px;
-  padding: 0;
-  border: 0;
-}
-html.kindle-device .area-links {
-  margin: 0;
-  padding: 0;
-}
-html.kindle-device .latest-list li {
-  display: block;
-  padding: 0;
-  border-bottom: 0;
-}
-
-html.kindle-device .topic-header {
-  display: block;
-  border-bottom: 3px solid #000;
-}
-html.kindle-device .topic-count {
-  float: right;
-}
-html.kindle-device .post-group-heading,
-html.kindle-device .group-jump {
-  display: block;
-}
-
-html.kindle-device .interview-filters {
-  display: block;
-  overflow: visible;
-  white-space: normal;
-}
-
-html.kindle-device img {
-  max-width: 100%;
-  height: auto;
-}
-html.kindle-device .post-body strong {
-  font-weight: 800;
-}
-
-html.kindle-device {
-  background: #fff;
-  color: #000;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  font-size: 28px;
-}
-
-html.kindle-device body {
-  background: #fff;
-  color: #000;
-  line-height: 1.75;
-  font-size: 28px;
-}
-html.kindle-device .post-body {
-  line-height: 1.8;
-  color: #000;
-  font-size: 28px;
-}
-html.kindle-device .post-body p,
-html.kindle-device .post-body li {
-  line-height: 1.8;
-  color: #000;
-  margin: 0 0 14px;
-  font-size: 28px;
-}
-html.kindle-device .post-body blockquote {
-  line-height: 1.8;
-  color: #000;
-  padding-left: 14px;
-  border-left: 4px solid #000;
-  font-size: 28px;
-}
-html.kindle-device .post h1,
-html.kindle-device .topic-title {
-  line-height: 1.35;
-  font-size: 38px;
-}
-html.kindle-device .post-body h2 {
-  border-bottom: 3px solid #000;
-  padding-bottom: 6px;
-  line-height: 1.4;
-  margin: 36px 0 16px;
-  font-size: 34px;
-}
-html.kindle-device .post-body h3 {
-  line-height: 1.45;
-  margin: 28px 0 12px;
-  font-size: 30px;
-}
-html.kindle-device .post-body h4 {
-  font-size: 28px;
-}
-html.kindle-device .post time {
-  color: #000;
-  font-size: 22px;
-}
-html.kindle-device .post-body table {
-  line-height: 1.6;
-  font-size: 24px;
-}
-html.kindle-device .post-body th,
-html.kindle-device .post-body td {
-  line-height: 1.6;
-  padding: 8px 10px;
-  border: 1px solid #000;
-  font-size: 24px;
-}
-html.kindle-device .post-body pre {
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  border: 2px solid #000;
-  line-height: 1.55;
-  font-size: 22px;
-}
-html.kindle-device .post-body pre code {
-  line-height: 1.55;
-  font-size: 22px;
-}
-html.kindle-device .post-body code {
-  font-size: 24px;
-}
-
-html.kindle-device .post-toc-head {
-  display: block;
-  box-sizing: border-box;
-  min-height: 64px;
-  margin: 0;
-  padding: 16px 12px;
-  border: 0;
-  border-bottom: 2px solid #000;
-  color: #000;
-  text-decoration: none;
-  font-size: 28px;
-}
-html.kindle-device .post-toc-item a {
-  display: block;
-  box-sizing: border-box;
-  min-height: 64px;
-  margin: 0;
-  padding: 16px 12px;
-  border: 0;
-  border-bottom: 2px solid #000;
-  color: #000;
-  text-decoration: none;
-  line-height: 1.5;
-  font-size: 26px;
-}
-html.kindle-device .post-toc-item.is-h3 a {
-  padding-left: 32px;
-  font-size: 24px;
-}
-
-html.kindle-device .brand {
-  display: block;
-  margin: 0 0 6px;
-  line-height: 1.3;
-  font-size: 34px;
-}
-
-html.kindle-device .home-lead {
-  margin: 0 0 14px;
-  color: #000;
-  line-height: 1.6;
-  font-size: 28px;
-}
-html.kindle-device .home-stats {
-  display: block;
-  margin: 0 0 14px;
-  padding: 0;
-  color: #000;
-  font-size: 25px;
-}
-html.kindle-device .home-stats strong {
-  margin-right: 4px;
-  color: #000;
-  font-size: 34px;
-}
-html.kindle-device .home-section-title {
-  display: inline;
-  margin: 0;
-  font-size: 32px;
-}
-html.kindle-device .home-section-more {
-  display: block;
-  margin-top: 6px;
-  font-weight: 700;
-  color: #000;
-  font-size: 25px;
-}
-html.kindle-device .feature-card-title {
-  color: #000;
-  font-size: 29px;
-}
-html.kindle-device .feature-card-desc {
-  display: block;
-  margin-top: 6px;
-  color: #000;
-  font-size: 25px;
-}
-html.kindle-device .feature-card-count,
-html.kindle-device .area-count {
-  float: right;
-  color: #000;
-  font-size: 25px;
-}
-html.kindle-device .roadmap-card-title {
-  display: block;
-  box-sizing: border-box;
-  margin: 0;
-  border: 0;
-  color: #000;
-  text-decoration: none;
-  border-bottom: 0;
-  padding: 12px 0 4px;
-  min-height: 0;
-  font-size: 28px;
-}
-html.kindle-device .area-title {
-  margin: 0 0 4px;
-  padding: 6px 0;
-  color: #000;
-  border-bottom: 2px solid #000;
-  font-size: 26px;
-}
-html.kindle-device .area-links a {
-  display: block;
-  box-sizing: border-box;
-  min-height: 64px;
-  margin: 0;
-  padding: 16px 12px;
-  border: 0;
-  border-bottom: 2px solid #000;
-  color: #000;
-  text-decoration: none;
-  font-size: 27px;
-}
-html.kindle-device .latest-list a {
-  display: block;
-  box-sizing: border-box;
-  min-height: 64px;
-  margin: 0;
-  padding: 16px 12px;
-  border: 0;
-  border-bottom: 2px solid #000;
-  color: #000;
-  text-decoration: none;
-  padding-top: 4px;
-  font-size: 27px;
-}
-html.kindle-device .latest-date {
-  display: block;
-  padding: 10px 12px 0;
-  color: #000;
-  font-size: 22px;
-}
-
-html.kindle-device .post-list-title,
-html.kindle-device .interview-question {
-  line-height: 1.5;
-  font-size: 27px;
-}
-html.kindle-device .summary,
-html.kindle-device .post-group-note,
-html.kindle-device .interview-meta,
-html.kindle-device .interview-lead {
-  color: #000;
-  font-size: 23px;
-}
-html.kindle-device .post-group-title,
-html.kindle-device .interview-level-title {
-  font-size: 30px;
-}
-
-html.kindle-device .site-footer {
-  display: block;
-  max-width: none;
-  width: auto;
-  margin: 0;
-  padding: 16px;
-  border-top: 2px solid #000;
-  color: #000;
-  font-size: 22px;
-}
-
-html.kindle-device .home-tip {
-  margin-top: 24px;
-  color: #000;
-  font-size: 22px;
-}
-
-html.kindle-device .site-nav a,
-html.kindle-device .post-back a,
-html.kindle-device .post-category,
-html.kindle-device .btn,
-html.kindle-device .interview-filter,
-html.kindle-device .group-jump-chip,
-html.kindle-device .lang-switch button,
-html.kindle-device .kindle-toggle a {
-  display: inline-block;
-  box-sizing: border-box;
-  min-width: 60px;
-  margin: 6px 10px 6px 0;
-  border: 2px solid #000;
-  border-radius: 8px;
-  background: #fff;
-  color: #000;
-  font-weight: 700;
-  text-decoration: none;
-  text-align: center;
-  vertical-align: middle;
-  font-size: 25px;
-  min-height: 72px;
-  line-height: 68px;
-  padding: 0 22px;
-}
-
-html.kindle-device .level-badge {
-  display: inline-block;
-  box-sizing: border-box;
-  min-width: 60px;
-  min-height: 60px;
-  margin: 6px 10px 6px 0;
-  padding: 0 20px;
-  line-height: 56px;
-  border: 2px solid #000;
-  border-radius: 8px;
-  background: #fff;
-  color: #000;
-  font-weight: 700;
-  text-decoration: none;
-  text-align: center;
-  vertical-align: middle;
-  font-size: 23px;
-}
-html.kindle-device .post-float-btn {
-  display: inline-block;
-  box-sizing: border-box;
-  border: 2px solid #000;
-  border-radius: 8px;
-  background: #fff;
-  color: #000;
-  font-weight: 700;
-  text-decoration: none;
-  text-align: center;
-  vertical-align: middle;
-  margin: 0 0 12px 0;
-  font-size: 25px;
-  padding: 0 22px;
-  min-width: 80px;
-  min-height: 80px;
-  line-height: 76px;
-}
-
-html.kindle-device .feature-grid {
-  display: block;
-  margin: 0;
-  padding: 0;
-}
-html.kindle-device .feature-grid .feature-card {
-  display: block;
-  position: static;
-  float: none;
-  width: auto;
-  min-height: 0;
-  margin: 0 0 16px;
-  padding: 18px 20px;
-  border: 3px solid #000;
-  border-radius: 10px;
-  background: #fff;
-  color: #000;
-  text-align: left;
-  text-decoration: none;
-  white-space: normal;
-}
-html.kindle-device .feature-grid .feature-card span {
-  position: static;
-  float: none;
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #000;
-}
-html.kindle-device .feature-grid .feature-card-head {
-  display: block;
-  line-height: 1.4;
-}
-html.kindle-device .feature-grid .feature-card-title {
-  display: inline;
-  font-size: 30px;
-  font-weight: 800;
-}
-html.kindle-device .feature-grid .feature-card-new {
-  display: inline-block;
-  margin: 0 0 0 12px;
-  padding: 2px 10px;
-  border-radius: 6px;
-  background: #000;
-  color: #fff;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.4;
-  vertical-align: middle;
-}
-html.kindle-device .feature-grid .feature-card-count {
-  display: inline;
-  margin: 0 0 0 12px;
-  font-size: 24px;
-  font-weight: 400;
-}
-html.kindle-device .feature-grid .feature-card-count::before {
-  content: "（";
-}
-html.kindle-device .feature-grid .feature-card-count::after {
-  content: " 篇）";
-}
-html.kindle-device .feature-grid .feature-card-desc {
-  display: block;
-  margin: 10px 0 0;
-  font-size: 25px;
-  line-height: 1.6;
-}
-
-html.kindle-device .feature-grid .feature-card.tap-hit,
-html.kindle-device .feature-grid .feature-card.tap-hit span {
-  background: #000 !important;
-  color: #fff !important;
-}
-html.kindle-device .feature-grid .feature-card.tap-hit .feature-card-new {
-  background: #fff !important;
-  color: #000 !important;
-}
-
-/* ---- Kindle：内容居中 + 加大行距（加在末尾，覆盖前面的值） ---- */
-/* 页头、主体、页脚收成同一宽度的居中一栏，两侧留白；老 WebKit 支持 max-width + margin auto */
+/* ---- 2. 页面骨架：750px 单栏居中 ---- */
+html.kindle-device .site { display: block; max-width: 750px; margin: 0 auto; }
 html.kindle-device .site-header,
 html.kindle-device .site-main,
 html.kindle-device body:has(.post--handbook) .site-main,
-html.kindle-device .site-footer {
-  max-width: 960px;
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: 36px;
-  padding-right: 36px;
-}
-html.kindle-device .site-header,
-html.kindle-device .site-footer { box-sizing: border-box; width: 100%; }
-html.kindle-device .site-main { box-sizing: border-box; width: 100%; }
+html.kindle-device .site-footer { position: static; display: block; box-sizing: border-box; width: auto; max-width: none; margin: 0; background: #fff; }
+html.kindle-device .site-header { padding: 28px 24px 8px; border: 0; text-align: center; }
+html.kindle-device .brand { display: block; margin: 0 0 20px; font-size: 38px; font-weight: 800; line-height: 1.3; text-align: center; }
+html.kindle-device .brand-link { display: inline; min-height: 0; text-decoration: none; }
+html.kindle-device .site-main { padding: 16px 24px 160px; }
+html.kindle-device .site-footer { padding: 28px 24px 40px; border-top: 2px solid #000; color: #000; font-size: 22px; text-align: center; }
+html.kindle-device .kindle-toggle { display: block; margin: 16px 0 0; }
+html.kindle-device .kindle-toggle a { display: inline-block; height: 64px; margin: 0 8px; padding: 0 24px; line-height: 60px; border: 2px solid #000; border-radius: 32px; font-size: 22px; text-decoration: none; }
 
-/* 页头和首页简介居中；正文保持左对齐，长段落居中反而难读 */
-html.kindle-device .site-header,
-html.kindle-device .site-nav,
-html.kindle-device .home-hero,
-html.kindle-device .home-stats,
-html.kindle-device .home-cta { text-align: center; }
-html.kindle-device .site-nav a { margin: 6px 8px; }
-html.kindle-device .home-stats li { margin: 0 14px 8px; }
-html.kindle-device .home-cta .btn { margin: 6px 8px; }
-html.kindle-device .post h1,
-html.kindle-device .topic-header { text-align: center; }
-html.kindle-device .post time { display: block; text-align: center; }
-html.kindle-device .topic-count { float: none; display: inline-block; margin-left: 12px; }
+/* ---- 3. 顶部标签栏：等宽格子，当前页黑底白字 ---- */
+html.kindle-device .site-nav { display: table; width: 100%; margin: 0; table-layout: fixed; border: 2px solid #000; border-radius: 14px; border-collapse: separate; overflow: hidden; }
+html.kindle-device .site-nav a { display: table-cell; height: 84px; padding: 0 4px; vertical-align: middle; text-align: center; border: 0; border-left: 2px solid #000; font-size: 24px; font-weight: 700; line-height: 1.3; text-decoration: none; }
+html.kindle-device .site-nav a:first-child { border-left: 0; }
+html.kindle-device .site-nav a.is-active, html.kindle-device .site-nav a[aria-current="page"] { background: #000; color: #fff; }
 
-/* 行距加大 */
-html.kindle-device body { line-height: 1.9; }
+/* ---- 4. 区块标题：左侧粗竖条 ---- */
+html.kindle-device .home-section { margin: 0 0 48px; }
+html.kindle-device .home-section-head,
+html.kindle-device .topic-header { display: block; margin: 0 0 16px; padding: 0 0 0 18px; border: 0; border-left: 8px solid #000; text-align: left; }
+html.kindle-device .home-section-title,
+html.kindle-device .topic-title { display: block; margin: 0; font-size: 32px; font-weight: 800; line-height: 1.4; }
+html.kindle-device .home-section-more { display: inline-block; margin: 6px 0 0; font-size: 22px; font-weight: 700; text-decoration: underline; }
+html.kindle-device .topic-count { display: inline-block; float: none; margin: 4px 0 0; font-size: 22px; }
+
+/* ---- 5. 首页：简介、三格统计、通栏按钮 ---- */
+html.kindle-device .home-hero { margin: 8px 0 48px; text-align: center; }
+html.kindle-device .home-lead { margin: 0 0 28px; font-size: 28px; line-height: 1.9; color: #000; text-align: left; }
+html.kindle-device .home-stats { display: table; width: 100%; margin: 0 0 28px; padding: 0; table-layout: fixed; border: 2px solid #000; border-radius: 14px; border-collapse: separate; list-style: none; }
+html.kindle-device .home-stats li { display: table-cell; margin: 0; padding: 18px 0; border-left: 2px solid #000; text-align: center; font-size: 22px; line-height: 1.4; color: #000; }
+html.kindle-device .home-stats li:first-child { border-left: 0; }
+html.kindle-device .home-stats strong { display: block; margin: 0 0 4px; font-size: 42px; line-height: 1.2; color: #000; }
+html.kindle-device .home-cta { display: block; text-align: center; }
+html.kindle-device .btn,
+html.kindle-device .home-cta .btn,
+html.kindle-device .interview-more-btn { display: block; box-sizing: border-box; width: 100%; height: 92px; margin: 0 0 18px; padding: 0; line-height: 88px; border: 2px solid #000; border-radius: 46px; background: #fff; color: #000; font-size: 28px; font-weight: 800; text-align: center; text-decoration: none; }
+html.kindle-device .btn-primary { background: #000; color: #fff; }
+html.kindle-device .home-tip { margin: 32px 0 0; font-size: 22px; text-align: center; color: #000; }
+
+/* ---- 6. 首页「从这里开始」：卡片 ---- */
+html.kindle-device .feature-grid { display: block; margin: 0; padding: 0; }
+html.kindle-device .feature-grid .feature-card { display: block; position: static; float: none; width: auto; min-height: 0; margin: 0 0 20px; padding: 24px 26px; border: 2px solid #000; border-radius: 16px; background: #fff; color: #000; text-align: left; text-decoration: none; white-space: normal; }
+html.kindle-device .feature-grid .feature-card span { position: static; float: none; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; color: #000; }
+html.kindle-device .feature-grid .feature-card-head { display: block; line-height: 1.4; }
+html.kindle-device .feature-grid .feature-card-title { display: inline; font-size: 30px; font-weight: 800; }
+html.kindle-device .feature-grid .feature-card-new { display: inline-block; margin: 0 0 0 12px; padding: 2px 12px; border-radius: 8px; background: #000; color: #fff; font-size: 20px; font-weight: 700; line-height: 1.4; vertical-align: middle; }
+html.kindle-device .feature-grid .feature-card-count { display: inline; margin: 0 0 0 12px; font-size: 24px; }
+html.kindle-device .feature-grid .feature-card-count::before { content: "（"; }
+html.kindle-device .feature-grid .feature-card-count::after { content: " 篇）"; }
+html.kindle-device .feature-grid .feature-card-desc { display: block; margin: 12px 0 0; font-size: 25px; line-height: 1.85; }
+
+/* ---- 7. 首页「按方向 × 级别」：每个方向一张卡，级别是等宽格子 ---- */
+html.kindle-device .roadmap-grid { display: block; }
+html.kindle-device .roadmap-card { display: block; margin: 0 0 24px; padding: 0; border: 2px solid #000; border-radius: 16px; background: #fff; overflow: hidden; }
+html.kindle-device .roadmap-card-title { display: block; min-height: 0; margin: 0; padding: 20px 26px; border: 0; border-bottom: 2px solid #000; font-size: 28px; font-weight: 800; line-height: 1.4; text-decoration: none; }
+html.kindle-device .roadmap-levels { display: table; width: 100%; table-layout: fixed; }
+html.kindle-device .roadmap-levels .level-badge { display: table-cell; height: 84px; min-width: 0; min-height: 0; margin: 0; padding: 0; vertical-align: middle; text-align: center; border: 0; border-left: 2px solid #000; border-radius: 0; background: #fff; color: #000; font-size: 24px; font-weight: 700; line-height: 1.3; text-decoration: none; }
+html.kindle-device .roadmap-levels .level-badge:first-child { border-left: 0; }
+
+/* ---- 8. 整行列表：栏目、最近更新、文章列表、题库题目（右侧箭头） ---- */
+html.kindle-device .area-grid { display: block; }
+html.kindle-device .area-card { display: block; margin: 0 0 32px; padding: 0; border: 0; }
+html.kindle-device .area-title { margin: 0; padding: 0 0 10px; border-bottom: 2px solid #000; font-size: 24px; font-weight: 800; color: #000; letter-spacing: 0; }
+html.kindle-device .area-links,
+html.kindle-device .latest-list,
+html.kindle-device .post-list,
+html.kindle-device .interview-list { margin: 0; padding: 0; list-style: none; }
+html.kindle-device .area-links a,
+html.kindle-device .latest-list a,
+html.kindle-device .post-list-card,
+html.kindle-device .group-post-card,
+html.kindle-device .interview-link { display: block; position: relative; box-sizing: border-box; min-height: 0; margin: 0; padding: 26px 56px 26px 0; border: 0; border-bottom: 1px solid #000; background: #fff; color: #000; font-size: 28px; line-height: 1.6; text-decoration: none; }
+html.kindle-device .area-links a::after,
+html.kindle-device .latest-list a::after,
+html.kindle-device .post-list-card::after,
+html.kindle-device .group-post-card::after,
+html.kindle-device .interview-link::after { content: "›"; position: absolute; right: 10px; top: 50%; margin-top: -26px; font-size: 44px; line-height: 52px; }
+html.kindle-device .area-count { position: absolute; right: 56px; top: 26px; float: none; font-size: 24px; color: #000; }
+html.kindle-device .latest-list li { display: block; padding: 0; border: 0; }
+html.kindle-device .latest-date { display: block; padding: 22px 0 0; font-size: 20px; color: #000; }
+html.kindle-device .latest-list a { padding-top: 4px; }
+html.kindle-device .post-list-title,
+html.kindle-device .interview-question { display: block; font-size: 28px; font-weight: 700; line-height: 1.6; }
+html.kindle-device .summary,
+html.kindle-device .post-group-note,
+html.kindle-device .interview-lead { display: block; margin: 10px 0 0; font-size: 23px; line-height: 1.85; color: #000; }
+html.kindle-device .group-post-order { display: block; margin: 0 0 4px; font-size: 20px; }
+html.kindle-device .group-post-main { display: block; }
+html.kindle-device .interview-meta { display: block; margin: 12px 0 0; font-size: 21px; line-height: 1.7; color: #000; }
+html.kindle-device .interview-meta .level-badge { display: inline-block; height: 40px; min-width: 0; min-height: 0; margin: 0 10px 6px 0; padding: 0 12px; line-height: 36px; border: 2px solid #000; border-radius: 8px; font-size: 19px; }
+html.kindle-device .interview-answer-hint { display: block; margin-top: 6px; font-weight: 700; }
+
+/* ---- 9. 分组标题、筛选标签 ---- */
+html.kindle-device .post-group { margin: 0 0 40px; }
+html.kindle-device .post-group-heading { display: block; padding: 0 0 0 18px; border-left: 8px solid #000; }
+html.kindle-device .post-group-id,
+html.kindle-device .post-group-count { display: inline-block; margin-right: 10px; font-size: 22px; font-weight: 700; }
+html.kindle-device .post-group-title,
+html.kindle-device .interview-level-title { display: block; margin: 0; font-size: 30px; font-weight: 800; line-height: 1.4; }
+html.kindle-device .interview-filters,
+html.kindle-device .group-jump { display: block; margin: 0 0 20px; overflow: visible; white-space: normal; }
+html.kindle-device .interview-filter,
+html.kindle-device .group-jump-chip,
+html.kindle-device .lang-switch button { display: inline-block; box-sizing: border-box; height: 68px; min-width: 0; min-height: 0; margin: 0 12px 14px 0; padding: 0 24px; line-height: 64px; border: 2px solid #000; border-radius: 34px; background: #fff; color: #000; font-size: 23px; font-weight: 700; text-align: center; text-decoration: none; vertical-align: middle; }
+html.kindle-device .interview-filter.is-active,
+html.kindle-device [aria-selected="true"] { background: #000; color: #fff; }
+html.kindle-device .interview-more { margin: 32px 0 0; text-align: center; }
+html.kindle-device .interview-more-info { margin: 0 0 16px; font-size: 22px; color: #000; }
+
+/* ---- 10. 文章页 ---- */
+html.kindle-device .post-back { margin: 0 0 16px; }
+html.kindle-device .post-back a { display: inline-block; height: 64px; padding: 0 24px; line-height: 60px; border: 2px solid #000; border-radius: 32px; font-size: 22px; font-weight: 700; text-decoration: none; }
+html.kindle-device .post-back a::before { content: "‹ "; }
+html.kindle-device .post-category { display: inline-block; height: 48px; padding: 0 16px; line-height: 44px; border: 2px solid #000; border-radius: 8px; font-size: 20px; font-weight: 700; text-decoration: none; }
+html.kindle-device .post h1 { margin: 20px 0 12px; font-size: 38px; font-weight: 800; line-height: 1.45; text-align: left; }
+html.kindle-device .post time { display: block; margin: 0 0 28px; padding: 0 0 20px; border-bottom: 2px solid #000; font-size: 22px; color: #000; text-align: left; }
 html.kindle-device .post-body,
 html.kindle-device .post-body p,
 html.kindle-device .post-body li,
-html.kindle-device .post-body blockquote { line-height: 2; }
-html.kindle-device .post-body p { margin: 0 0 24px; }
-html.kindle-device .post-body li { margin: 0 0 14px; }
+html.kindle-device .post-body blockquote { font-size: 28px; line-height: 2; color: #000; }
+html.kindle-device .post-body p { margin: 0 0 26px; text-align: justify; }
 html.kindle-device .post-body ul,
-html.kindle-device .post-body ol { margin: 0 0 24px; padding-left: 40px; }
-html.kindle-device .post-body h2 { line-height: 1.5; margin: 48px 0 20px; }
-html.kindle-device .post-body h3 { line-height: 1.55; margin: 36px 0 16px; }
+html.kindle-device .post-body ol { margin: 0 0 26px; padding-left: 40px; }
+html.kindle-device .post-body li { margin: 0 0 14px; }
+html.kindle-device .post-body blockquote { margin: 0 0 26px; padding: 16px 20px; border: 0; border-left: 6px solid #000; background: #f2f2f2; }
+html.kindle-device .post-body strong { font-weight: 800; }
+html.kindle-device .post-body a { font-weight: 700; text-decoration: underline; }
+html.kindle-device .post-body h2 { margin: 52px 0 22px; padding: 0 0 10px; border-bottom: 3px solid #000; font-size: 34px; line-height: 1.5; }
+html.kindle-device .post-body h3 { margin: 40px 0 16px; padding: 0 0 0 16px; border-left: 6px solid #000; font-size: 30px; line-height: 1.55; }
+html.kindle-device .post-body h4 { margin: 28px 0 12px; font-size: 28px; }
+html.kindle-device .post-body hr { margin: 40px 0; border: 0; border-top: 2px solid #000; }
+html.kindle-device .post-body .table-wrap { margin: 0 0 26px; overflow-x: auto; border: 2px solid #000; border-radius: 0; }
+html.kindle-device .post-body table { width: 100%; border-collapse: collapse; font-size: 24px; }
 html.kindle-device .post-body th,
-html.kindle-device .post-body td { line-height: 1.75; padding: 10px 12px; }
+html.kindle-device .post-body td { padding: 12px 14px; border: 1px solid #000; font-size: 24px; line-height: 1.75; vertical-align: top; }
+html.kindle-device .post-body th { background: #e6e6e6; font-weight: 800; }
+html.kindle-device .post-body code { font-size: 24px; }
+html.kindle-device .post-body pre { margin: 0 0 26px; padding: 18px; border: 2px solid #000; background: #f2f2f2; white-space: pre-wrap; word-wrap: break-word; }
 html.kindle-device .post-body pre,
-html.kindle-device .post-body pre code { line-height: 1.7; }
-html.kindle-device .post-body pre { padding: 16px; }
-html.kindle-device .home-lead,
-html.kindle-device .feature-grid .feature-card-desc,
-html.kindle-device .summary,
-html.kindle-device .post-group-note,
-html.kindle-device .interview-lead { line-height: 1.85; }
-html.kindle-device .post-list-title,
-html.kindle-device .interview-question,
-html.kindle-device .area-links a,
-html.kindle-device .latest-list a,
-html.kindle-device .post-toc-item a { line-height: 1.7; }
+html.kindle-device .post-body pre code { font-size: 22px; line-height: 1.7; }
+html.kindle-device .post-loading { font-size: 24px; text-align: center; }
 
+/* ---- 11. 文章目录 ---- */
+html.kindle-device .post-toc { margin: 0 0 32px; border: 2px solid #000; border-radius: 16px; overflow: hidden; }
+html.kindle-device .post-toc-head { display: block; min-height: 0; margin: 0; padding: 22px 26px; border: 0; font-size: 28px; font-weight: 800; line-height: 1.4; }
+html.kindle-device .post-toc-list { max-height: none; margin: 0; padding: 0 26px 12px; border-top: 2px solid #000; list-style: none; }
+html.kindle-device .post-toc-item { margin: 0; }
+html.kindle-device .post-toc-item a { display: block; padding: 18px 0; border-bottom: 1px solid #000; font-size: 26px; line-height: 1.6; text-decoration: none; }
+html.kindle-device .post-toc-item.is-h3 a { padding-left: 32px; font-size: 24px; font-weight: 400; }
+
+/* ---- 12. 右下角悬浮按钮 ---- */
+html.kindle-device .post-float { position: fixed; right: 20px; bottom: 28px; display: block; }
+html.kindle-device .post-float-btn { display: block; box-sizing: border-box; width: 96px; height: 96px; min-width: 0; min-height: 0; margin: 0 0 16px; padding: 0; border: 3px solid #000; border-radius: 48px; background: #fff; color: #000; font-size: 24px; font-weight: 800; line-height: 1.2; text-align: center; }
+
+/* ---- 13. 按下反馈：脚本按下时加 .tap-hit，反色约 1 秒，墨水屏看得见 ---- */
+html.kindle-device .tap-hit,
+html.kindle-device .tap-hit * { background: #000 !important; color: #fff !important; }
+html.kindle-device .tap-hit { outline: 4px solid #000; outline-offset: 2px; }
+html.kindle-device .feature-grid .feature-card.tap-hit .feature-card-new { background: #fff !important; color: #000 !important; }
