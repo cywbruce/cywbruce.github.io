@@ -6,7 +6,8 @@
     <title>cywbruce</title>
     <script>
       // 全站默认 H5 阅读样式（html.kindle-device）；?kindle=0 切回经典版、?kindle=1 切回 H5，记在 localStorage。
-      // 手机上把视口设为 750 宽，按 H5 设计稿等比缩放；电脑上忽略视口，750px 单栏居中。
+      // 内容宽度 = 屏幕宽度的 85%（CSS 控制）。手机屏幕窄于 750 时把视口设为 750 宽等比缩放，
+      // 字号按 750 设计稿保持比例；Kindle（墨水屏）用真实屏幕宽度，不缩放。
       // 用 ES5 写：老 Kindle 浏览器可能不执行 module 脚本，这段仍能运行。
       (function () {
         var root = document.documentElement, on = true, eink = false;
@@ -20,9 +21,11 @@
         } catch (e) {}
         if (!on) return;
         root.className += ' kindle-device';
-        var vp = document.querySelector('meta[name="viewport"]');
-        if (vp && (window.screen && screen.width < 750)) vp.setAttribute('content', 'width=750, user-scalable=yes');
-        if (!eink) return;
+        if (!eink) {
+          var vp = document.querySelector('meta[name="viewport"]');
+          if (vp && window.screen && screen.width < 750) vp.setAttribute('content', 'width=750, user-scalable=yes');
+          return;
+        }
         root.className += ' eink';
 
         // 点击反馈（仅墨水屏）：看不到 :active，按下时把按钮反色并保持一会儿
