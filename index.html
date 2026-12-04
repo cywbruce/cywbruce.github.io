@@ -5,25 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>cywbruce</title>
     <script>
-      // Kindle / 墨水屏：尽早打标记；支持 ?kindle=1 / ?kindle=0 手动开关（记在 localStorage）。
+      // 全站默认 H5 阅读样式（html.kindle-device）；?kindle=0 切回经典版、?kindle=1 切回 H5，记在 localStorage。
+      // 手机上把视口设为 750 宽，按 H5 设计稿等比缩放；电脑上忽略视口，750px 单栏居中。
       // 用 ES5 写：老 Kindle 浏览器可能不执行 module 脚本，这段仍能运行。
       (function () {
-        var root = document.documentElement, on = false;
+        var root = document.documentElement, on = true, eink = false;
         try {
           var m = /[?&]kindle=([01])/.exec(location.search);
           if (m) localStorage.setItem('kindle', m[1]);
-          var saved = localStorage.getItem('kindle');
-          if (saved === '1') on = true;
-          else if (saved !== '0') {
-            var mq = window.matchMedia;
-            on = /Kindle|Silk|KFAPWI/i.test(navigator.userAgent) ||
-              !!(mq && (mq('(monochrome)').matches || mq('(update: slow)').matches));
-          }
+          if (localStorage.getItem('kindle') === '0') on = false;
+          var mq = window.matchMedia;
+          eink = /Kindle|Silk|KFAPWI/i.test(navigator.userAgent) ||
+            !!(mq && (mq('(monochrome)').matches || mq('(update: slow)').matches));
         } catch (e) {}
         if (!on) return;
         root.className += ' kindle-device';
+        var vp = document.querySelector('meta[name="viewport"]');
+        if (vp && (window.screen && screen.width < 750)) vp.setAttribute('content', 'width=750, user-scalable=yes');
+        if (!eink) return;
+        root.className += ' eink';
 
-        // 点击反馈：墨水屏看不到 :active，按下时把按钮反色并保持一会儿
+        // 点击反馈（仅墨水屏）：看不到 :active，按下时把按钮反色并保持一会儿
         function target(el) {
           while (el && el !== document) {
             var tag = el.tagName;

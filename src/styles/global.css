@@ -1400,3 +1400,12 @@ html.kindle-device .tap-hit,
 html.kindle-device .tap-hit * { background: #000 !important; color: #fff !important; }
 html.kindle-device .tap-hit { outline: 4px solid #000; outline-offset: 2px; }
 html.kindle-device .feature-grid .feature-card.tap-hit .feature-card-new { background: #fff !important; color: #000 !important; }
+
+/* ---- 14. 电脑 / 手机：H5 样式下的悬停与按下反馈（墨水屏用上面的 .tap-hit） ---- */
+html.kindle-device:not(.eink) body { background: #f4f4f4; }
+html.kindle-device:not(.eink) .site { background: #fff; min-height: 100vh; }
+html.kindle-device:not(.eink) a:hover,
+html.kindle-device:not(.eink) button:hover { opacity: 0.75; }
+html.kindle-device:not(.eink) a:active,
+html.kindle-device:not(.eink) button:active { opacity: 0.5; }
+
