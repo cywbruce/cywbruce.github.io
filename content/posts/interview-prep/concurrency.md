@@ -12,7 +12,7 @@ kind: qa
 
 ## 一、线程基础与 JMM
 
-### 1. 线程有哪些状态？
+### 1. 线程有哪些状态？（初级）
 
 **主问：** 线程有哪些状态？
 NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）/ WAITING（`wait()`、`join()`、`LockSupport.park()`）/ TIMED_WAITING（带超时）→ TERMINATED。
@@ -20,7 +20,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 - **追问：`sleep` 和 `wait` 区别？** sleep 是 Thread 的静态方法，不释放锁；wait 是 Object 的方法，必须在 synchronized 内调用，会释放锁，需要 notify 或超时唤醒。
 - **追问：怎么正确停止线程？** 用 `interrupt()` 设置中断标志，线程里检查 `isInterrupted()` 或在阻塞方法处捕获 `InterruptedException` 退出；捕获后要么退出、要么 `Thread.currentThread().interrupt()` 恢复标志，不能吞掉。`stop()` 已废弃（会释放所有锁导致数据不一致）。
 
-### 2. Java 内存模型（JMM）？可见性、原子性、有序性？
+### 2. Java 内存模型（JMM）？可见性、原子性、有序性？（中级）
 
 **主问：** Java 内存模型（JMM）？可见性、原子性、有序性？
 - JMM 规定：所有变量在主内存，每个线程有工作内存（CPU 缓存 / 寄存器的抽象），线程操作的是副本。
@@ -29,7 +29,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 - **有序性**：编译器和 CPU 会指令重排。volatile 和 synchronized 禁止特定重排。
 - **happens-before 规则**：程序顺序、监视器锁（解锁 hb 后续加锁）、volatile（写 hb 后续读）、线程 start、线程 join、传递性。
 
-### 3. volatile 原理？
+### 3. volatile 原理？（中级）
 
 **主问：** volatile 原理？
 - **可见性**：写 volatile 变量时，JIT 生成带 `lock` 前缀的指令，把缓存行写回主存并让其他 CPU 的缓存行失效（MESI 缓存一致性协议）。
@@ -42,7 +42,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 
 ## 二、锁
 
-### 4. synchronized 原理？
+### 4. synchronized 原理？（中级）
 
 **主问：** synchronized 原理？
 - 同步代码块编译成 `monitorenter` / `monitorexit`；同步方法用 `ACC_SYNCHRONIZED` 标志。
@@ -51,7 +51,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 - **追问：synchronized 可重入吗？公平吗？** 可重入、非公平。
 - **追问：锁消除、锁粗化？** JIT 逃逸分析发现锁对象不逃逸就去掉锁；循环里反复加锁解锁会合并成一次。
 
-### 5. AQS 原理？（必问）
+### 5. AQS 原理？（必问）（高级）
 
 **主问：** AQS 原理？（必问）
 - **AbstractQueuedSynchronizer**：一个 `volatile int state` + 一个 CLH 变体的双向 FIFO 等待队列。
@@ -62,7 +62,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 - **追问：公平锁和非公平锁实现区别？** 非公平锁 `lock()` 一上来先 CAS 抢一次（插队），失败再入队；公平锁先检查队列里有没有排队的（`hasQueuedPredecessors`）。非公平吞吐更高（减少线程切换），但可能饥饿。
 - **追问：为什么用双向队列？** 取消节点时需要找前驱；唤醒时从尾部往前找有效节点（因为入队时 `prev` 先设置、`next` 后设置，从后往前遍历才可靠）。
 
-### 6. ReentrantLock 和 synchronized 怎么选？
+### 6. ReentrantLock 和 synchronized 怎么选？（中级）
 
 **主问：** ReentrantLock 和 synchronized 怎么选？
 | | synchronized | ReentrantLock |
@@ -76,13 +76,13 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 | 虚拟线程 | JDK 21~23 会 pin 住载体线程 | 不会 |
 - 简单场景用 synchronized；需要超时、可中断、多条件、虚拟线程时用 ReentrantLock。
 
-### 7. 读写锁、StampedLock？
+### 7. 读写锁、StampedLock？（高级）
 
 **主问：** 读写锁、StampedLock？
 - `ReentrantReadWriteLock`：读读共享、读写互斥、写写互斥；支持写锁降级为读锁，不支持读锁升级（会死锁）。读多写少时可能导致写线程饥饿。
 - `StampedLock`：乐观读（`tryOptimisticRead` 不加锁，读完 `validate(stamp)` 校验期间是否有写，失败再升级为悲观读），读性能更高；不可重入、不支持 Condition。
 
-### 8. CAS 和 ABA 问题？
+### 8. CAS 和 ABA 问题？（中级）
 
 **主问：** CAS 和 ABA 问题？
 - CAS：比较内存值和预期值，相等才更新，CPU 指令 `cmpxchg` 保证原子。Java 用 `Unsafe` / `VarHandle`。
@@ -93,7 +93,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 
 ## 三、线程池
 
-### 9. ThreadPoolExecutor 七个参数和执行流程？（必问）
+### 9. ThreadPoolExecutor 七个参数和执行流程？（必问）（中级）
 
 **主问：** ThreadPoolExecutor 七个参数和执行流程？（必问）
 参数：`corePoolSize`、`maximumPoolSize`、`keepAliveTime`、`unit`、`workQueue`、`threadFactory`、`handler`。
@@ -112,7 +112,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 - **追问：线程池里的线程抛异常会怎样？** `execute` 提交的任务异常会打印并导致该线程终止，线程池补一个新线程；`submit` 提交的异常被封装在 Future 里，不调 `get()` 就看不到（异常被"吞掉"）。
 - **追问：怎么优雅关闭？** `shutdown()`（不接新任务，执行完队列）→ `awaitTermination` → 超时再 `shutdownNow()`（中断正在执行的线程，返回未执行任务）。
 
-### 10. 阻塞队列有哪些？
+### 10. 阻塞队列有哪些？（初级）
 
 **主问：** 阻塞队列有哪些？
 | 队列 | 特点 |
@@ -124,7 +124,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 | DelayQueue | 延迟到期才能取（定时任务） |
 | LinkedTransferQueue | 生产者可以等待消费者接收 |
 
-### 11. ThreadLocal 原理？
+### 11. ThreadLocal 原理？（中级）
 
 **主问：** ThreadLocal 原理？
 - 每个 Thread 有 `ThreadLocalMap`，key 是 ThreadLocal（弱引用），value 是值（强引用）。开放地址法解决哈希冲突。
@@ -136,7 +136,7 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 
 ## 四、并发容器与工具
 
-### 12. ConcurrentHashMap 原理？（必问）
+### 12. ConcurrentHashMap 原理？（必问）（高级）
 
 **主问：** ConcurrentHashMap 原理？（必问）
 - **JDK 7**：Segment 分段锁（继承 ReentrantLock），默认 16 段，并发度固定。
@@ -149,12 +149,12 @@ NEW → RUNNABLE（包含就绪和运行）→ BLOCKED（等 synchronized 锁）
 - **追问：`size()` 准确吗？** 不保证强一致，是某一时刻的估计值。
 - **追问：复合操作安全吗？** `if (!map.containsKey(k)) map.put(k, v)` 不安全，用 `putIfAbsent`、`computeIfAbsent`、`merge`。注意 `computeIfAbsent` 的函数里不能再修改同一个 map（JDK 8 有死循环 bug）。
 
-### 13. HashMap 线程不安全的表现？
+### 13. HashMap 线程不安全的表现？（初级）
 
 **主问：** HashMap 线程不安全的表现？
 JDK 7 头插法并发扩容可能形成环形链表导致 get 死循环（CPU 100%）；JDK 8 改尾插法解决了死循环，但仍会数据覆盖丢失、size 不准。
 
-### 14. CountDownLatch、CyclicBarrier、Semaphore？
+### 14. CountDownLatch、CyclicBarrier、Semaphore？（初级）
 
 **主问：** CountDownLatch、CyclicBarrier、Semaphore？
 | 工具 | 作用 | 可复用 |
@@ -164,14 +164,14 @@ JDK 7 头插法并发扩容可能形成环形链表导致 get 死循环（CPU 10
 | Semaphore | 控制同时访问资源的数量（限流、连接池） | 是 |
 | Phaser | 多阶段、动态增减参与者 | 是 |
 
-### 15. CompletableFuture？
+### 15. CompletableFuture？（中级）
 
 **主问：** CompletableFuture？
 - 异步编排：`supplyAsync`、`thenApply`（转换）、`thenCompose`（扁平化依赖）、`thenCombine`（两个合并）、`allOf` / `anyOf`、`exceptionally` / `handle`（异常）、`orTimeout` / `completeOnTimeout`（JDK 9）。
 - **追问：默认用什么线程池？** `ForkJoinPool.commonPool()`（核数 - 1 个线程），IO 任务会把公共池占满，影响其他用到公共池的代码（parallelStream），所以必须传自定义线程池。
 - **追问：`thenApply` 和 `thenApplyAsync`？** 不带 Async 时，如果前一阶段已完成，就在当前调用线程执行；否则在完成前一阶段的线程执行。带 Async 提交到线程池。
 
-### 16. 虚拟线程（JDK 21）？
+### 16. 虚拟线程（JDK 21）？（高级）
 
 **主问：** 虚拟线程（JDK 21）？
 - 由 JVM 调度的轻量线程，挂载在少量平台线程（载体线程，ForkJoinPool）上；遇到阻塞 IO 时卸载，载体线程去跑其他虚拟线程。可以创建百万个。

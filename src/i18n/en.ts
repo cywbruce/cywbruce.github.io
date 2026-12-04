@@ -9,6 +9,8 @@ export const en: Record<MessageKey, string> = {
   'post.toc': 'On this page',
   'post.toToc': 'Contents',
   'post.toTop': 'Back to top',
+  'kindle.on': 'Kindle mode: on',
+  'kindle.off': 'off',
   'post.loading': 'Loading…',
   'post.backInterview': 'Back to questions',
   'interview.title': 'Interview questions',

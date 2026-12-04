@@ -45,6 +45,10 @@ export function Layout() {
       </main>
       <footer className="site-footer">
         <span>{site.author}</span>
+        <span className="kindle-toggle">
+          <a href="?kindle=1">{t('kindle.on')}</a>
+          <a href="?kindle=0">{t('kindle.off')}</a>
+        </span>
       </footer>
     </div>
   );

@@ -12,7 +12,7 @@ kind: qa
 
 ## 一、分层模型
 
-### 1. OSI 七层和 TCP/IP 四层？
+### 1. OSI 七层和 TCP/IP 四层？（初级）
 
 **主问：** OSI 七层和 TCP/IP 四层？
 | OSI | TCP/IP | 协议 / 设备 |
@@ -36,7 +36,7 @@ kind: qa
 
 ## 二、TCP（重中之重）
 
-### 2. TCP 和 UDP 区别？
+### 2. TCP 和 UDP 区别？（初级）
 
 **主问：** TCP 和 UDP 区别？
 | | TCP | UDP |
@@ -49,7 +49,7 @@ kind: qa
 | 头部 | 20~60 字节 | 8 字节 |
 | 场景 | HTTP、数据库、文件传输 | DNS、音视频、游戏、QUIC |
 
-### 3. 三次握手？为什么是三次？（必问）
+### 3. 三次握手？为什么是三次？（必问）（中级）
 
 **主问：** 三次握手？为什么是三次？（必问）
 ```
@@ -67,7 +67,7 @@ kind: qa
 - **追问：半连接队列和全连接队列？** SYN 队列（大小与 `tcp_max_syn_backlog` 相关）、Accept 队列（`min(backlog, somaxconn)`）。全连接队列满了，默认丢弃第三次握手的 ACK（`tcp_abort_on_overflow=0`），客户端以为连上了，发请求超时。`ss -lnt` 看 Recv-Q（当前队列长度）和 Send-Q（队列上限），`netstat -s | grep overflow` 看溢出次数。
 - **追问：SYN Flood 攻击？** 大量伪造 IP 发 SYN 不回 ACK，打满半连接队列。防御：**SYN Cookie**（`tcp_syncookies=1`，队列满时不分配资源，把连接信息编码进 ISN，收到 ACK 再校验还原）、增大半连接队列、减少 SYN+ACK 重试次数、防火墙 / 高防。
 
-### 4. 四次挥手？TIME_WAIT？（必问）
+### 4. 四次挥手？TIME_WAIT？（必问）（中级）
 
 **主问：** 四次挥手？TIME_WAIT？（必问）
 ```
@@ -87,7 +87,7 @@ kind: qa
 - **追问：大量 CLOSE_WAIT 说明什么？** 对方已经关闭，**本方应用没有调用 close()**：代码 bug（连接没关闭、异常路径没释放、连接池泄漏）。CLOSE_WAIT 不会自动消失，要修代码。这是排查题高频考点。
 - **追问：FIN_WAIT_2 一直不消失？** 对方一直不发 FIN（应用没有 close）。Linux 用 `tcp_fin_timeout`（默认 60 秒）回收孤儿连接（主动方已调用 close 的情况）。
 
-### 5. TCP 如何保证可靠传输？
+### 5. TCP 如何保证可靠传输？（中级）
 
 **主问：** TCP 如何保证可靠传输？
 1. **序列号 + 确认应答（ACK）**：按字节编号，累计确认。
@@ -97,7 +97,7 @@ kind: qa
 5. **校验和**。
 6. **流量控制**（接收方）和**拥塞控制**（网络）。
 
-### 6. 流量控制（滑动窗口）？
+### 6. 流量控制（滑动窗口）？（中级）
 
 **主问：** 流量控制（滑动窗口）？
 - 接收方在 ACK 里通告接收窗口（rwnd，剩余缓冲区大小），发送方未确认的数据不能超过窗口。
@@ -105,7 +105,7 @@ kind: qa
 - **追问：糊涂窗口综合征？** 每次只发很少字节浪费带宽。接收方窗口太小时通告 0；发送方用 **Nagle 算法**（有未确认数据时，小数据先攒着）。
 - **追问：Nagle 和延迟 ACK 一起会怎样？** Nagle 等 ACK 才发下一个小包，接收方延迟 ACK（最多 40ms~200ms）才回 ACK → 互相等待，交互场景延迟 40ms。RPC、Redis、数据库连接都设置 `TCP_NODELAY` 关闭 Nagle。
 
-### 7. 拥塞控制？（必问）
+### 7. 拥塞控制？（必问）（高级）
 
 **主问：** 拥塞控制？（必问）
 - 发送窗口 = min(rwnd, cwnd)。cwnd 是发送方根据网络状况估计的拥塞窗口。
@@ -116,19 +116,19 @@ kind: qa
   4. **快速重传 + 快速恢复**（轻度拥塞，收到 3 个重复 ACK）：ssthresh = cwnd / 2，cwnd = ssthresh + 3，进入拥塞避免。
 - **追问：CUBIC 和 BBR？** Linux 默认 CUBIC（基于丢包，三次函数增长，高带宽长延迟网络恢复快）；Google **BBR** 基于带宽和 RTT 测量，不以丢包作为拥塞信号，在有随机丢包的网络（跨国、移动网络）上吞吐明显更高。`sysctl net.ipv4.tcp_congestion_control=bbr`。
 
-### 8. TCP 粘包拆包？
+### 8. TCP 粘包拆包？（中级）
 
 **主问：** TCP 粘包拆包？
 TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、分隔符、长度字段（见 Netty 题库主问 7）。UDP 不存在这个问题。
 
-### 9. TCP keepalive 和 HTTP keep-alive？
+### 9. TCP keepalive 和 HTTP keep-alive？（中级）
 
 **主问：** TCP keepalive 和 HTTP keep-alive？
 - **TCP keepalive**：连接空闲 2 小时（`tcp_keepalive_time=7200`）后发送探测包，探测 9 次（每次 75 秒）无响应则断开。检测死连接，默认太慢，应用一般自己做心跳。
 - **HTTP keep-alive**：HTTP 层的连接复用，一个 TCP 连接上发送多个 HTTP 请求（HTTP/1.1 默认开启）。
 - 两者完全是不同层的东西。
 
-### 10. SO_REUSEADDR、RST、半关闭等细节？
+### 10. SO_REUSEADDR、RST、半关闭等细节？（高级）
 
 **主问：** SO_REUSEADDR、RST、半关闭等细节？
 - `SO_REUSEADDR`：允许绑定处于 TIME_WAIT 的端口（服务重启时避免 `Address already in use`）。`SO_REUSEPORT`：多个 socket 绑定同一端口，内核负载均衡（Nginx 多 worker）。
@@ -139,7 +139,7 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 
 ## 三、HTTP
 
-### 11. HTTP 常见状态码？
+### 11. HTTP 常见状态码？（初级）
 
 **主问：** HTTP 常见状态码？
 | 码 | 含义 |
@@ -150,7 +150,7 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 | 500 / 502 / 503 / 504 | 服务器错误 / 网关收到上游无效响应（上游挂了或连接被重置）/ 服务不可用（过载、维护）/ 网关等待上游超时 |
 - **追问：502 和 504 区别？** 502：Nginx 连接上游被拒绝、被 RST、上游返回非法响应（比如应用进程挂了、上游主动关闭了 keep-alive 连接而 Nginx 复用了它）；504：上游处理太慢，超过 `proxy_read_timeout`。
 
-### 12. GET 和 POST 区别？
+### 12. GET 和 POST 区别？（初级）
 
 **主问：** GET 和 POST 区别？
 - 语义：GET 获取资源（安全、幂等、可缓存），POST 提交数据（不幂等）。
@@ -158,14 +158,14 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 - 本质上都是 HTTP 请求，GET 也可以有 body（但不推荐），POST 也不比 GET 更"安全"（都是明文，HTTPS 才加密）。
 - **追问：幂等方法？** GET、HEAD、PUT、DELETE、OPTIONS 是幂等的；POST、PATCH 不是。
 
-### 13. HTTP 缓存？
+### 13. HTTP 缓存？（初级）
 
 **主问：** HTTP 缓存？
 - **强缓存**（不发请求）：`Cache-Control: max-age=3600`（优先）、`Expires`（绝对时间，依赖客户端时钟）。`no-cache` = 每次都要协商；`no-store` = 不缓存。
 - **协商缓存**（发请求，命中返回 304）：`ETag` / `If-None-Match`（内容哈希，优先）、`Last-Modified` / `If-Modified-Since`（秒级精度）。
 - 静态资源最佳实践：文件名带内容哈希 + 长期强缓存（1 年）；HTML 用 no-cache。
 
-### 14. HTTP/1.0、1.1、2、3 区别？（必问）
+### 14. HTTP/1.0、1.1、2、3 区别？（必问）（中级）
 
 **主问：** HTTP/1.0、1.1、2、3 区别？（必问）
 | 版本 | 特点 |
@@ -176,14 +176,14 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 | 3 | 基于 **QUIC（UDP）**：每个 Stream 独立，无 TCP 队头阻塞；**0-RTT / 1-RTT 建连**（TLS 1.3 内置）；**连接迁移**（用 Connection ID 而不是四元组，手机 WiFi 切 4G 不断连）；用户态实现拥塞控制，迭代快 |
 - **追问：HTTP/2 一个连接就够了，为什么 gRPC 还有负载均衡问题？** 长连接只连到一个后端，L4 负载均衡无法按请求分发，需要 L7（Envoy）或客户端负载均衡（见 K8s 题库主问 10）。
 
-### 15. Cookie、Session、Token、JWT？
+### 15. Cookie、Session、Token、JWT？（初级）
 
 **主问：** Cookie、Session、Token、JWT？
 - **Cookie**：浏览器存储，自动随请求发送，属性：`HttpOnly`（JS 不可读，防 XSS 窃取）、`Secure`（只在 HTTPS 发送）、`SameSite`（Strict / Lax / None，防 CSRF）、Domain、Path、Max-Age。
 - **Session**：服务端存储用户状态，Cookie 里只存 sessionId；分布式下要集中存储（Redis）。
 - **JWT**：`header.payload.signature`，服务端无状态校验签名；缺点：无法主动失效（配合黑名单 / 短过期 + Refresh Token）、payload 只是 base64 编码不能放敏感信息、体积大。
 
-### 16. 跨域（CORS）？
+### 16. 跨域（CORS）？（初级）
 
 **主问：** 跨域（CORS）？
 - 同源策略：协议、域名、端口都相同才同源。浏览器限制跨源请求的**响应读取**（请求其实发出去了）。
@@ -196,7 +196,7 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 
 ## 四、HTTPS 与安全
 
-### 17. HTTPS 握手过程？（必问）
+### 17. HTTPS 握手过程？（必问）（高级）
 
 **主问：** HTTPS 握手过程？（必问）
 **TLS 1.2（ECDHE）**：
@@ -216,7 +216,7 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 - **追问：证书怎么验证？** 用 CA 的公钥验证证书上的签名（CA 用私钥对证书内容哈希签名）；逐级向上验证到浏览器 / 操作系统内置的根证书。
 - **追问：中间人攻击怎么防？** 攻击者没有合法 CA 签发的该域名证书，浏览器会报警；抓包工具（Charles / Fiddler）能抓 HTTPS 是因为用户手动信任了它的根证书。App 可以做**证书锁定（Certificate Pinning）**。
 
-### 18. 常见 Web 攻击？
+### 18. 常见 Web 攻击？（中级）
 
 **主问：** 常见 Web 攻击？
 | 攻击 | 原理 | 防御 |
@@ -232,7 +232,7 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 
 ## 五、DNS、IP 与其他
 
-### 19. DNS 解析过程？
+### 19. DNS 解析过程？（初级）
 
 **主问：** DNS 解析过程？
 - 递归查询（客户端 → 本地 DNS）+ 迭代查询（本地 DNS → 根 → .com → example.com 权威）。
@@ -241,20 +241,20 @@ TCP 是字节流没有边界；解决靠应用层协议定义边界：定长、�
 - **追问：DNS 劫持怎么办？** HTTPDNS（App 直接通过 HTTP 请求 DNS 服务获取 IP，绕过运营商 Local DNS）、DoH / DoT。
 - **追问：Java 的 DNS 缓存？** JVM 默认缓存成功解析结果（开启安全管理器时永久，否则 30 秒，`networkaddress.cache.ttl`），服务 IP 变化时注意。
 
-### 20. CDN 原理？
+### 20. CDN 原理？（中级）
 
 **主问：** CDN 原理？
 - 用户请求域名 → CNAME 到 CDN 域名 → CDN 的智能 DNS（GSLB）根据用户 IP 返回最近的边缘节点 → 边缘节点有缓存就直接返回，没有就回源。
 - **追问：更新了静态资源用户还是旧的？** 文件名带哈希；或者调用 CDN 刷新 / 预热接口。
 
-### 21. ARP、ICMP、NAT？
+### 21. ARP、ICMP、NAT？（中级）
 
 **主问：** ARP、ICMP、NAT？
 - **ARP**：根据 IP 获取 MAC（局域网广播请求，单播应答），有 ARP 缓存；ARP 欺骗攻击。
 - **ICMP**：差错报告和查询，`ping`（Echo Request / Reply）、`traceroute`（逐步增加 TTL，收到 Time Exceeded 获取每一跳）。
 - **NAT**：私有 IP 转换为公网 IP，NAPT 用端口区分内网主机；导致外部无法主动访问内网（P2P 需要 NAT 穿透：STUN / TURN）。
 
-### 22. 负载均衡 L4 和 L7？
+### 22. 负载均衡 L4 和 L7？（高级）
 
 **主问：** 负载均衡 L4 和 L7？
 | | L4（LVS、云 NLB） | L7（Nginx、Envoy、云 ALB） |

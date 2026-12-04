@@ -12,7 +12,7 @@ kind: qa
 
 ## 一、架构与核心概念
 
-### 1. K8s 的整体架构？
+### 1. K8s 的整体架构？（初级）
 
 **主问：** K8s 的整体架构？
 **控制平面（Master）**
@@ -35,7 +35,7 @@ kind: qa
 - **追问：K8s 的核心设计思想？** **声明式 API + 控制循环（Reconcile）**：用户声明期望状态，控制器通过 List-Watch 感知变化，持续对比实际状态并调整，最终一致。
 - **追问：List-Watch 机制？** 组件启动时 List 全量资源，再 Watch 增量事件（HTTP 长连接 chunked）；client-go 的 **Informer** 在本地维护缓存（Indexer），事件放入 WorkQueue，控制器从队列取出处理，减少对 apiserver 的压力。resourceVersion 用于断线续传。
 
-### 2. 创建一个 Deployment 的完整流程？（必问）
+### 2. 创建一个 Deployment 的完整流程？（必问）（高级）
 
 **主问：** 创建一个 Deployment 的完整流程？（必问）
 1. `kubectl apply` → apiserver：认证（证书 / Token）→ 鉴权（RBAC）→ 准入控制（Mutating Webhook → Schema 校验 → Validating Webhook）→ 写入 etcd。
@@ -45,14 +45,14 @@ kind: qa
 5. 目标节点 kubelet Watch 到分配给自己的 Pod → 调用 CRI 创建 pause 容器（Sandbox，持有网络命名空间）→ CNI 分配 IP → 拉镜像 → 启动 init 容器 → 启动业务容器 → 执行探针。
 6. kubelet 上报 Pod 状态；Endpoints / EndpointSlice Controller 把 Ready 的 Pod IP 加入 Service 后端；kube-proxy 更新转发规则。
 
-### 3. Pod 是什么？为什么需要 pause 容器？
+### 3. Pod 是什么？为什么需要 pause 容器？（初级）
 
 **主问：** Pod 是什么？为什么需要 pause 容器？
 - Pod 是最小调度单元，一组共享**网络命名空间**（同一 IP、localhost 互通）和**存储卷**的容器。
 - **pause 容器**：最先启动，持有 Network / IPC 命名空间，其他容器加入它的命名空间；业务容器重启不影响 Pod IP；还作为 PID 1 回收僵尸进程（开启共享 PID 命名空间时）。
 - **追问：多容器 Pod 的模式？** Sidecar（日志收集、Envoy 代理，1.29 起原生 sidecar：`initContainers` + `restartPolicy: Always`）、Ambassador（代理外部访问）、Adapter（统一输出格式）。
 
-### 4. Pod 生命周期和探针？（必问）
+### 4. Pod 生命周期和探针？（必问）（中级）
 
 **主问：** Pod 生命周期和探针？（必问）
 - Phase：Pending → Running → Succeeded / Failed / Unknown。
@@ -66,7 +66,7 @@ kind: qa
 - **追问：liveness 配错会怎样？** 依赖数据库的检查写在 liveness 里，数据库一抖动所有 Pod 被重启，雪崩。liveness 只检查进程自身是否健康，依赖检查放 readiness。`initialDelaySeconds` 太短会导致启动中的应用被反复重启（CrashLoopBackOff），用 startupProbe 解决。
 - **追问：CrashLoopBackOff 怎么排查？** `kubectl describe pod` 看 Events 和 Last State（退出码），`kubectl logs --previous` 看上次崩溃日志。退出码 137 = 被 SIGKILL（常见 OOMKilled），1 = 应用错误，143 = SIGTERM。
 
-### 5. 优雅终止流程？
+### 5. 优雅终止流程？（中级）
 
 **主问：** 优雅终止流程？
 1. Pod 被删除 → 状态变为 Terminating，**同时**从 Endpoints 摘除（异步，有延迟）。
@@ -79,7 +79,7 @@ kind: qa
 
 ## 二、工作负载与调度
 
-### 6. 常用控制器？
+### 6. 常用控制器？（初级）
 
 **主问：** 常用控制器？
 | 控制器 | 用途 |
@@ -92,7 +92,7 @@ kind: qa
 - **追问：Deployment 滚动更新参数？** `maxSurge`（最多多出几个，默认 25%）、`maxUnavailable`（最多不可用几个，默认 25%）。要零停机：`maxUnavailable: 0` + readiness 探针。回滚：`kubectl rollout undo deployment/x --to-revision=2`。
 - **追问：StatefulSet 和 Deployment 的区别？** 见上表；StatefulSet 依赖 Headless Service 提供稳定 DNS；删除 StatefulSet 不会删除 PVC。适合 MySQL 主从、ZK、Kafka、ES。
 
-### 7. 资源 requests 和 limits？QoS？
+### 7. 资源 requests 和 limits？QoS？（中级）
 
 **主问：** 资源 requests 和 limits？QoS？
 - **requests**：调度依据（节点可分配资源 - 已分配 requests ≥ 本 Pod requests 才能调度）。
@@ -104,7 +104,7 @@ kind: qa
 | BestEffort | 都没设 | 最先被驱逐 |
 - **追问：Java 应用在容器里怎么设？** JDK 10+ 能感知容器限制，用 `-XX:MaxRAMPercentage=70` 而不是写死 Xmx；内存 limit 留出堆外空间（见 JVM 题库场景 6）。CPU limit 太小会导致 GC 线程被限流，停顿变长，核心服务可以不设 CPU limit 只设 requests。
 
-### 8. 调度相关机制？
+### 8. 调度相关机制？（高级）
 
 **主问：** 调度相关机制？
 - **nodeSelector / nodeAffinity**：调度到带特定标签的节点（required 硬性、preferred 软性）。
@@ -118,7 +118,7 @@ kind: qa
 
 ## 三、网络
 
-### 9. K8s 网络模型？
+### 9. K8s 网络模型？（中级）
 
 **主问：** K8s 网络模型？
 - 每个 Pod 有独立 IP；所有 Pod 之间不经过 NAT 直接通信；节点和 Pod 之间直接通信。
@@ -130,7 +130,7 @@ kind: qa
 | Cilium | eBPF，高性能、可替代 kube-proxy、L7 可观测 |
 - **追问：同节点 Pod 通信？** veth pair 一端在 Pod 内、一端连到节点网桥（cni0）或直接路由。**跨节点**：overlay 封装 VXLAN 包经节点网络发出，或 BGP 直接路由。
 
-### 10. Service 原理？（必问）
+### 10. Service 原理？（必问）（高级）
 
 **主问：** Service 原理？（必问）
 - Service 提供稳定的虚拟 IP（ClusterIP）和 DNS 名（`svc.ns.svc.cluster.local`），通过 label selector 选择后端 Pod。
@@ -142,14 +142,14 @@ kind: qa
 - **追问：ClusterIP 能 ping 通吗？** iptables 模式下 ping 不通（只有针对端口的 DNAT 规则，没有真实网卡）；IPVS 模式下 IP 绑在 kube-ipvs0 上，可以 ping 通。
 - **追问：Service 是长连接负载均衡吗？** kube-proxy 是 L4，连接级别负载均衡。gRPC / HTTP2 长连接会一直打到同一个 Pod，导致负载不均：用客户端负载均衡（Headless + 客户端解析多个 IP）或 Service Mesh（L7）。
 
-### 11. Ingress 和 Gateway API？
+### 11. Ingress 和 Gateway API？（中级）
 
 **主问：** Ingress 和 Gateway API？
 - Ingress：L7 HTTP 路由（按域名、路径转发到 Service），由 Ingress Controller 实现（Nginx Ingress、Traefik、云厂商 ALB）。
 - Gateway API（GA 于 1.29 左右）：Ingress 的下一代，角色分离（GatewayClass、Gateway、HTTPRoute），支持流量切分、Header 匹配、gRPC / TCP 路由。
 - **追问：灰度发布怎么做？** Nginx Ingress 的 canary 注解（按权重、Header、Cookie）；Gateway API 的 HTTPRoute `backendRefs` 权重；或 Argo Rollouts / Istio。
 
-### 12. CoreDNS 和 DNS 解析问题？
+### 12. CoreDNS 和 DNS 解析问题？（高级）
 
 **主问：** CoreDNS 和 DNS 解析问题？
 - Pod 的 `/etc/resolv.conf` 指向 CoreDNS，`search` 域包含 `ns.svc.cluster.local svc.cluster.local cluster.local`，`ndots:5`。
@@ -159,7 +159,7 @@ kind: qa
 
 ## 四、存储与配置
 
-### 13. PV、PVC、StorageClass？
+### 13. PV、PVC、StorageClass？（中级）
 
 **主问：** PV、PVC、StorageClass？
 - **PV**：集群级存储资源（NFS、云盘、Ceph）。**PVC**：用户的存储申请（大小、访问模式）。**StorageClass**：动态供给，PVC 创建时自动创建 PV。
@@ -167,7 +167,7 @@ kind: qa
 - 回收策略：Retain（保留，手动处理）、Delete（删除 PVC 时删除底层存储）。
 - **追问：`volumeBindingMode: WaitForFirstConsumer`？** 延迟到 Pod 调度后再创建 PV，保证云盘和 Pod 在同一可用区。
 
-### 14. ConfigMap 和 Secret？
+### 14. ConfigMap 和 Secret？（初级）
 
 **主问：** ConfigMap 和 Secret？
 - ConfigMap 存配置，Secret 存敏感数据（只是 base64 编码，不是加密！需开启 etcd 加密或用 External Secrets / Vault）。
@@ -178,7 +178,7 @@ kind: qa
 
 ## 五、可用性与运维
 
-### 15. HPA 原理？
+### 15. HPA 原理？（高级）
 
 **主问：** HPA 原理？
 - 每 15 秒从 metrics-server（或 Prometheus Adapter 自定义指标）获取指标，`期望副本数 = ceil(当前副本数 × 当前指标 / 目标指标)`。
@@ -186,20 +186,20 @@ kind: qa
 - **追问：HPA 前提？** Pod 必须设置 requests（CPU 利用率 = 使用量 / requests）。
 - **追问：Java 应用用 CPU 扩容有什么问题？** 启动时 JIT 编译 CPU 很高，刚扩出来的 Pod 又触发扩容；可以按 QPS 等业务指标扩缩，或者配置 `behavior` 调整扩容速度。VPA 调整 requests；KEDA 按 Kafka 积压、队列长度事件驱动扩缩（包括缩到 0）。
 
-### 16. PDB 和高可用？
+### 16. PDB 和高可用？（中级）
 
 **主问：** PDB 和高可用？
 - **PodDisruptionBudget**：自愿中断（节点维护 `kubectl drain`、集群升级）时保证最少可用副本数（`minAvailable` / `maxUnavailable`）。
 - 高可用清单：多副本 + podAntiAffinity 分散节点 / 可用区 + PDB + readiness 探针 + 优雅终止 + 资源 requests；控制平面 3 个 Master、etcd 3/5 节点。
 
-### 17. etcd 相关？
+### 17. etcd 相关？（高级）
 
 **主问：** etcd 相关？
 - Raft 强一致，奇数节点；所有集群状态都在 etcd，必须定期备份（`etcdctl snapshot save`）。
 - 性能对磁盘延迟敏感（fsync），用 SSD；数据量建议 < 8GB；大量 Event、频繁更新的 CRD 会给 etcd 造成压力。
 - **追问：etcd 挂了集群会怎样？** apiserver 无法读写，无法创建修改资源，但已运行的 Pod 继续运行（kubelet 本地管理），Service 转发规则已在节点上，流量基本不受影响。
 
-### 18. RBAC？
+### 18. RBAC？（中级）
 
 **主问：** RBAC？
 - Role / ClusterRole（权限：资源 + 动作）、RoleBinding / ClusterRoleBinding（绑定到 User、Group、ServiceAccount）。

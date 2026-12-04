@@ -12,7 +12,7 @@ kind: qa
 
 ## 一、IO 模型
 
-### 1. BIO、NIO、AIO 区别？
+### 1. BIO、NIO、AIO 区别？（初级）
 
 **主问：** BIO、NIO、AIO 区别？
 | 模型 | 说明 | 问题 |
@@ -22,7 +22,7 @@ kind: qa
 | AIO | 异步 IO，操作系统完成后回调 | Linux 上 AIO 不成熟（底层仍是 epoll 模拟），Netty 不用 |
 - **追问：五种 IO 模型？** 阻塞 IO、非阻塞 IO、IO 多路复用、信号驱动 IO、异步 IO。前四种都是同步 IO（数据从内核拷贝到用户空间时用户线程要等）。
 
-### 2. select、poll、epoll 区别？（必问）
+### 2. select、poll、epoll 区别？（必问）（中级）
 
 **主问：** select、poll、epoll 区别？（必问）
 | | select | poll | epoll |
@@ -39,12 +39,12 @@ kind: qa
 
 ## 二、Netty 核心
 
-### 3. 为什么用 Netty 而不直接用 JDK NIO？
+### 3. 为什么用 Netty 而不直接用 JDK NIO？（初级）
 
 **主问：** 为什么用 Netty 而不直接用 JDK NIO？
 JDK NIO API 复杂（ByteBuffer flip、Selector 管理）、要自己处理断线重连、半包粘包、网络闪断、空轮询 bug。Netty 提供：统一的 API、Reactor 线程模型、Pipeline 责任链、丰富的编解码器、内存池化的 ByteBuf、零拷贝、成熟的稳定性（Dubbo、gRPC-Java、RocketMQ、ES、Spring WebFlux、Lettuce 底层都是 Netty）。
 
-### 4. Reactor 线程模型？
+### 4. Reactor 线程模型？（中级）
 
 **主问：** Reactor 线程模型？
 | 模型 | 说明 |
@@ -56,7 +56,7 @@ JDK NIO API 复杂（ByteBuffer flip、Selector 管理）、要自己处理断�
 Netty 默认主从模型：`bossGroup` 处理连接，`workerGroup`（默认 CPU 核数 × 2 个 EventLoop）处理读写。
 - **追问：bossGroup 设置多个线程有用吗？** 只监听一个端口时只会用到一个线程。
 
-### 5. EventLoop 和 Channel 的关系？
+### 5. EventLoop 和 Channel 的关系？（高级）
 
 **主问：** EventLoop 和 Channel 的关系？
 - 一个 EventLoopGroup 有多个 EventLoop；一个 EventLoop 绑定一个线程，处理多个 Channel 的 IO 事件和任务；**一个 Channel 一生只绑定一个 EventLoop**。
@@ -65,7 +65,7 @@ Netty 默认主从模型：`bossGroup` 处理连接，`workerGroup`（默认 CPU
 - **追问：在 Handler 里做耗时操作（查数据库）会怎样？** 阻塞 EventLoop 线程，这个线程上的所有 Channel 都卡住。解决：耗时业务提交到业务线程池，或者 `pipeline.addLast(businessGroup, handler)` 给 Handler 指定独立的 EventExecutorGroup。
 - **追问：非 IO 线程调用 `channel.writeAndFlush` 安全吗？** 安全。Netty 判断当前线程不是该 Channel 的 EventLoop 线程时，会把写操作包装成任务放入 EventLoop 的任务队列。
 
-### 6. ChannelPipeline 和 ChannelHandler？
+### 6. ChannelPipeline 和 ChannelHandler？（中级）
 
 **主问：** ChannelPipeline 和 ChannelHandler？
 - Pipeline 是 ChannelHandlerContext 组成的双向链表（head ↔ ... ↔ tail）。
@@ -74,7 +74,7 @@ Netty 默认主从模型：`bossGroup` 处理连接，`workerGroup`（默认 CPU
 - **追问：`@Sharable`？** 默认每个 Channel 要新建 Handler 实例；无状态的 Handler 加 `@Sharable` 可以多个 Channel 共享一个实例。
 - **追问：`SimpleChannelInboundHandler` 和 `ChannelInboundHandlerAdapter`？** 前者会在 `channelRead0` 执行后自动 `release` 消息；后者要自己释放或往后传。
 
-### 7. TCP 粘包半包？怎么解决？（必问）
+### 7. TCP 粘包半包？怎么解决？（必问）（中级）
 
 **主问：** TCP 粘包半包？怎么解决？（必问）
 - **原因**：TCP 是字节流，没有消息边界。发送方 Nagle 算法合并小包、接收方缓冲区一次读到多个包（粘包）；消息大于缓冲区或 MSS 被拆开（半包）。
@@ -88,7 +88,7 @@ Netty 默认主从模型：`bossGroup` 处理连接，`workerGroup`（默认 CPU
 - **追问：`LengthFieldBasedFrameDecoder` 的参数？** `maxFrameLength`（防恶意大包）、`lengthFieldOffset`（长度字段偏移）、`lengthFieldLength`（长度字段字节数）、`lengthAdjustment`（长度字段值和实际内容长度的差）、`initialBytesToStrip`（解码后跳过的字节数）。
 - **追问：UDP 有粘包吗？** 没有，UDP 是面向报文的，有边界。
 
-### 8. ByteBuf 比 ByteBuffer 好在哪？
+### 8. ByteBuf 比 ByteBuffer 好在哪？（高级）
 
 **主问：** ByteBuf 比 ByteBuffer 好在哪？
 - 读写两个指针（`readerIndex`、`writerIndex`），不用 flip。
@@ -98,7 +98,7 @@ Netty 默认主从模型：`bossGroup` 处理连接，`workerGroup`（默认 CPU
 - **引用计数**：`retain()` / `release()`，计数为 0 时归还内存池。
 - **追问：内存泄漏怎么排查？** 忘记 release 会导致池化内存泄漏，最终 `OutOfDirectMemoryError`。`-Dio.netty.leakDetection.level=PARANOID`（测试环境）会打印 `LEAK: ByteBuf.release() was not called` 和最近访问记录。原则：谁最后使用谁释放；`SimpleChannelInboundHandler` 自动释放；写出去的 ByteBuf 由 Netty 在写完后释放。
 
-### 9. Netty 的零拷贝？
+### 9. Netty 的零拷贝？（高级）
 
 **主问：** Netty 的零拷贝？
 1. **直接内存**：Socket 读写直接用堆外内存，避免 JVM 堆和堆外之间拷贝。
@@ -108,14 +108,14 @@ Netty 默认主从模型：`bossGroup` 处理连接，`workerGroup`（默认 CPU
 5. **FileRegion**：文件传输用 `transferTo`（操作系统 sendfile）。
 - **追问：和操作系统零拷贝的关系？** 只有 FileRegion 是操作系统层面的零拷贝；其他是用户态避免内存拷贝。
 
-### 10. 心跳和空闲检测？
+### 10. 心跳和空闲检测？（中级）
 
 **主问：** 心跳和空闲检测？
 - `IdleStateHandler(readerIdle, writerIdle, allIdle)`：超时触发 `IdleStateEvent`，在 `userEventTriggered` 处理。
 - 客户端：写空闲（比如 30 秒没发数据）时发心跳包；服务端：读空闲（比如 90 秒没收到任何数据，约 3 次心跳）时关闭连接。
 - **追问：TCP 有 keepalive 为什么还要应用层心跳？** TCP keepalive 默认 2 小时才探测，太慢；而且只能检测连接是否存在，不能检测应用是否卡死（进程活着但不处理消息）。
 
-### 11. Netty 的高性能总结？
+### 11. Netty 的高性能总结？（高级）
 
 **主问：** Netty 的高性能总结？
 主从 Reactor、无锁串行化、epoll（native transport）、零拷贝、内存池、高效的 FastThreadLocal（数组下标代替哈希）、MpscQueue 无锁任务队列、对象池（Recycler）、时间轮 HashedWheelTimer。

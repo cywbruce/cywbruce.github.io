@@ -700,7 +700,7 @@ pre {
   }
 
   /* Kindle e-ink optimizations */
-  @media (monochrome) or (pointer: none) {
+  @media (monochrome), (pointer: none) {
     :root {
       font-size: 18px;
       --bg: #fff;
@@ -1013,7 +1013,7 @@ pre {
 }
 
 /* ---- Kindle touch optimization ---- */
-@media (monochrome) or (pointer: none) or (max-width: 640px) {
+@media (monochrome), (pointer: none), (max-width: 640px) {
   /* 增大导航性链接的点击区域（正文段落、表格里的行内链接不放大，避免撑乱行距） */
   a {
     min-height: 44px;
@@ -1221,3 +1221,191 @@ html.kindle-device .post-toc-list { max-height: none; }
 .post-float-btn:active { background: var(--tap-bg); }
 html.kindle-device .post-float-btn { border: 2px solid #000; min-width: 3.25rem; min-height: 3.25rem; }
 @media print { .post-float { display: none; } }
+
+
+/* ---- Kindle：大按钮 + 明显的选中 / 按下状态（只用老 WebKit 也支持的写法，不用变量和 gap） ---- */
+html.kindle-device body { font-size: 20px; }
+html.kindle-device .site-nav a,
+html.kindle-device .post-back a,
+html.kindle-device .post-category,
+html.kindle-device .btn,
+html.kindle-device .interview-filter,
+html.kindle-device .level-badge,
+html.kindle-device .group-jump-chip,
+html.kindle-device .lang-switch button,
+html.kindle-device .post-float-btn,
+html.kindle-device .kindle-toggle a {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 60px;
+  min-height: 60px;
+  margin: 6px 10px 6px 0;
+  padding: 0 20px;
+  line-height: 56px;
+  border: 2px solid #000;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+  vertical-align: middle;
+}
+html.kindle-device .post-float-btn { margin: 0 0 12px 0; min-width: 72px; min-height: 72px; line-height: 68px; }
+html.kindle-device .post-float { right: 12px; bottom: 16px; }
+
+/* 整行可点的列表：整块都是点击区域 */
+html.kindle-device .post-list-card,
+html.kindle-device .group-post-card,
+html.kindle-device .interview-link,
+html.kindle-device .feature-card,
+html.kindle-device .area-links a,
+html.kindle-device .latest-list a,
+html.kindle-device .roadmap-card-title,
+html.kindle-device .post-toc-head,
+html.kindle-device .post-toc-item a {
+  display: block;
+  box-sizing: border-box;
+  min-height: 64px;
+  margin: 0;
+  padding: 16px 12px;
+  border: 0;
+  border-bottom: 2px solid #000;
+  color: #000;
+  text-decoration: none;
+}
+html.kindle-device .feature-card { margin-bottom: 12px; border: 2px solid #000; }
+html.kindle-device .post-toc { border: 2px solid #000; }
+html.kindle-device .post-toc-item.is-h3 a { padding-left: 32px; }
+
+/* 当前选中：实心黑底白字，一眼能看出来 */
+html.kindle-device .interview-filter.is-active,
+html.kindle-device [aria-selected="true"],
+html.kindle-device [aria-current="page"],
+html.kindle-device .site-nav a.is-active {
+  background: #000;
+  color: #fff;
+  border-color: #000;
+}
+
+/* 按下反馈：脚本在按下时加 .tap-hit，反色保持约 1 秒（墨水屏看得到） */
+html.kindle-device .tap-hit,
+html.kindle-device .tap-hit * {
+  background: #000 !important;
+  color: #fff !important;
+}
+html.kindle-device .tap-hit { outline: 4px solid #000; outline-offset: 2px; }
+
+/* 正文里的链接：加粗 + 粗下划线，方便认出来 */
+html.kindle-device .post-body a { font-weight: 700; text-decoration: underline; color: #000; }
+
+.kindle-toggle { margin-left: auto; }
+.kindle-toggle a { margin-left: 0.6rem; font-size: 0.85rem; }
+
+
+/* =====================================================================
+   Kindle 首页 / 全局布局：单列、纯块级流式布局
+   老 Kindle 浏览器不可靠地支持 CSS 变量、grid、flex gap、calc+env、sticky，
+   这里全部用固定值和 block / inline-block 重写，只在 html.kindle-device 下生效。
+   ===================================================================== */
+html.kindle-device,
+html.kindle-device body { background: #fff; color: #000; }
+html.kindle-device .site { display: block; }
+
+/* 页头：不吸顶、不半透明；品牌一行，导航按钮另起一行 */
+html.kindle-device .site-header {
+  position: static;
+  display: block;
+  max-width: none;
+  width: auto;
+  margin: 0;
+  padding: 12px 16px 6px;
+  background: #fff;
+  border-bottom: 3px solid #000;
+}
+html.kindle-device .brand { display: block; margin: 0 0 6px; font-size: 26px; line-height: 1.3; }
+html.kindle-device .brand-link { display: inline; min-height: 0; color: #000; text-decoration: none; }
+html.kindle-device .site-nav { display: block; margin: 0; text-align: left; }
+
+/* 主体与页脚：全宽单列，固定内边距 */
+html.kindle-device .site-main,
+html.kindle-device body:has(.post--handbook) .site-main {
+  display: block;
+  max-width: none;
+  width: auto;
+  margin: 0;
+  padding: 16px 16px 40px;
+}
+html.kindle-device .site-footer {
+  display: block;
+  max-width: none;
+  width: auto;
+  margin: 0;
+  padding: 16px;
+  border-top: 2px solid #000;
+  color: #000;
+  font-size: 16px;
+}
+html.kindle-device .kindle-toggle { display: block; margin: 8px 0 0; }
+
+/* 首页各区块 */
+html.kindle-device .home-hero { margin: 0 0 28px; }
+html.kindle-device .home-lead { margin: 0 0 14px; color: #000; font-size: 20px; line-height: 1.6; }
+html.kindle-device .home-stats { display: block; margin: 0 0 14px; padding: 0; color: #000; font-size: 18px; }
+html.kindle-device .home-stats li { display: inline-block; margin: 0 24px 6px 0; }
+html.kindle-device .home-stats strong { margin-right: 4px; font-size: 26px; color: #000; }
+html.kindle-device .home-cta { display: block; }
+html.kindle-device .btn-primary { background: #000; color: #fff; }
+
+html.kindle-device .home-section { margin: 0 0 32px; }
+html.kindle-device .home-section-head {
+  display: block;
+  margin: 0 0 12px;
+  padding: 0 0 8px;
+  border-bottom: 3px solid #000;
+}
+html.kindle-device .home-section-title { display: inline; margin: 0; font-size: 22px; }
+html.kindle-device .home-section-more { display: block; margin-top: 6px; font-size: 18px; font-weight: 700; color: #000; }
+
+/* 重点入口：一张卡一整行 */
+html.kindle-device .feature-grid { display: block; }
+html.kindle-device .feature-card { display: block; margin: 0 0 12px; padding: 16px; border: 2px solid #000; border-radius: 8px; }
+html.kindle-device .feature-card-head { display: block; }
+html.kindle-device .feature-card-title { font-size: 20px; color: #000; }
+html.kindle-device .feature-card-new { display: inline-block; margin-left: 8px; padding: 0 8px; background: #000; color: #fff; font-size: 14px; }
+html.kindle-device .feature-card-count { float: right; color: #000; font-size: 18px; }
+html.kindle-device .feature-card-desc { display: block; margin-top: 6px; color: #000; font-size: 17px; }
+
+/* 方向 × 级别：每个方向一块，级别按钮一行排开 */
+html.kindle-device .roadmap-grid { display: block; }
+html.kindle-device .roadmap-card { display: block; margin: 0 0 14px; padding: 0 0 8px; border: 0; border-bottom: 2px solid #000; border-radius: 0; background: #fff; }
+html.kindle-device .roadmap-card-title { border-bottom: 0; padding: 12px 0 4px; min-height: 0; font-size: 20px; }
+html.kindle-device .roadmap-levels { display: block; }
+
+/* 全部栏目：大区标题 + 整行链接 */
+html.kindle-device .area-grid { display: block; }
+html.kindle-device .area-card { display: block; margin: 0 0 18px; padding: 0; border: 0; }
+html.kindle-device .area-title { margin: 0 0 4px; padding: 6px 0; color: #000; font-size: 18px; border-bottom: 2px solid #000; }
+html.kindle-device .area-links { margin: 0; padding: 0; }
+html.kindle-device .area-links a { font-size: 19px; }
+html.kindle-device .area-count { float: right; color: #000; font-size: 17px; }
+
+/* 最近更新：日期一行、标题一行 */
+html.kindle-device .latest-list li { display: block; padding: 0; border-bottom: 0; }
+html.kindle-device .latest-date { display: block; padding: 10px 12px 0; color: #000; font-size: 15px; }
+html.kindle-device .latest-list a { padding-top: 4px; font-size: 19px; }
+html.kindle-device .home-tip { margin-top: 24px; color: #000; font-size: 16px; }
+
+/* 其他页面的标题区、分组列表同样改为块级 */
+html.kindle-device .topic-header { display: block; border-bottom: 3px solid #000; }
+html.kindle-device .topic-count { float: right; }
+html.kindle-device .post-group-heading { display: block; }
+html.kindle-device .group-jump { display: block; }
+html.kindle-device .interview-filters { display: block; overflow: visible; white-space: normal; }
+
+/* 文字与表格：避免横向溢出 */
+html.kindle-device img { max-width: 100%; height: auto; }
+html.kindle-device .post-body pre { white-space: pre-wrap; word-wrap: break-word; font-size: 15px; border: 2px solid #000; }
+html.kindle-device .post-body table { font-size: 16px; }
+html.kindle-device .post-body h2 { border-bottom: 3px solid #000; padding-bottom: 6px; }

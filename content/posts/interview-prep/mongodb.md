@@ -12,7 +12,7 @@ kind: qa
 
 ## 一、基础与原理
 
-### 1. MongoDB 是什么？适合什么场景？
+### 1. MongoDB 是什么？适合什么场景？（初级）
 
 **主问：** MongoDB 是什么？适合什么场景？
 **答**：文档型数据库，数据以 BSON（二进制 JSON）存储，Schema 灵活，原生支持副本集高可用和分片水平扩展。
@@ -20,7 +20,7 @@ kind: qa
 - **不适合**：强关联、多表 join 频繁、复杂事务的核心交易（虽然 4.0+ 支持事务，但性能和使用成本高于 MySQL）。
 - **追问：和 MySQL 怎么选？** 数据结构稳定、强一致事务多 → MySQL；结构灵活、嵌套文档、需要水平扩展、写多 → MongoDB。很多公司两者并用：交易在 MySQL，商品详情、评论、日志在 MongoDB。
 
-### 2. 基本概念和 MySQL 对应关系？
+### 2. 基本概念和 MySQL 对应关系？（初级）
 
 **主问：** 基本概念和 MySQL 对应关系？
 | MySQL | MongoDB |
@@ -33,7 +33,7 @@ kind: qa
 | join | `$lookup`（尽量用嵌入代替） |
 - **追问：ObjectId 结构？** 12 字节：4 字节时间戳（秒）+ 5 字节随机值（每进程唯一）+ 3 字节递增计数器。全局唯一、大致按时间递增，可以从 `_id` 取出创建时间。
 
-### 3. 存储引擎 WiredTiger？
+### 3. 存储引擎 WiredTiger？（高级）
 
 **主问：** 存储引擎 WiredTiger？
 - 3.2 起默认。**文档级并发控制**（乐观锁 + MVCC，写冲突时重试），之前的 MMAPv1 是集合级锁。
@@ -42,7 +42,7 @@ kind: qa
 - **持久化**：**Journal（WAL）** 每 100ms（或 `j:true` 写入时）刷盘；**Checkpoint** 每 60 秒把内存中的数据快照写入数据文件。崩溃恢复 = 最近 checkpoint + 重放 journal。
 - **追问：为什么 MongoDB 用 B 树而 MySQL 用 B+ 树？**（老问题）早期说法是 MongoDB 用 B 树（非叶子也存数据，单点查询可能更快）。实际上 WiredTiger 的实现数据也存在叶子节点、更接近 B+ 树，只是叶子之间没有链表那样用于范围扫描（靠游标在树上遍历）。回答时说明这个演进，比背老结论更加分。
 
-### 4. 索引类型？（必问）
+### 4. 索引类型？（必问）（中级）
 
 **主问：** 索引类型？（必问）
 | 索引 | 说明 |
@@ -60,7 +60,7 @@ kind: qa
 - **追问：怎么看是否走索引？** `explain("executionStats")`：`winningPlan.stage` 是 `IXSCAN` 还是 `COLLSCAN`；`totalKeysExamined` / `totalDocsExamined` / `nReturned` 越接近越好；有 `SORT` stage 说明内存排序。覆盖查询：`PROJECTION_COVERED`，不需要 FETCH。
 - **追问：在线建索引会锁表吗？** 4.2 起建索引只在开始和结束时短暂持有排他锁，中间允许读写。大集合在副本集上建索引可以滚动建（逐个从节点单独建）。
 
-### 5. 数据建模：嵌入还是引用？（必问）
+### 5. 数据建模：嵌入还是引用？（必问）（中级）
 
 **主问：** 数据建模：嵌入还是引用？（必问）
 | | 嵌入（Embed） | 引用（Reference） |
@@ -73,7 +73,7 @@ kind: qa
 - **常见建模模式**：子集模式、扩展引用（冗余常用字段，比如订单里冗余用户名）、**分桶模式**（物联网每小时一个文档存多个点）、属性模式（商品不同属性用 `[{k, v}]` 数组 + 索引）、计算模式、版本模式。
 - **追问：冗余字段如何保持一致？** 低频变更字段才冗余；变更时异步批量更新（`updateMany`），或者接受短暂不一致。
 
-### 6. 事务？
+### 6. 事务？（中级）
 
 **主问：** 事务？
 - 单文档操作天然原子（所以嵌入式建模可以避免事务）。
@@ -84,7 +84,7 @@ kind: qa
 
 ## 二、高可用与扩展
 
-### 7. 副本集原理？（必问）
+### 7. 副本集原理？（必问）（中级）
 
 **主问：** 副本集原理？（必问）
 - 一个 Primary + 多个 Secondary（+ 可选 Arbiter 仲裁节点，只投票不存数据）。所有写到 Primary，记录到 **oplog**（`local.oplog.rs`，固定大小的 capped collection，记录幂等的操作），Secondary 拉取 oplog 重放。
@@ -92,7 +92,7 @@ kind: qa
 - **追问：为什么推荐奇数节点？** 多数派选举，同 ZooKeeper。可以用 2 数据节点 + 1 Arbiter，但 Arbiter 不存数据，一个数据节点挂了后 `w:majority` 写入会失败，生产推荐 3 个数据节点。
 - **追问：oplog 窗口不够会怎样？** Secondary 落后太多，需要的 oplog 已经被覆盖，只能**全量重新同步（initial sync）**。调大 oplog（`replSetResizeOplog`），监控复制延迟（`rs.printSecondaryReplicationInfo()`）。
 
-### 8. 读写关注（Write Concern / Read Concern / Read Preference）？
+### 8. 读写关注（Write Concern / Read Concern / Read Preference）？（高级）
 
 **主问：** 读写关注（Write Concern / Read Concern / Read Preference）？
 | 配置 | 选项 | 说明 |
@@ -108,7 +108,7 @@ kind: qa
 - **追问：`w:1` 下主从切换可能丢数据吗？** 会。旧 Primary 上还没复制到 Secondary 的写入，在它重新加入集群时会被 **rollback**（写到 rollback 目录），客户端以为成功了实际丢失。核心数据用 `w:majority`。
 - **追问：读 Secondary 有什么问题？** 复制延迟导致读到旧数据（写后立即读读不到）；需要"读自己的写"时用 `primary` 或因果一致性会话（causal consistency session）。
 
-### 9. 分片集群架构？（必问）
+### 9. 分片集群架构？（必问）（高级）
 
 **主问：** 分片集群架构？（必问）
 - **mongos**：路由，无状态，客户端连它；**Config Server**（副本集）：存元数据（分片键范围到分片的映射）；**Shard**（每个分片是一个副本集）：存数据。

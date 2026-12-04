@@ -5,13 +5,44 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>cywbruce</title>
     <script>
-      // 墨水屏（Kindle 等）尽早打标记，CSS 据此去掉渐变 / 过渡 / 平滑滚动
-      try {
-        var mq = window.matchMedia;
-        if ((mq && (mq('(monochrome)').matches || mq('(update: slow)').matches)) || /Kindle|Silk|KFAPWI/i.test(navigator.userAgent)) {
-          document.documentElement.className += ' kindle-device';
+      // Kindle / 墨水屏：尽早打标记；支持 ?kindle=1 / ?kindle=0 手动开关（记在 localStorage）。
+      // 用 ES5 写：老 Kindle 浏览器可能不执行 module 脚本，这段仍能运行。
+      (function () {
+        var root = document.documentElement, on = false;
+        try {
+          var m = /[?&]kindle=([01])/.exec(location.search);
+          if (m) localStorage.setItem('kindle', m[1]);
+          var saved = localStorage.getItem('kindle');
+          if (saved === '1') on = true;
+          else if (saved !== '0') {
+            var mq = window.matchMedia;
+            on = /Kindle|Silk|KFAPWI/i.test(navigator.userAgent) ||
+              !!(mq && (mq('(monochrome)').matches || mq('(update: slow)').matches));
+          }
+        } catch (e) {}
+        if (!on) return;
+        root.className += ' kindle-device';
+
+        // 点击反馈：墨水屏看不到 :active，按下时把按钮反色并保持一会儿
+        function target(el) {
+          while (el && el !== document) {
+            var tag = el.tagName;
+            if (tag === 'A' || tag === 'BUTTON' || tag === 'SUMMARY') return el;
+            el = el.parentNode;
+          }
+          return null;
         }
-      } catch (e) {}
+        function hit(e) {
+          var el = target(e.target);
+          if (!el || /(^| )tap-hit( |$)/.test(el.className)) return;
+          el.className += ' tap-hit';
+          setTimeout(function () {
+            el.className = el.className.replace(/ ?tap-hit/g, '');
+          }, 1200);
+        }
+        document.addEventListener('touchstart', hit, true);
+        document.addEventListener('mousedown', hit, true);
+      })();
     </script>
   </head>
   <body>

@@ -12,7 +12,7 @@ kind: qa
 
 ## 一、Spring 核心
 
-### 1. IoC 和 DI 是什么？
+### 1. IoC 和 DI 是什么？（初级）
 
 **主问：** IoC 和 DI 是什么？
 **答**：IoC（控制反转）是把对象的创建和依赖管理交给容器，DI（依赖注入）是实现方式：容器在创建 Bean 时把它依赖的对象注入进来。好处是解耦、便于测试和替换实现、统一管理生命周期。
@@ -20,7 +20,7 @@ kind: qa
 - **追问：注入方式？推荐哪种？** 构造器注入（推荐：依赖不可变、不会是 null、便于测试、能暴露循环依赖）、Setter 注入（可选依赖）、字段注入（`@Autowired` 字段，不推荐）。
 - **追问：`@Autowired` 和 `@Resource` 区别？** `@Autowired` 是 Spring 的，按类型注入，多个实现用 `@Qualifier` 或 `@Primary`；`@Resource` 是 JSR-250（Jakarta），默认按名称，找不到再按类型。
 
-### 2. Bean 的生命周期？（必问）
+### 2. Bean 的生命周期？（必问）（中级）
 
 **主问：** Bean 的生命周期？（必问）
 1. **实例化**：通过构造器或工厂方法创建对象（`InstantiationAwareBeanPostProcessor` 可以干预）。
@@ -34,7 +34,7 @@ kind: qa
 - **追问：作用域？** singleton（默认）、prototype（每次获取新建，Spring 不管理销毁）、request、session、application。
 - **追问：单例 Bean 线程安全吗？** 不保证。无状态 Bean（只有注入的依赖，没有可变成员变量）是安全的；有状态的用 ThreadLocal、prototype 或加锁。
 
-### 3. 循环依赖怎么解决？三级缓存？（必问）
+### 3. 循环依赖怎么解决？三级缓存？（必问）（高级）
 
 **主问：** 循环依赖怎么解决？三级缓存？（必问）
 **三级缓存**：
@@ -49,7 +49,7 @@ kind: qa
 - **追问：哪些循环依赖解决不了？** 构造器注入（实例化前就要依赖，没法提前暴露）、prototype 作用域、`@Async` 的 Bean（代理由另一个后置处理器生成，提前暴露的引用和最终对象不一致，会报错）。
 - **追问：Spring Boot 2.6+ 怎么处理？** 默认禁止循环依赖（`spring.main.allow-circular-references=false`），启动报错。官方态度是循环依赖是设计问题，应该重构（提取公共逻辑、用事件、`@Lazy` 注入代理）。
 
-### 4. AOP 原理？JDK 代理和 CGLIB？
+### 4. AOP 原理？JDK 代理和 CGLIB？（中级）
 
 **主问：** AOP 原理？JDK 代理和 CGLIB？
 - **原理**：`AnnotationAwareAspectJAutoProxyCreator`（一个 BeanPostProcessor）在 Bean 初始化后判断是否匹配切面，匹配就生成代理对象替换原 Bean。调用时代理按拦截器链（责任链）执行通知：Around → Before → 目标方法 → AfterReturning / AfterThrowing → After。
@@ -58,7 +58,7 @@ kind: qa
 - **追问：同类内部调用 AOP 为什么失效？** `this.method()` 调的是原始对象，不经过代理。解决：注入自己（`@Lazy` 自注入）、`AopContext.currentProxy()`（需 `exposeProxy=true`）、把方法拆到另一个 Bean。
 - **追问：多个切面执行顺序？** `@Order` 值小的在外层（先进后出）。
 
-### 5. Spring 事务原理和失效场景？（必问）
+### 5. Spring 事务原理和失效场景？（必问）（中级）
 
 **主问：** Spring 事务原理和失效场景？（必问）
 **原理**：`@Transactional` 通过 AOP 代理，`TransactionInterceptor` 在方法前开启事务（从 DataSource 取连接、`setAutoCommit(false)`，绑定到 ThreadLocal——`TransactionSynchronizationManager`），方法正常返回提交，抛异常回滚。
@@ -75,7 +75,7 @@ kind: qa
 | 数据库引擎不支持 | MyISAM |
 | 传播行为设置错 | `NOT_SUPPORTED`、`NEVER` |
 
-### 6. 事务传播行为？
+### 6. 事务传播行为？（初级）
 
 **主问：** 事务传播行为？
 | 传播行为 | 说明 |
@@ -90,13 +90,13 @@ kind: qa
 - **追问：A（REQUIRED）调用 B（REQUIRED），B 抛异常被 A catch 了，结果？** 抛 `UnexpectedRollbackException: Transaction silently rolled back`。因为 B 抛异常时已经把共享事务标记为 rollback-only，A 提交时发现标记只能回滚。想让 B 失败不影响 A，B 要用 REQUIRES_NEW 或 NESTED。
 - **追问：REQUIRES_NEW 和 NESTED 区别？** REQUIRES_NEW 是完全独立的新事务（新连接），父回滚不影响已提交的子事务；NESTED 是同一个事务的 savepoint，父回滚子也回滚。
 
-### 7. Spring MVC 请求处理流程？
+### 7. Spring MVC 请求处理流程？（初级）
 
 **主问：** Spring MVC 请求处理流程？
 `DispatcherServlet` → `HandlerMapping` 找到 Handler 和拦截器链 → `HandlerAdapter` 执行（参数解析 `HandlerMethodArgumentResolver`、`@RequestBody` 用 `HttpMessageConverter`）→ 拦截器 `preHandle` / `postHandle` / `afterCompletion` → 返回值处理（`@ResponseBody` 直接写 JSON，否则 ViewResolver 渲染视图）→ 异常交给 `HandlerExceptionResolver`（`@ControllerAdvice`）。
 - **追问：Filter 和 Interceptor 区别？** Filter 是 Servlet 规范，在 DispatcherServlet 之前，作用于所有请求；Interceptor 是 Spring 的，在 DispatcherServlet 之后、Controller 前后，可以拿到 Handler 信息和 Spring Bean。
 
-### 8. Spring 用了哪些设计模式？
+### 8. Spring 用了哪些设计模式？（中级）
 
 **主问：** Spring 用了哪些设计模式？
 工厂（BeanFactory）、单例（Bean）、代理（AOP）、模板方法（JdbcTemplate、RestTemplate）、观察者（ApplicationEvent）、适配器（HandlerAdapter）、责任链（拦截器链、Filter）、策略（Resource、实例化策略）、装饰器（BeanWrapper）。
@@ -105,7 +105,7 @@ kind: qa
 
 ## 二、Spring Boot
 
-### 9. 自动配置原理？（必问）
+### 9. 自动配置原理？（必问）（高级）
 
 **主问：** 自动配置原理？（必问）
 1. `@SpringBootApplication` = `@SpringBootConfiguration` + `@ComponentScan` + `@EnableAutoConfiguration`。
@@ -116,7 +116,7 @@ kind: qa
 - **追问：怎么让自定义的配置覆盖自动配置？** 自己定义同类型 Bean，自动配置上的 `@ConditionalOnMissingBean` 会让它不生效；或者 `exclude`。
 - **追问：怎么看哪些自动配置生效了？** 启动加 `--debug`，看 Conditions Evaluation Report；或 Actuator `/actuator/conditions`。
 
-### 10. Spring Boot 启动流程？
+### 10. Spring Boot 启动流程？（高级）
 
 **主问：** Spring Boot 启动流程？
 1. `new SpringApplication()`：推断应用类型（Servlet / Reactive）、加载 `ApplicationContextInitializer` 和 `ApplicationListener`、推断 main 类。
@@ -131,12 +131,12 @@ kind: qa
    - 发布 ready 事件。
 - **追问：内嵌 Tomcat 什么时候启动？** `ServletWebServerApplicationContext.onRefresh()` 创建 WebServer，`finishRefresh` 阶段开始监听端口。
 
-### 11. 配置文件加载优先级？
+### 11. 配置文件加载优先级？（初级）
 
 **主问：** 配置文件加载优先级？
 命令行参数 > `SPRING_APPLICATION_JSON` > 系统属性 > 环境变量 > jar 包外 `application-{profile}.yml` > jar 包外 `application.yml` > jar 包内 profile 配置 > jar 包内 `application.yml` > `@PropertySource` > 默认值。即"外部覆盖内部，profile 覆盖默认"。
 
-### 12. 怎么写一个 Starter？
+### 12. 怎么写一个 Starter？（中级）
 
 **主问：** 怎么写一个 Starter？
 1. `xxx-spring-boot-autoconfigure` 模块：`@AutoConfiguration` 配置类 + `@ConfigurationProperties` 属性类 + 条件注解。
@@ -148,7 +148,7 @@ kind: qa
 
 ## 三、Spring Cloud（微服务）
 
-### 13. 微服务核心组件？
+### 13. 微服务核心组件？（初级）
 
 **主问：** 微服务核心组件？
 | 能力 | Spring Cloud Alibaba | Spring Cloud Netflix / 官方 |
@@ -162,7 +162,7 @@ kind: qa
 | 分布式事务 | Seata | — |
 | 链路追踪 | SkyWalking | Micrometer Tracing + Zipkin |
 
-### 14. Nacos 注册中心原理？AP 还是 CP？
+### 14. Nacos 注册中心原理？AP 还是 CP？（高级）
 
 **主问：** Nacos 注册中心原理？AP 还是 CP？
 - 临时实例（默认）用 **Distro 协议（AP）**：客户端心跳续约（1.x 每 5 秒 HTTP 心跳；2.x gRPC 长连接），节点间异步复制，适合服务发现（宁可拿到旧数据也要可用）。
@@ -171,13 +171,13 @@ kind: qa
 - **追问：和 Eureka、ZooKeeper 比？** Eureka 纯 AP，自我保护机制；ZK 是 CP，Leader 选举期间不可用，不适合服务发现。
 - **追问：服务下线了调用方还在调用？** 客户端缓存未更新的窗口期。优雅下线：先从注册中心摘除，等待几秒（让调用方刷新），再停止进程；配合负载均衡重试。
 
-### 15. Feign 原理？
+### 15. Feign 原理？（中级）
 
 **主问：** Feign 原理？
 `@EnableFeignClients` 扫描接口，为每个接口生成 JDK 动态代理；调用时解析方法上的注解组装 HTTP 请求，经过拦截器（传递 Token、traceId），通过 LoadBalancer 选实例，用 HTTP 客户端（默认 HttpURLConnection，生产换 OkHttp / Apache HttpClient 连接池）发送，再解码响应。
 - **追问：超时和重试？** 配置 `connectTimeout`、`readTimeout`；重试要注意接口幂等（非幂等的 POST 不要重试）。
 
-### 16. 熔断、降级、限流？
+### 16. 熔断、降级、限流？（中级）
 
 **主问：** 熔断、降级、限流？
 - **限流**：控制进入的请求量（QPS、并发线程数），算法有令牌桶、漏桶、滑动窗口。
@@ -186,7 +186,7 @@ kind: qa
 - **追问：为什么要熔断？** 防止**雪崩**：下游慢导致调用方线程全部阻塞，进而上游也被拖垮。
 - **追问：Sentinel 和 Hystrix 区别？** Hystrix 基于线程池隔离（开销大），已停更；Sentinel 基于信号量和滑动窗口统计，支持控制台动态规则、热点参数限流、系统自适应保护。
 
-### 17. Gateway 原理？
+### 17. Gateway 原理？（高级）
 
 **主问：** Gateway 原理？
 基于 WebFlux（Netty 非阻塞）。核心概念：Route（路由）、Predicate（匹配条件：路径、Header、时间）、Filter（GatewayFilter 单路由、GlobalFilter 全局：鉴权、限流、日志、灰度）。
