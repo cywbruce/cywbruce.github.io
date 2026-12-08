@@ -91,6 +91,16 @@ export const zh = {
   'area.architect': '架构与设计',
   'area.ai': 'AI',
   'area.misc': '其他',
+  'home.entry.practice': '开始刷题',
+  'home.entry.practice.desc': '全部题目按方向 × 级别筛选，点题直达答案',
+  'home.entry.prep': '实战题库',
+  'home.entry.prep.desc': 'Redis、MySQL、MQ、JVM 等 20 份：原理 + 场景题 + 代码',
+  'home.entry.lab': '面试定级体系',
+  'home.entry.lab.desc': '42 套追问链，按 L1–L5 判断深度',
+  'home.entry.notes': '技术笔记',
+  'home.entry.notes.desc': '后端、前端、架构、AI 的专题文章，按栏目浏览',
+  'home.unit.questions': ' 题',
+  'home.unit.posts': ' 篇',
 } as const;
 
 export type MessageKey = keyof typeof zh;

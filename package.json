@@ -8,7 +8,8 @@
     "build": "vite build && tsx scripts/prerender.ts",
     "preview": "vite preview",
     "test": "vitest run",
-    "prerender": "tsx scripts/prerender.ts"
+    "prerender": "tsx scripts/prerender.ts",
+    "offline": "tsx scripts/build-epub.ts"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",

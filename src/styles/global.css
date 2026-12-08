@@ -1403,7 +1403,8 @@ html.kindle-device .tap-hit { outline: 4px solid #000; outline-offset: 2px; }
 html.kindle-device .feature-grid .feature-card.tap-hit .feature-card-new { background: #fff !important; color: #000 !important; }
 
 /* ---- 14. 电脑 / 手机：H5 样式下的悬停与按下反馈（墨水屏用上面的 .tap-hit） ---- */
-html.kindle-device:not(.eink) body { background: #f4f4f4; }
+/* H5 区域外的背景和内容区保持一致（纯白），宽屏 Kindle 上不再出现灰边 */
+html.kindle-device, html.kindle-device body, html.kindle-device #root { background: #fff !important; }
 html.kindle-device:not(.eink) .site { background: #fff; min-height: 100vh; }
 html.kindle-device:not(.eink) a:hover,
 html.kindle-device:not(.eink) button:hover { opacity: 0.75; }
@@ -1412,4 +1413,34 @@ html.kindle-device:not(.eink) button:active { opacity: 0.5; }
 
 /* ---- 15. 电脑大屏：85% 太宽时限制在 960px，保证一行不超过约 34 个字 ---- */
 html.kindle-device:not(.eink) .site { max-width: 960px; }
+
+/* ---- 首页 v3：4 个主入口 + 最近更新 + 折叠的全部栏目 ---- */
+.home-entries { display: block; margin: 0 0 1.8rem; }
+.home-entry { display: block; position: relative; margin: 0 0 0.8rem; padding: 1rem 2.4rem 1rem 1.1rem; border: 1.5px solid #000; border-radius: 12px; color: #000; text-decoration: none; }
+.home-entry::after { content: "›"; position: absolute; right: 1rem; top: 50%; margin-top: -0.75em; font-size: 1.6em; line-height: 1.5em; }
+.home-entry.is-primary { background: #000; color: #fff; }
+.home-entry-title { font-size: 1.2rem; font-weight: 800; }
+.home-entry-count { margin-left: 0.6rem; font-size: 0.9rem; }
+.home-entry-desc { display: block; margin-top: 0.3rem; font-size: 0.9rem; line-height: 1.6; }
+.home-all { margin: 0 0 1.5rem; border-top: 2px solid #000; }
+.home-all-head { display: block; padding: 0.9rem 0; font-size: 1.1rem; font-weight: 800; cursor: pointer; list-style: none; }
+.home-all-head::-webkit-details-marker { display: none; }
+.home-all-head::after { content: " ▸"; }
+.home-all[open] > .home-all-head::after { content: " ▾"; }
+
+html.kindle-device .home-lead { margin: 8px 0 32px; text-align: left; }
+html.kindle-device .home-entries { margin: 0 0 44px; }
+html.kindle-device .home-entry { display: block; position: relative; box-sizing: border-box; margin: 0 0 20px; padding: 26px 70px 26px 28px; border: 3px solid #000; border-radius: 16px; background: #fff; color: #000; text-decoration: none; }
+html.kindle-device .home-entry::after { content: "›"; position: absolute; right: 26px; top: 50%; margin-top: -30px; font-size: 52px; line-height: 60px; }
+html.kindle-device .home-entry.is-primary { background: #000; color: #fff; }
+html.kindle-device .home-entry.is-primary * { color: #fff; }
+html.kindle-device .home-entry-title { display: inline; font-size: 32px; font-weight: 800; line-height: 1.4; }
+html.kindle-device .home-entry-count { display: inline; margin-left: 14px; font-size: 24px; }
+html.kindle-device .home-entry-desc { display: block; margin-top: 10px; font-size: 24px; line-height: 1.7; }
+html.kindle-device .home-section-title { display: block; margin: 0 0 8px; padding: 0 0 0 18px; border-left: 8px solid #000; font-size: 30px; }
+html.kindle-device .home-all { margin: 0 0 32px; border: 0; border-top: 3px solid #000; }
+html.kindle-device .home-all-head { display: block; padding: 28px 0; font-size: 30px; font-weight: 800; }
+html.kindle-device .home-all .area-card { margin: 0 0 28px; }
+html.kindle-device .tap-hit.home-entry, html.kindle-device .home-entry.tap-hit * { background: #000 !important; color: #fff !important; }
+html.kindle-device .home-entry.is-primary.tap-hit, html.kindle-device .home-entry.is-primary.tap-hit * { background: #fff !important; color: #000 !important; }
 
