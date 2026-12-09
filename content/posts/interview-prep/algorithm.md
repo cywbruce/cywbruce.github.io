@@ -8,6 +8,8 @@ interview: false
 ---
 
 > 后端面试手撕题以 LeetCode Hot 100 / 剑指 Offer 为主，难度集中在 Easy ~ Medium。本文按**题型模板**组织：先掌握模板，再刷对应题目。每道题给出：思路 → 复杂度 → 代码 → 常见追问。
+>
+> **今天就要笔试、刚开始刷题？** 先看[Java 算法笔试急救速成](/posts/interview-prep/algorithm-crash-course/)，按题型判断和核心模板快速过一遍，再回来做本篇完整题库。
 
 ---
 
