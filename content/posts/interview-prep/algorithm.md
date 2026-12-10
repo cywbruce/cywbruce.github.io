@@ -15,7 +15,7 @@ interview: false
 > 2. 用「题型识别表」练"看题想算法"，再按章节刷题，每章先背模板。
 > 3. 考前一天只看文末的「考前速记表」：每题一句话核心思路。
 >
-> **今天就要笔试？** 先看[Java 算法笔试急救速成](/posts/interview-prep/algorithm-crash-course/)。
+> **今天就要笔试？** 先看[Java 算法笔试急救速成](/posts/interview-prep/algorithm-crash-course/)。只想过一遍套路，看[算法精简版：骨架模板 + 典型题](/posts/interview-prep/algorithm-cheatsheet/)。
 
 ---
 
