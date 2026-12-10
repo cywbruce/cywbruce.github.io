@@ -87,6 +87,12 @@ const VALID_ATTR = /^[a-zA-Z_][a-zA-Z0-9_.-]*$/;
 /** 去掉脚本和行内事件；把非法标签还原成文字；只保留标题的 id */
 function sanitize(box: any, document: any): void {
   box.querySelectorAll('script, style, iframe, object, embed').forEach((el: any) => el.remove());
+  // 网页专用的展示增强，电子书里去掉：「回到目录」链接指向网页目录；折叠代码在阅读器里展开不可靠，直接展开
+  box.querySelectorAll('.back-to-toc').forEach((el: any) => el.remove());
+  box.querySelectorAll('details.code-fold').forEach((el: any) => {
+    el.querySelector('summary')?.remove();
+    el.replaceWith(...Array.from(el.childNodes));
+  });
   for (const el of Array.from(box.querySelectorAll('*')) as any[]) {
     if (!VALID_TAG.test(el.localName)) {
       el.replaceWith(document.createTextNode(`<${el.localName}>`), ...Array.from(el.childNodes));

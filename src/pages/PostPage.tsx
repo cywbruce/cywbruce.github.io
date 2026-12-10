@@ -39,6 +39,17 @@ export function PostPage() {
   const html = usePostHtml(post);
   const toc = useMemo(() => (html ? extractToc(html) : []), [html]);
   const h2Count = toc.filter((x) => x.level === 2).length;
+  /** 二级标题为一组，组内三级标题折叠；没有二级标题的文章就是平铺列表 */
+  const tocTree = useMemo(() => {
+    type Node = { id: string; text: string; level: number; children: { id: string; text: string }[] };
+    const out: Node[] = [];
+    for (const item of toc) {
+      const last = out[out.length - 1];
+      if (item.level === 3 && last && last.level === 2) last.children.push(item);
+      else out.push({ ...item, children: [] });
+    }
+    return out;
+  }, [toc]);
   const tocRef = useRef<HTMLDetailsElement>(null);
   const showFloat = useScrolledPast(toc.length >= MIN_TOC);
 
@@ -97,17 +108,35 @@ export function PostPage() {
       <h1>{post.title}</h1>
       <time dateTime={post.date}>{post.date}</time>
       {toc.length >= MIN_TOC ? (
-        <details className="post-toc" ref={tocRef}>
+        <details className="post-toc" id="post-toc" ref={tocRef}>
           <summary className="post-toc-head">
             {t('post.toc')}
             <span className="post-toc-count">{h2Count > 0 ? h2Count : toc.length}</span>
           </summary>
           <ol className="post-toc-list">
-            {toc.map((item) => (
-              <li key={item.id} className={item.level === 3 ? 'post-toc-item is-h3' : 'post-toc-item'}>
-                <a href={`#${item.id}`}>{decode(item.text)}</a>
-              </li>
-            ))}
+            {tocTree.map((sec) =>
+              sec.children.length > 0 ? (
+                <li key={sec.id} className="post-toc-item has-children">
+                  <details className="post-toc-sub">
+                    <summary>
+                      <a href={`#${sec.id}`}>{decode(sec.text)}</a>
+                      <span className="post-toc-sub-count">{sec.children.length}</span>
+                    </summary>
+                    <ol>
+                      {sec.children.map((c) => (
+                        <li key={c.id} className="post-toc-item is-h3">
+                          <a href={`#${c.id}`}>{decode(c.text)}</a>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                </li>
+              ) : (
+                <li key={sec.id} className={sec.level === 3 ? 'post-toc-item is-h3' : 'post-toc-item'}>
+                  <a href={`#${sec.id}`}>{decode(sec.text)}</a>
+                </li>
+              ),
+            )}
           </ol>
         </details>
       ) : null}

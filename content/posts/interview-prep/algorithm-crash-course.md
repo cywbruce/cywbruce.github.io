@@ -9,7 +9,7 @@ interview: false
 
 > **先别试图一下午学完所有算法。** 笔试的目标是尽可能拿到确定的分：先读懂输入输出、先做能做的题、用熟悉的模板解决常见题，再检查边界。本文面向刚开始刷题的人：每类题都会从「题目在问什么 → 为什么想到这个算法 → 拿小例子手推 → 代码每一步做什么 → 常见错误」讲起。先理解流程，再记模板；不要只背代码。
 
-> **怎么使用：** 先看第一、二节，确保会读题和处理输入；然后按顺序学习哈希、滑窗、前缀和、二分、贪心、搜索、DP，再看栈、链表、堆、回溯和二叉树。时间很紧就先看第十二节的学习计划，按计划挑重点。每看一题，先遮住代码，自己用文中的小例子走一遍，再打开代码核对。想一页看完所有套路，参见[算法精简版：骨架模板 + 典型题](/posts/interview-prep/algorithm-cheatsheet/)；想看更多题型和进阶题解，参见[算法高频题完整指南](/posts/interview-prep/algorithm/)；华为 OD 机考可继续看[机考应对方法](/posts/huawei-od/algorithm-exam-playbook/)和[塔基 1–10 题解](/posts/huawei-od/tower-base-01-10/)。
+> **怎么使用：** 先看第一、二节，确保会读题和处理输入；然后按顺序学习哈希、滑窗、前缀和、二分、贪心、搜索、DP，再看栈、链表、堆、回溯和二叉树。时间很紧就先看第十二节的学习计划，按计划挑重点。每看一题，先遮住代码，自己用文中的小例子走一遍，再打开代码核对。想一页看完所有套路，参见[算法精简版：骨架模板 + 典型题](/posts/interview-prep/algorithm-cheatsheet/)；想看更多题型和进阶题解，参见[算法高频题完整指南](/posts/interview-prep/algorithm/)。
 
 ## 一、临考先记住这套答题流程
 
@@ -47,7 +47,7 @@ interview: false
 
 笔试若给的是 `Main` 程序（ACM 模式），类名必须是 `Main`，不要写 `package`。这个模板按空白字符切分 token，适用于整数、单词等常见输入；若题目要求保留一整行（行内包含空格），改用 `BufferedReader.readLine()` 读取该行。
 
-**先看清平台给你的代码形状。** LeetCode 常给 `class Solution` 和方法签名，只需补方法；牛客/华为 OD/ACM 常要求自己写 `public class Main`、读标准输入并打印结果。不要把 LeetCode 的方法答案原样提交到 ACM 平台。
+**先看清平台给你的代码形状。** LeetCode 常给 `class Solution` 和方法签名，只需补方法；ACM 模式的笔试平台常要求自己写 `public class Main`、读标准输入并打印结果。不要把 LeetCode 的方法答案原样提交到 ACM 平台。
 
 比如输入：
 
@@ -1040,4 +1040,4 @@ static long hours(int[] piles, int k) {
 - **Java**：结果或累加可能溢出就用 `long`；大输入不用 `Scanner`；比较器不要写减法；字符串比较用 `equals`。
 - **时间不够**：先保证输入输出、基础边界和一两道简单题正确；不要在一道难题上耗完整场。暴力解能拿部分分就先交。
 
-更多题型和进阶题解见[算法高频题：分类模板 + 高频题 + Java 实现](/posts/interview-prep/algorithm/)（104 题，含考前速记表），机考专题见[华为 OD 50 题清单](/posts/huawei-od/checklist-50/)。
+更多题型和进阶题解见[算法高频题：分类模板 + 高频题 + Java 实现](/posts/interview-prep/algorithm/)（104 题，含考前速记表）。
