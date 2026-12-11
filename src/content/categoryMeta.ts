@@ -12,6 +12,7 @@ const META: Record<string, Meta> = {
   'interview-prep': { zh: '实战题库', en: 'Practice Bank', area: 'system', order: 1 },
   'interview-lab': { zh: '面试定级体系', en: 'Grading System', area: 'system', order: 2 },
   guides: { zh: '学习路线与指南', en: 'Guides', area: 'system', order: 3 },
+  'algorithm-exam': { zh: '算法笔试', en: 'Algorithm Exams', area: 'system', order: 4 },
   java: { zh: 'Java', en: 'Java', area: 'backend', order: 1 },
   spring: { zh: 'Spring', en: 'Spring', area: 'backend', order: 2 },
   mysql: { zh: 'MySQL', en: 'MySQL', area: 'backend', order: 3 },
@@ -26,7 +27,6 @@ const META: Record<string, Meta> = {
   architect: { zh: '架构师', en: 'Architect', area: 'architect', order: 2 },
   'design-patterns': { zh: '设计模式', en: 'Design Patterns', area: 'architect', order: 3 },
   ai: { zh: 'AI 工程', en: 'AI Engineering', area: 'ai', order: 1 },
-  'huawei-od': { zh: '华为 OD 机考', en: 'Huawei OD', area: 'misc', order: 1 },
   [UNCATEGORIZED_ID]: { zh: '随笔', en: 'Notes', area: 'misc', order: 99 },
 };
 

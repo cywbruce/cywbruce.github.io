@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { usePostHtml, usePosts } from '../content/PostsContext';
 import { useLocale } from '../i18n/LocaleContext';
@@ -51,18 +51,7 @@ export function PostPage() {
     return out;
   }, [toc]);
   const tocRef = useRef<HTMLDetailsElement>(null);
-  const showFloat = useScrolledPast(toc.length >= MIN_TOC);
 
-  /** 回到目录：展开并滚到目录位置；没有目录时回到页首 */
-  const goToc = () => {
-    const el = tocRef.current;
-    if (el) {
-      el.open = true;
-      el.scrollIntoView({ block: 'start' });
-    } else {
-      window.scrollTo(0, 0);
-    }
-  };
 
   useEffect(() => {
     if (!post || !hash || html === undefined) {
@@ -148,43 +137,6 @@ export function PostPage() {
           dangerouslySetInnerHTML={{ __html: html }}
         />
       )}
-      {showFloat ? (
-        <div className="post-float">
-          <button type="button" className="post-float-btn" onClick={goToc} aria-label={t('post.toToc')}>
-            {t('post.toToc')}
-          </button>
-          <button type="button" className="post-float-btn" onClick={() => window.scrollTo(0, 0)} aria-label={t('post.toTop')}>
-            ↑
-          </button>
-        </div>
-      ) : null}
     </article>
   );
-}
-
-/** 滚过一屏后返回 true；只在越过阈值时更新状态，避免滚动时频繁重渲染（Kindle 友好） */
-function useScrolledPast(enabled: boolean): boolean {
-  const [past, setPast] = useState(false);
-  useEffect(() => {
-    if (!enabled) {
-      setPast(false);
-      return;
-    }
-    let ticking = false;
-    const check = () => {
-      ticking = false;
-      const next = window.scrollY > window.innerHeight;
-      setPast((prev) => (prev === next ? prev : next));
-    };
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        window.requestAnimationFrame(check);
-      }
-    };
-    check();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [enabled]);
-  return past;
 }

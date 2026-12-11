@@ -1215,12 +1215,6 @@ html.kindle-device *::after {
 .post-toc-item:not(.is-h3) { font-weight: 600; }
 html.kindle-device .post-toc-list { max-height: none; }
 
-/* ---- post: 右下角悬浮按钮（目录 / 回到顶部） ---- */
-.post-float { position: fixed; right: 1rem; bottom: 1.25rem; z-index: 30; display: flex; flex-direction: column; gap: 0.5rem; }
-.post-float-btn { min-width: 3rem; min-height: 3rem; padding: 0 0.85rem; border: 1.5px solid var(--border-strong); border-radius: 999px; background: #fff; color: var(--fg); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
-.post-float-btn:active { background: var(--tap-bg); }
-html.kindle-device .post-float-btn { border: 2px solid #000; min-width: 3.25rem; min-height: 3.25rem; }
-@media print { .post-float { display: none; } }
 
 /* =====================================================================
    Kindle 模式：H5 阅读页样式（html.kindle-device）
@@ -1392,9 +1386,6 @@ html.kindle-device .post-toc-item { margin: 0; }
 html.kindle-device .post-toc-item a { display: block; padding: 18px 0; border-bottom: 1px solid #000; font-size: 26px; line-height: 1.6; text-decoration: none; }
 html.kindle-device .post-toc-item.is-h3 a { padding-left: 32px; font-size: 24px; font-weight: 400; }
 
-/* ---- 12. 右下角悬浮按钮 ---- */
-html.kindle-device .post-float { position: fixed; right: 20px; bottom: 28px; display: block; }
-html.kindle-device .post-float-btn { display: block; box-sizing: border-box; width: 96px; height: 96px; min-width: 0; min-height: 0; margin: 0 0 16px; padding: 0; border: 3px solid #000; border-radius: 48px; background: #fff; color: #000; font-size: 24px; font-weight: 800; line-height: 1.2; text-align: center; }
 
 /* ---- 13. 按下反馈：脚本按下时加 .tap-hit，反色约 1 秒，墨水屏看得见 ---- */
 html.kindle-device .tap-hit,
@@ -1495,4 +1486,25 @@ html.kindle-device .post-body .table-wrap.is-wide td { padding: 8px 0; border: 0
 html.kindle-device .post-body .table-wrap.is-wide td:last-child { border-bottom: 0; }
 html.kindle-device .post-body .table-wrap.is-wide td[data-label]::before { content: attr(data-label) "："; font-weight: 800; }
 @media print { .post-body details.code-fold > pre { display: block; } .back-to-toc { display: none; } }
+
+/* ---- 快速滚动条（index.html 里的脚本生成，所有页面都有） ---- */
+.qs-bar { position: fixed; right: 0.6rem; top: 50%; z-index: 40; width: 3rem; margin-top: -10rem; }
+.qs-bar.is-hidden { display: none; }
+.qs-btn { display: block; box-sizing: border-box; width: 100%; height: 2.8rem; margin: 0 0 0.35rem; padding: 0; border: 1.5px solid #000; border-radius: 0.5rem; background: #fff; color: #000; font: inherit; font-size: 0.85rem; font-weight: 700; line-height: 1; text-align: center; cursor: pointer; opacity: 0.9; }
+.qs-btn:active { background: #000; color: #fff; }
+.qs-pct { font-size: 0.75rem; }
+.qs-panel { display: none; position: fixed; left: 50%; top: 50%; z-index: 50; width: 18rem; margin: -11rem 0 0 -9rem; padding: 0.8rem; border: 2px solid #000; border-radius: 0.8rem; background: #fff; }
+.qs-panel-title { margin: 0 0 0.5rem; font-weight: 700; text-align: center; }
+.qs-panel .qs-btn { display: inline-block; width: 31%; margin: 0 1% 0.5rem; opacity: 1; }
+@media print { .qs-bar, .qs-panel { display: none !important; } }
+
+/* H5 / Kindle 模式：按钮放大，方便点 */
+html.kindle-device .qs-bar { right: 10px; width: 88px; margin-top: -270px; }
+html.kindle-device .qs-btn { height: 80px; margin: 0 0 10px; border: 3px solid #000; border-radius: 14px; font-size: 26px; }
+html.kindle-device .qs-pct { font-size: 22px; }
+html.kindle-device .qs-panel { width: 560px; margin: -330px 0 0 -280px; padding: 24px; border: 3px solid #000; border-radius: 18px; }
+html.kindle-device .qs-panel-title { margin: 0 0 16px; font-size: 28px; }
+html.kindle-device .qs-panel .qs-btn { width: 30%; margin: 0 1.5% 16px; font-size: 26px; }
+/* 正文右侧给滚动条留出位置，避免挡住文字 */
+html.kindle-device .site-main { padding-right: 100px; }
 

@@ -1,15 +1,15 @@
 ---
-title: "华为 OD 塔基 1–10 题解：题目、思路与 Java 答案"
+title: "算法笔试基础 1–10 题解：题目、思路与 Java 答案"
 date: 2026-12-03
-order: 3
-summary: "塔基 1–10 的题意摘要、解题思路、完整 Java ACM 代码、复杂度与易错点，代码已编译并跑样例验证"
+order: 6
+summary: "基础 1–10 的题意摘要、解题思路、完整 Java ACM 代码、复杂度与易错点，代码已编译并跑样例验证"
 kind: qa
 interview: false
 ---
 
-> 社区题号非官方，仅用于搜索定位。下面题意按搜索关键词核对过，代码均为 ACM 模式完整 `Main` 类（牛客/OD 系统直接粘贴可跑）；核心代码模式只保留函数体、`return` 结果即可。
+> 社区题号非官方，仅用于搜索定位。下面题意按搜索关键词核对过，代码均为 ACM 模式完整 `Main` 类（ACM 模式的判题系统直接粘贴可跑）；核心代码模式只保留函数体、`return` 结果即可。
 >
-> 刷题顺序见 [50 题刷题清单](/posts/huawei-od/checklist-50/)，答题方法见 [算法考题怎么应对、怎么快速学会](/posts/huawei-od/algorithm-exam-playbook/)。
+> 刷题顺序见 [50 题刷题清单](/posts/algorithm-exam/checklist-50/)，答题方法见 [急救速成 · 怎么应对算法笔试](/posts/algorithm-exam/crash-course/)。
 
 ## 通用读入模板（ACM 模式）
 

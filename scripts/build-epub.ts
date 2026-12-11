@@ -1,9 +1,10 @@
 /**
  * 生成离线电子书：npm run offline
  *
- * 读取 content/posts 下全部文章（和网站同一套 Markdown 渲染），按栏目拆成三本 EPUB：
+ * 读取 content/posts 下全部文章（和网站同一套 Markdown 渲染），按栏目拆成四本 EPUB：
  *   offline/cywbruce-prep.epub   实战题库
  *   offline/cywbruce-lab.epub    面试定级体系
+ *   offline/cywbruce-algo.epub   算法笔试
  *   offline/cywbruce-notes.epub  技术笔记（其余所有栏目）
  * 如果本机装了 Calibre，会顺带转出同名 .azw3（USB 拷进 Kindle 的 documents 文件夹即可）。
  *
@@ -28,12 +29,13 @@ import type { Post } from '../src/content/types';
 const SITE = 'https://cywbruce.github.io';
 const OUT_DIR = resolve('offline');
 
-/** 拆书规则：按栏目分三本。新增栏目会自动归入「技术笔记」 */
+/** 拆书规则：按栏目分四本。新增栏目会自动归入「技术笔记」 */
 type Book = { key: string; title: string; include: (category: string) => boolean };
 const BOOKS: Book[] = [
   { key: 'prep', title: 'cywbruce · 实战题库', include: (c) => c === 'interview-prep' },
   { key: 'lab', title: 'cywbruce · 面试定级体系', include: (c) => c === 'interview-lab' },
-  { key: 'notes', title: 'cywbruce · 技术笔记', include: (c) => c !== 'interview-prep' && c !== 'interview-lab' },
+  { key: 'algo', title: 'cywbruce · 算法笔试', include: (c) => c === 'algorithm-exam' },
+  { key: 'notes', title: 'cywbruce · 技术笔记', include: (c) => !['interview-prep', 'interview-lab', 'algorithm-exam'].includes(c) },
 ];
 /** 标题数达到这个值才在文章开头放「本文目录」 */
 const MIN_TOC = 4;

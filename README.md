@@ -42,12 +42,13 @@ summary: 可选摘要
 npm run offline
 ```
 
-按栏目把文章拆成三本 EPUB，放在 `offline/`：
+按栏目把文章拆成四本 EPUB，放在 `offline/`：
 
 | 文件 | 内容 |
 |---|---|
 | `cywbruce-prep.epub` | 实战题库 |
 | `cywbruce-lab.epub` | 面试定级体系 |
+| `cywbruce-algo.epub` | 算法笔试（精简版、急救速成、104 题、50 题清单、基础题解） |
 | `cywbruce-notes.epub` | 技术笔记（其余所有栏目，新栏目自动归入） |
 
 每本都有总目录和每篇的「本文目录」；同一本书内的站内链接改为书内跳转，指向另一本书的链接改到线上网站。

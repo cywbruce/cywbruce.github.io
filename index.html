@@ -79,5 +79,103 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // 快速滚动条：回到顶部 / 按页面长度翻 10% 或 20% / 跳到底部 / 点百分比直接跳到任意位置。
+      // ES5 写法、放在 #root 外面，主脚本没加载完也能用；滚动是瞬间跳转，适合 Kindle。
+      (function () {
+        var bar, pct, panel, tocBtn, lastPct = -1;
+        function docH() { return Math.max(document.documentElement.scrollHeight, document.body.scrollHeight); }
+        function viewH() { return window.innerHeight || document.documentElement.clientHeight; }
+        function maxY() { return Math.max(0, docH() - viewH()); }
+        function curY() { return window.pageYOffset || document.documentElement.scrollTop || 0; }
+        // 页面越长步子越小：超过 8 屏每次 10%，否则每次 20%
+        function step() { return docH() / viewH() >= 8 ? 0.1 : 0.2; }
+        function go(ratio) {
+          ratio = Math.max(0, Math.min(1, ratio));
+          window.scrollTo(0, Math.round(maxY() * ratio));
+          update();
+        }
+        function cur() { var m = maxY(); return m ? curY() / m : 0; }
+        function btn(label, title, fn) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'qs-btn';
+          b.innerHTML = label;
+          b.title = title;
+          b.setAttribute('aria-label', title);
+          b.onclick = function (e) { e.preventDefault(); fn(); };
+          return b;
+        }
+        function togglePanel() {
+          panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+        }
+        function build() {
+          bar = document.createElement('div');
+          bar.className = 'qs-bar';
+          bar.appendChild(btn('顶', '回到顶部', function () { go(0); }));
+          bar.appendChild(btn('▲', '向上翻', function () { go(cur() - step()); }));
+          pct = btn('0%', '跳到指定位置', togglePanel);
+          pct.className += ' qs-pct';
+          bar.appendChild(pct);
+          bar.appendChild(btn('▼', '向下翻', function () { go(cur() + step()); }));
+          bar.appendChild(btn('底', '跳到底部', function () { go(1); }));
+          tocBtn = btn('目录', '打开本文目录', function () {
+            var t = document.getElementById('post-toc');
+            if (!t) return;
+            t.open = true;
+            t.setAttribute('open', '');
+            window.scrollTo(0, t.getBoundingClientRect().top + curY() - 8);
+            update();
+          });
+          bar.appendChild(tocBtn);
+
+          // 位置面板：0% 10% … 100%，点一下直接跳过去
+          panel = document.createElement('div');
+          panel.className = 'qs-panel';
+          var title = document.createElement('p');
+          title.className = 'qs-panel-title';
+          title.innerHTML = '跳到页面的…';
+          panel.appendChild(title);
+          for (var i = 0; i <= 10; i++) {
+            (function (k) {
+              panel.appendChild(btn(k * 10 + '%', '跳到 ' + k * 10 + '%', function () {
+                go(k / 10);
+                panel.style.display = 'none';
+              }));
+            })(i);
+          }
+          panel.appendChild(btn('关闭', '关闭', togglePanel));
+          document.body.appendChild(panel);
+          document.body.appendChild(bar);
+        }
+        function update() {
+          if (!bar) return;
+          // 不到 1.5 屏的短页面不显示
+          var show = docH() > viewH() * 1.5;
+          var cls = 'qs-bar' + (show ? '' : ' is-hidden');
+          if (bar.className !== cls) bar.className = cls;
+          var hasToc = !!document.getElementById('post-toc');
+          tocBtn.style.display = hasToc ? '' : 'none';
+          // 百分比按 5% 取整，只在变化时更新文字，减少墨水屏刷新
+          var p = Math.round(cur() * 20) * 5;
+          if (p !== lastPct) { lastPct = p; pct.innerHTML = p + '%'; }
+        }
+        var timer = null;
+        function onScroll() {
+          if (timer) return;
+          timer = setTimeout(function () { timer = null; update(); }, 150);
+        }
+        function init() {
+          build();
+          update();
+          window.addEventListener('scroll', onScroll, false);
+          window.addEventListener('resize', onScroll, false);
+          // 站内跳转换页时页面长度会变，定时重新判断一次
+          setInterval(update, 1500);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, false);
+        else init();
+      })();
+    </script>
   </body>
 </html>

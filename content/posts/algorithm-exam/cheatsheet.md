@@ -1,7 +1,7 @@
 ---
 title: "算法精简版：每类题一个骨架模板 + 怎么理解 + 典型题"
 date: 2026-12-10
-order: 518
+order: 2
 summary: "把算法笔试压缩成 20 类：每类讲什么时候用、骨架模板、怎么理解、典型题，并配一道完整题解（代码、复杂度、易错点）"
 kind: guide
 interview: false
@@ -9,7 +9,7 @@ interview: false
 
 > 这篇是浓缩版，每类题讲五件事：**什么时候用 → 骨架模板 → 怎么理解 → 典型题 → 一道完整题解**。
 > 先把骨架背熟，遇到题先认出是哪一类，再往骨架里填细节。
-> 想看每道题的完整代码和手推过程：入门看[算法急救速成](/posts/interview-prep/algorithm-crash-course/)，刷题看[算法高频题完整版](/posts/interview-prep/algorithm/)（104 题）。
+> 本文是算法笔试栏目的入口：**题型识别表只放在这里**。想看手推过程和 ACM 输入输出，看[急救速成](/posts/algorithm-exam/crash-course/)；想按题刷，看[104 题](/posts/algorithm-exam/hot-104/)。
 
 ---
 
@@ -1087,10 +1087,8 @@ public double myPow(double x, int n) {
 
 ---
 
-## 20. 最后一页：考前只看这里
+## 20. 考前
 
-1. **先认题型**，再套骨架；认不出来就从暴力解想"重复做了什么"：重复查找用哈希，重复求区间和用前缀和，重复走同一个位置要加访问标记或记忆化。
-2. **ACM 模式**：类名 `Main`，不写 `package`；大输入用 `BufferedReader`；最后 `flush()`。
-3. **溢出**：求和、乘积、计数默认 `long`；比较器写 `Integer.compare(a, b)`，不写 `a - b`。
-4. **边界**：空输入、只有一个元素、全部相同、有负数、最大数据量。
-5. **时间不够**：先交能过部分用例的暴力解，再优化；不要在一道题上耗完整场。
+考前一天看两样就够：
+- 每题一句话的速记表：[104 题 · 考前速记表](/posts/algorithm-exam/hot-104/#sec-18)。
+- 输入输出和 Java 易错点：[急救速成 · 第二节和最后一节](/posts/algorithm-exam/crash-course/)。
